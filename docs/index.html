@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smooth Enhanced — Live glass for Windows 11</title>
+<meta name="description" content="A floating dock, fast search and glass menus for Windows 11. Open source and written in Rust.">
+<meta property="og:title" content="Smooth Enhanced"><meta property="og:image" content="https://iamo3.github.io/Smooth-Enhanced/assets/cover.webp">
+<meta name="theme-color" content="#080b16">
+<link rel="icon" href="assets/mark.svg"><link rel="stylesheet" href="site.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0">
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12" stroke="currentColor" fill="none" stroke-width="2"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4q0-2 2-1l13 8q2 1 0 2L8 21q-2 1-2-1z"/></symbol>
+</svg>
+<header id="top">
+<nav><a class="brand" href="#top"><img src="assets/mark.svg" alt="" width="34" height="34">Smooth Enhanced</a>
+<div><a href="#tour">Tour</a><a href="#studio">Glass lab</a><a href="#install">Install</a></div>
+<a class="code" href="https://github.com/iaMO3/Smooth-Enhanced">GitHub <svg><use href="#arrow"/></svg></a></nav>
+<section class="intro">
+<a href="https://github.com/iaMO3/Smooth-Enhanced/releases/tag/v0.5.1" class="badge"><i></i>Version 0.5.1<span>·</span>Windows 11 x64</a>
+<h1>Smooth <span>Enhanced</span></h1>
+<p>A floating dock, fast search and live glass menus. <br>Built in Rust for every screen on your desk.</p>
+<div class="actions"><a class="cta" href="https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.5.1/smooth.exe"><svg><use href="#down"/></svg>Download for Windows</a>
+<button class="watch"><svg><use href="#play"/></svg>Watch film <small>0:28</small></button></div>
+</section>
+<div class="stage" aria-label="Interactive dock preview">
+<div class="dock">
+<div class="piece track"><img alt="Demo music status" src="assets/music.png"><div class="wave" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></div></div>
+<div class="piece apps"><img src="assets/app0.png" alt="Start"><img src="assets/app1.png" alt="Explorer"><img src="assets/app3.png" alt="Notepad"><img src="assets/app4.png" alt="Calculator"><img src="assets/app6.png" alt="Paint"><img src="assets/app7.png" alt="Terminal"><img src="assets/app12.png" alt="Settings"></div>
+<div class="piece status"><img src="assets/status.png" alt="Demo controls, battery and clock"></div>
+</div></div>
+<a href="#tour" class="more" aria-label="Scroll to tour">Explore <span>↓</span></a>
+</header>
+<main>
+<section id="tour" class="section">
+<div class="heading"><div><em>01 &nbsp;/&nbsp; THE TOUR</em><h2>Meet your new dock.</h2></div><p>One button per pinned app. Open another window and it stays with its pin. Keep the dock on all your displays, including portrait screens.</p></div>
+<div class="display">
+<div class="selector" role="group" aria-label="Preview a feature">
+<button aria-pressed="true" data-page="start">Start</button><button aria-pressed="false" data-page="search">Search</button><button aria-pressed="false" data-page="quick">Quick settings</button><button aria-pressed="false" data-page="wifi">Wi-Fi</button>
+</div>
+<div class="canvas"><img class="panel" id="panel" src="assets/start.png" alt="Start with pinned apps and recommended files"></div>
+<p id="caption" aria-live="polite">Open a pinned app or pick up a recent file.</p>
+</div></section>
+<section id="studio" class="section designer">
+<div><em>02 &nbsp;/&nbsp; GLASS LAB</em><h2>Find your tint.</h2>
+<p>Try a classic menu over three backgrounds. Match these values in <strong>Appearance → Glass menus</strong> in Smooth. This preview only changes the page.</p>
+<div class="sliders"><label for="opacity">Menu opacity <output for="opacity" id="opacityVal">82%</output></label>
+<input id="opacity" type="range" value="82" min="60" max="100">
+<label for="radius">Corner radius <output for="radius" id="radiusVal">10 px</output></label>
+<input id="radius" type="range" value="10" min="0" max="18"></div>
+<div class="swatches" aria-label="Backdrop"><button aria-label="Tide" aria-pressed="true"></button><button aria-label="Dusk" aria-pressed="false"></button><button aria-label="Forest" aria-pressed="false"></button><button id="reset">Reset</button></div>
+</div>
+<div class="lab"><div class="wall"></div><div class="sample">
+<div class="list"><div class="selected">View <span>›</span></div><div>Sort by <span>›</span></div><div>Refresh</div><hr><div>New <span>›</span></div><hr><div>Display settings</div><div>Personalize</div></div>
+<div class="list sub"><div>Large icons</div><div>Medium icons</div><div>• &nbsp; Small icons</div><hr><div>✓ &nbsp; Align to grid</div><div>✓ &nbsp; Show desktop icons</div></div>
+</div></div></section>
+<section class="section metrics"><em>03 &nbsp;/&nbsp; ON THE TEST DESK</em><h2>Measured on three displays.</h2>
+<div class="numbers"><div><b>8.76 <span>MB</span></b>Idle working set</div><div><b>0.021<span>%</span></b>Idle CPU</div><div><b>14.3 <span>ms</span></b>Median time to apply glass</div></div>
+<p>One Windows 11 PC with the RAM limit enabled. The working set measures resident memory. Search can temporarily use more. <a href="https://github.com/iaMO3/Smooth-Enhanced/blob/main/BENCHMARKS.md">Read the test method ↗</a></p></section>
+<section id="install" class="section install">
+<div><em>04 &nbsp;/&nbsp; GET STARTED</em><h2>Try it on your desktop.</h2><p>Windows 11 x64 &nbsp; · &nbsp; GPLv3 &nbsp; · &nbsp; Unsigned build</p>
+<a class="cta" href="https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.5.1/smooth.exe"><svg><use href="#down"/></svg>Download v0.5.1</a></div>
+<div class="instructions"><details open><summary>How do I try it first?</summary><p>Download smooth.exe. In PowerShell, open the download folder and run <code>.\smooth.exe --try</code>. This leaves the Windows taskbar in place. Exit the preview before starting Smooth normally.</p></details>
+<details><summary>How do I enable glass menus?</summary><p>Run Smooth normally. In Settings → Appearance, select Live and turn on Glass menus. Enable Windows transparency effects. Classic Windows popup menus are supported. Custom or protected menus can keep their own style.</p></details>
+<details><summary>How do I go back?</summary><p>Quit Smooth from its settings or use <code>.\smooth.exe --quit</code>. If the Windows taskbar stays hidden, run <code>.\smooth.exe --restore</code>.</p></details></div>
+</section></main>
+<footer><a class="brand" href="#top"><img width="30" height="30" src="assets/mark.svg" alt="">Smooth Enhanced</a><span>By <a href="https://github.com/iaMO3">iaMO3</a> · Based on <a href="https://github.com/fursonek/smooth">Smooth</a></span><a href="https://github.com/iaMO3/Smooth-Enhanced/issues">Report an issue ↗</a></footer>
+<dialog aria-label="Smooth Enhanced film"><button aria-label="Close film" class="close">×</button><video controls playsinline preload="none" poster="assets/cover.webp" aria-label="Silent tour of Smooth Enhanced showing the dock, search, Wi-Fi, glass menus and three monitors" src="assets/smooth.mp4"></video></dialog>
+<script src="site.js"></script>
+</body></html>
