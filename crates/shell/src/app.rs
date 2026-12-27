@@ -141,6 +141,7 @@ pub struct Services {
     pub net: Sender<net::Cmd>,
     pub notes: notify::Commands,
     pub light: Sender<power::Cmd>,
+    pub power_plans: jobs::PowerRequests,
     pub stats: Sender<Option<bool>>,
     limits: Sender<smooth_core::config::Ai>,
     pub clips: Sender<(i32, i32)>,
@@ -202,6 +203,7 @@ pub struct App {
     /// The panel was opened by pointing, so it leaves with the pointer and never takes the keyboard.
     pub soft: bool,
     watching_audio: bool,
+    following_position: bool,
     /// Whose keyboard it was before a panel took it.
     before: isize,
     active: bool,
@@ -277,6 +279,7 @@ impl App {
             net: net::start(link.post(Msg::Net)),
             notes: notify::start(link.post(Msg::Notes)),
             light: power::brightness(link.post(Msg::Screens)),
+            power_plans: jobs::PowerRequests::default(),
             stats: jobs::stats(&link),
             limits: jobs::limits_worker(&link),
             clips: jobs::clips(&link),
@@ -294,7 +297,10 @@ impl App {
             screens: vec![],
             menus: Default::default(),
             start_cache: Default::default(),
-            shown: Shown::default(),
+            shown: Shown { settings_at: std::fs::read_to_string(file("settings-position.txt")).ok().and_then(|v| {
+                let (x, y) = v.trim().split_once(' ')?;
+                Some((x.parse().ok()?, y.parse().ok()?))
+            }), ..Default::default() },
             dirty: topic::ALL,
             timers: vec![],
             unsaved: Unsaved::default(),
@@ -315,6 +321,7 @@ impl App {
             focus_name: String::new(),
             soft: false,
             watching_audio: false,
+            following_position: false,
             before: 0,
             passing: None,
             active: false,
@@ -362,6 +369,7 @@ impl App {
         if !run.trial && !run.hands_off { jobs::watch_limits(a.link.clone()); }
         a.wallpaper();
         a.after(Tick::Trim, 8000);
+        if a.st.cfg.general.limit_ram { a.after(Tick::SearchRest, 8500); }
         if !run.hands_off && !run.trial { a.after(Tick::StartAssets, 1250); }
         a.power();
         let now = Instant::now();
@@ -540,6 +548,9 @@ impl App {
         }
         // The second hand: a running timer, or a song that is being looked at.
         let home = matches!(self.panel(),Some(What::Home|What::Desk(crate::desk::Tool::Lyrics)));
+        if home != self.following_position && self.to.media.send(media::Cmd::Timeline(home)).is_ok() {
+            self.following_position = home;
+        }
         let playing = self.st.track.as_ref().is_some_and(|t| t.playing);
         let running = self.st.timer.as_ref().filter(|t| t.paused.is_none()).map(|t| t.left());
         if let Some(left) = running {
@@ -734,7 +745,12 @@ impl App {
                 if self.menus.reap(None) { self.later(Tick::ReleaseMenus, 1800); }
                 if !self.menus.open.is_empty() { self.after(Tick::CheckMenus, 160); }
             }
-            Tick::SearchRest => crate::guard::ram_limit(self.st.cfg.general.limit_ram, false),
+            Tick::SearchRest => crate::guard::idle_limit(
+                self.st.cfg.general.limit_ram,
+                self.st.cfg.general.low_cpu,
+                self.shown.panel.is_none() && self.shown.menu.is_none()
+                    && self.revealed.is_none() && matches!(self.grab, crate::input::Grab::None),
+            ),
             Tick::Files => {
                 let q = self.st.draft(Field::Search).trim().to_string();
                 if self.panel() == Some(&What::Start) && self.st.cfg.search.files && q.chars().nth(1).is_some() {
@@ -1023,7 +1039,11 @@ impl App {
             self.dirty |= topic::LIMITS;
             // Rapid Alt-Tab switches share one background refresh.
             let elapsed = self.limits_checked.map_or(5000, |t| t.elapsed().as_millis() as u64);
-            self.after(Tick::Limits, 5000u64.saturating_sub(elapsed).max(240));
+            if self.meter_visible() {
+                self.after(Tick::Limits, 5000u64.saturating_sub(elapsed).max(240));
+            } else {
+                self.limits_pending = true;
+            }
         }
     }
 
@@ -1049,7 +1069,9 @@ impl App {
             Msg::Key(k) => self.key(k),
             Msg::Players(players) => {
                 st.players = players;
-                self.dirty |= topic::PLAYERS;
+                if matches!(self.panel(), Some(What::Windows(_))) {
+                    self.dirty |= topic::PLAYERS;
+                }
             }
             Msg::Track(t) => {
                 let new = t.as_ref().and_then(|t| t.cover.clone());
@@ -1097,6 +1119,13 @@ impl App {
                 if old != st.key_est.percent() || level != st.keyboard_charge {
                     st.keyboard_charge = level;
                     self.dirty |= topic::TRAY;
+                }
+            }
+            Msg::PowerSnapshot(revision, mode, plans) => {
+                if self.to.power_plans.accept(revision) && (st.mode != mode || st.plans != plans) {
+                    st.mode = mode;
+                    st.plans = plans;
+                    self.dirty |= topic::POWER;
                 }
             }
             Msg::Screens(v) => {
@@ -1295,7 +1324,12 @@ impl App {
                     // A streaming session writes repeatedly. Batch hidden meter
                     // updates, but wake immediately when the bar comes back.
                     self.limits_pending = !self.meter_visible();
-                    let interval: u64 = if self.limits_pending { 5000 } else { 1200 };
+                    // Coalesce hidden changes with the minute refresh. Keep alerts
+                    // current when enabled, and flush immediately on reveal.
+                    if self.limits_pending && !self.st.cfg.ai.warn { return; }
+                    // Hidden usage warnings need bounded freshness, but loading
+                    // session history repeatedly during a stream churns the idle set.
+                    let interval: u64 = if self.limits_pending { 15_000 } else { 1200 };
                     let elapsed = self.limits_checked.map_or(interval, |t| t.elapsed().as_millis() as u64);
                     self.after(Tick::Limits, interval.saturating_sub(elapsed).max(180));
                 }
@@ -1464,7 +1498,7 @@ impl App {
         let _ = self.to.light.send(power::Cmd::Refresh);
     }
     pub fn start_over(&mut self) {
-        (self.shown, self.hover, self.pointer, self.focus, self.switch_cursor) = (Shown::default(), None, None, None, None);
+        (self.shown, self.hover, self.pointer, self.focus, self.switch_cursor) = (Shown { settings_at: self.shown.settings_at, ..Default::default() }, None, None, None, None);
         self.grab = crate::input::Grab::None;
         self.gfx.recover();
         if self.build().is_ok() {
@@ -1839,6 +1873,13 @@ impl App {
         self.clear_tray_menu();
         self.close_menu();
         self.cancel(Tick::Unhover);
+        // Only restore to an attached display. A removed screen falls back to the caller.
+        let saved = if matches!(what, What::Settings(_)) {
+            self.shown.settings_at.and_then(|(x, y)| self.screens.iter().find(|s| {
+                (s.m.x..s.m.x + s.m.w).contains(&x) && (s.m.y..s.m.y + s.m.h).contains(&y)
+            }).map(|s| s.m.id))
+        } else { None };
+        let monitor = saved.or(monitor);
         // A screen that has just lost its bar cannot show anything.
         let monitor = monitor.filter(|m| self.screen(*m).is_some()).unwrap_or_else(|| match &self.shown.panel {
             Some(p) => p.monitor,
@@ -1862,6 +1903,9 @@ impl App {
             let button = bar.page.out.spots.iter().find(|b| matches!(&b.act, Act::Toggle(w) if w == target));
             Some(button.map_or(bar.rect, |b| b.r.offset(bar.rect.x, bar.rect.y)))
         });
+        // Warm the same bounded working set as Start before measuring or painting a panel.
+        // Use it on tab changes too, even when the previous panel has been idle.
+        self.search_active();
         let fresh = self.panel() != Some(&what);
         if fresh && matches!(self.panel(),Some(What::Desk(_))) { self.exit_tools(); }
         let was = std::mem::take(&mut self.soft);
@@ -1892,6 +1936,7 @@ impl App {
     }
     /// Open by pointing: no keyboard, and it leaves with the pointer.
     pub fn open_soft(&mut self, what: What, monitor: isize, from: Rect) {
+        self.search_active();
         self.shown.panel = Some(Panel { what, monitor, from });
         self.shown.tip = None;
         self.soft = true;
@@ -1904,12 +1949,18 @@ impl App {
             self.watching_audio = watch;
         }
     }
-    /// Give the first keystroke the same budget as subsequent edits. Wind
-    /// down only after a pause, so reopening Start does not churn the cache.
+    /// Give text, lists and transitions short-lived headroom under the RAM limiter.
+    /// No allocation on entry. Do not reset the kernel quota on each mouse event.
     pub fn search_active(&mut self) {
         if self.st.cfg.general.limit_ram {
             if !self.waiting(Tick::SearchRest) { crate::guard::typing_limit(); }
-            self.later(Tick::SearchRest, 2200);
+            let now = Instant::now();
+            let expires = now + Duration::from_millis(2200);
+            match self.timers.iter_mut().find(|(t, _)| *t == Tick::SearchRest) {
+                Some((_, deadline)) if *deadline <= now + Duration::from_millis(1900) => *deadline = expires,
+                Some(_) => {}
+                None => self.at(Tick::SearchRest, expires),
+            }
         }
     }
 
@@ -1920,7 +1971,6 @@ impl App {
         self.watch_audio(watch);
         match w {
             What::Start => {
-                self.search_active();
                 self.st.start_library = false;
                 self.st.start_index = false;
                 self.st.start_jump = None;
@@ -1938,15 +1988,16 @@ impl App {
                 self.st.now = util::local_now();
             }
             What::Quick(q) => {
-                self.st.mode = power::mode();
-                self.st.plans = power::plans();
-                let _ = self.to.light.send(power::Cmd::Refresh);
+                if matches!(q, Quick::Main | Quick::Power) {
+                    self.to.power_plans.send(&self.link, jobs::PowerRequest::Refresh);
+                }
                 match q {
                     Quick::Wifi | Quick::Bluetooth => {
                         self.forget_password();
                         self.after(Tick::Rescan, 0);
                     }
                     Quick::Main => {
+                        let _ = self.to.light.send(power::Cmd::Refresh);
                         let _ = self.to.net.send(net::Cmd::Refresh);
                     }
                     _ => {}
@@ -1963,13 +2014,13 @@ impl App {
                 self.st.top.clear();
                 self.later(Tick::Stats, 0);
             }
-            What::Settings(_) => {
+            What::Settings(page) => {
                 let c = &self.st.cfg;
                 for (f, t) in [(Field::Name, &c.general.name), (Field::Font, &c.look.font), (Field::Github, &c.feeds.github)] {
                     self.st.drafts.insert(f, TextBox::new(t));
                 }
-                self.st.autostart = crate::install::autostart();
-                self.st.claude_ready = crate::install::claude_ready();
+                if *page == Page::General { self.st.autostart = crate::install::autostart(); }
+                if *page == Page::Ai { self.st.claude_ready = crate::install::claude_ready(); }
             }
             _ => {}
         }
@@ -1991,13 +2042,12 @@ impl App {
         self.close_menu();
         self.shown.tip = None;
         let Some(p) = self.shown.panel.take() else { return };
+        if self.waiting(Tick::SearchRest) { self.after(Tick::SearchRest, 1200); }
         self.commit_field();
         self.set_field(None);
         if p.what == What::Start {
             self.cancel(Tick::Files);
             jobs::cancel_files();
-            // Leave the slide and crossfade alone. Don't hold extra pages after closing.
-            if self.waiting(Tick::SearchRest) { self.after(Tick::SearchRest, 1200); }
             if !self.run.hands_off && !self.run.trial { self.later(Tick::WarmStart, 320); }
             // Do not keep the last query or file results resident while Start is closed.
             self.st.start_library = false;
@@ -2018,7 +2068,11 @@ impl App {
         if self.revealed.is_some() && self.st.cfg.bar.hide == Hide::Always {
             self.after(Tick::Dock, 40);
         }
-        self.later(Tick::Trim, 5000);
+        // Small flyouts reuse their compositor resources. A process-wide heap
+        // compaction after each volume click makes the next click cold.
+        if !self.st.cfg.general.limit_ram || !matches!(p.what, What::Quick(_) | What::Settings(_) | What::Widget(_)) {
+            self.later(Tick::Trim, 5000);
+        }
         let mine = wins::foreground();
         if back && self.before != 0 && self.screens.iter().any(|s| s.input == mine) && wins::exists(self.before) {
             wins::activate(self.before);
@@ -2411,9 +2465,13 @@ impl App {
             else{self.st.desk.ring=Default::default();}
             self.dirty|=topic::PILL|topic::VIEW;
         }
-        if was.general.limit_ram != now.general.limit_ram {
+        if was.general.limit_ram != now.general.limit_ram || was.general.low_cpu != now.general.low_cpu {
             self.cancel(Tick::SearchRest);
-            crate::guard::ram_limit(now.general.limit_ram, false);
+            if now.general.limit_ram {
+                self.search_active();
+            } else {
+                crate::guard::idle_limit(false, false, false);
+            }
         }
         if was.general.tile_windows != now.general.tile_windows {
             wins::FOLLOW.store(now.bar.hide == Hide::Covered || self.tiling(), Relaxed);

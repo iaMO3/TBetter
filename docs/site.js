@@ -60,23 +60,17 @@ function select(row,action) {
     action(button,i)
   })
 }
-for (const row of document.querySelectorAll('.tabs')) {
+for (const row of document.querySelectorAll('.tabs[data-for="13"]')) {
   const v = $('#demo'+row.dataset.for+' video')
+  if (!v) continue
   select(row,(btn,i) => {
     v.setAttribute('aria-label', btn.textContent + ' preview')
-    if (row.dataset.for === '3') {
-      v.dataset.clip = btn.dataset.pos
-      v.poster = 'assets/demos/'+v.dataset.clip+'.jpg'
-      v.removeAttribute('src')
-      v.load()
-    } else {
-      v.dataset.fixed = '1'
-      if (!v.hasAttribute('src')) v.src = 'assets/demos/13.mp4'
-      v.currentTime = 1.5*i+.85
-    }
+    v.dataset.fixed = '1'
+    if (!v.hasAttribute('src')) v.src = 'assets/demos/13.mp4'
+    v.currentTime = 1.5*i+.85
     refresh()
   })
-  if (row.dataset.for === '13') v.ontimeupdate = () => {
+  v.ontimeupdate = () => {
     if (v.dataset.fixed) return
     Array.from(row.children).forEach((button,i) => button.setAttribute('aria-pressed', String(i === Math.floor(v.currentTime/1.5))))
   }
@@ -175,6 +169,7 @@ for (const link of [$('#watch'),$('.endFilm')]) link.onclick=e=>{
 }
 for (const button of document.querySelectorAll('.expand')) {
   const v=button.previousElementSibling
+  if (!v) continue
   button.onclick=()=>play('assets/demos/'+v.dataset.clip+'.mp4',v.poster,v.getAttribute('aria-label'),true)
 }
 const upcoming=new IntersectionObserver(entries=>{

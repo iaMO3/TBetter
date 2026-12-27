@@ -13,8 +13,25 @@ pub const PANIC: u32 = 101;
 
 /// Reserve some headroom under ten decimal MB for working set fluctuations.
 pub fn ram_limit(on: bool, helper: bool) {
-    let max = if !on { 1_413_120 } else if helper { 64 * 4096 } else { 2096 * 4096 };
+    // Use the full advertised 10 MB budget. 9.25 MiB plus 256 KiB for
+    // the recovery process is 9,961,472 bytes across both processes.
+    let max = if !on { 1_413_120 } else if helper { 64 * 4096 } else { 2368 * 4096 };
     set_limit(on, max);
+}
+
+/// 15 MiB plus the 256 KiB recovery process stays below 16 decimal MB.
+pub fn idle_limit(on: bool, low_cpu: bool, panels_closed: bool) {
+    if on && low_cpu {
+        // Drop the startup/interaction peak once on returning to idle. Lowering a
+        // full working set directly to its hard maximum leaves no room for the
+        // tray and media callbacks. Never do this on a timer loop or mid-panel.
+        if panels_closed {
+            unsafe { let _ = SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX); }
+        }
+        set_limit(true, 15 * 1024 * 1024);
+    } else {
+        ram_limit(on, false);
+    }
 }
 
 /// Let text rendering and Windows Search run together without evicting each

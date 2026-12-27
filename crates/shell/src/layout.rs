@@ -94,6 +94,14 @@ pub fn at(st: &State, ctx: Ctx, x: f32, y: f32, s: (f32, f32)) -> Rect {
     let top = if y + s.1 > ctx.h - MARGIN { y - s.1 } else { y };
     rect(x.clamp(MARGIN, (ctx.w - s.0 - MARGIN).max(MARGIN)), top.clamp(MARGIN, (ctx.h - s.1 - MARGIN).max(MARGIN)), s.0, s.1)
 }
+/// Position by the centre of the title bar's top edge, in local UI units.
+/// Keep the entire sheet reachable after moving to a smaller display.
+pub fn settings_at(ctx: Ctx, x: f32, y: f32) -> Rect {
+    let (w, h) = crate::views::settings_size(ctx);
+    rect((x - w / 2.).round().clamp(0., (ctx.w - w).max(0.)),
+         y.round().clamp(0., (ctx.h - h).max(0.)), w, h)
+}
+
 pub fn middle(ctx: Ctx, s: (f32, f32)) -> Rect {
     rect(((ctx.w - s.0) / 2.0).round(), ((ctx.h - s.1) / 2.0 - 12.0).max(MARGIN).round(), s.0, s.1)
 }
@@ -102,6 +110,18 @@ pub fn middle(ctx: Ctx, s: (f32, f32)) -> Rect {
 mod tests {
     use super::*;
     use smooth_compose::Gfx;
+    #[test]
+    fn settings_stays_reachable_across_displays() {
+        let (wide, _) = screen(1920., 1080.);
+        let r = settings_at(wide, 800., 27.);
+        assert_eq!((r.cx(), r.y), (800., 27.));
+        let (small, _) = screen(720., 620.);
+        let r = settings_at(small, 1200., 800.);
+        assert_eq!((r.right(), r.bottom()), (720., 620.));
+        let r = settings_at(small, -100., -43.);
+        assert_eq!((r.x, r.y), (0., 0.));
+    }
+
     fn screen(w: f32, h: f32) -> (Ctx, State) {
         let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, polish: false, accent: None };
         (Ctx { apps: 0, monitor: 0, w, h }, State::new(Default::default(), look))

@@ -1,5 +1,15 @@
 # Enhanced releases
 
+## Smooth Enhanced 0.7.1
+
+- Drag Settings by its header and reopen it on the same display. The panel fits itself to smaller screens.
+- Show Quick settings using cached audio and power data while Windows refreshes devices in the background.
+- Give panels and search temporary memory headroom during interaction. General now offers a 16 MB idle budget alongside the existing 10 MB option.
+- Combine redundant media notifications. Defer some AI usage checks while the bar is hidden.
+- Rebuild workspace, restore and tiling previews with independently sized windows and animated content. [Try them here](https://iamo3.github.io/Smooth-Enhanced/#sets).
+
+See [Benchmarks](BENCHMARKS.md) for measurements and limitations.
+
 ## Smooth Enhanced 0.7.0
 
 [Watch the launch film](https://iamo3.github.io/Smooth-Enhanced/assets/launch.mp4) · [Explore the interactive tour](https://iamo3.github.io/Smooth-Enhanced/) · [Read the test notes](https://github.com/iaMO3/Smooth-Enhanced/blob/main/BENCHMARKS.md)

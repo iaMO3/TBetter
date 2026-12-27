@@ -108,7 +108,9 @@ fn main() {
 fn run(trial: bool, sign_in: bool) {
     let general = smooth_core::config::Config::load(&util::data_dir().join("config.toml")).general;
     if general.limit_ram {
-        guard::ram_limit(true, false);
+        // Avoid evicting graphics and font pages while building all displays.
+        // App::new schedules the ordinary idle ceiling once startup settles.
+        guard::typing_limit();
     }
     let since = Instant::now();
     while !guard::alone() {

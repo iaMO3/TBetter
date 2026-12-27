@@ -1,7 +1,7 @@
 //! What is playing, from whichever app plays it.
 use crate::image::{self, Pixels};
 use crate::Post;
-use std::sync::mpsc::{channel, Sender};
+use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use std::time::Instant;
 use windows::core::*;
@@ -58,6 +58,10 @@ pub enum Cmd {
     Sessions,
     /// Something about the current one changed.
     Changed,
+    /// A position-only event may still be queued when the progress view closes.
+    Position,
+    /// Subscribe to position events only while a progress view is displayed.
+    Timeline(bool),
     /// Title or cover changed.
     Song,
     Toggle,
@@ -68,6 +72,35 @@ pub enum Cmd {
     Other,
     Players,
     Preview(u64, Button),
+}
+
+/// Only combine notifications already queued. A transport command or subscription
+/// change is an ordering boundary, even in the middle of a burst.
+#[derive(Default)]
+struct Updates {
+    sessions: bool,
+    players: bool,
+    track: bool,
+    song: bool,
+}
+
+impl Updates {
+    fn include(&mut self, cmd: Cmd, following: bool) -> bool {
+        match cmd {
+            Cmd::Sessions => self.sessions = true,
+            Cmd::Players => self.players = true,
+            Cmd::Changed => self.track = true,
+            Cmd::Position => self.track |= following,
+            Cmd::Song => self.song = true,
+            _ => return false,
+        }
+        true
+    }
+
+    fn drain(&mut self, rx: &Receiver<Cmd>, following: bool) -> Option<Cmd> {
+        // Bound callback processing even if a player continuously posts events.
+        rx.try_iter().take(64).find(|c| !self.include(*c, following))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -169,7 +202,8 @@ fn cover(r: &IRandomAccessStreamReference) -> Option<Pixels> {
 
 struct Watch {
     session: Session,
-    tokens: [i64; 3],
+    tokens: [i64; 2],
+    timeline: Option<i64>,
 }
 impl Watch {
     fn new(session: Session, tx: &Sender<Cmd>) -> Result<Watch> {
@@ -180,20 +214,34 @@ impl Watch {
                 Ok(())
             }
         };
-        let (a, b, c) = (send(Cmd::Song), send(Cmd::Changed), send(Cmd::Changed));
+        let (a, b) = (send(Cmd::Song), send(Cmd::Changed));
         let tokens = [
             session.MediaPropertiesChanged(&TypedEventHandler::new(move |_, _| a()))?,
             session.PlaybackInfoChanged(&TypedEventHandler::new(move |_, _| b()))?,
-            session.TimelinePropertiesChanged(&TypedEventHandler::new(move |_, _| c()))?,
         ];
-        Ok(Watch { session, tokens })
+        Ok(Watch { session, tokens, timeline: None })
+    }
+    fn follow_position(&mut self, enabled: bool, tx: &Sender<Cmd>) {
+        if enabled && self.timeline.is_none() {
+            let tx = tx.clone();
+            self.timeline = self.session.TimelinePropertiesChanged(&TypedEventHandler::new(move |_, _| {
+                let _ = tx.send(Cmd::Position);
+                Ok(())
+            })).ok();
+        } else if !enabled {
+            if let Some(token) = self.timeline.take() {
+                let _ = self.session.RemoveTimelinePropertiesChanged(token);
+            }
+        }
     }
 }
 impl Drop for Watch {
     fn drop(&mut self) {
         let _ = self.session.RemoveMediaPropertiesChanged(self.tokens[0]);
         let _ = self.session.RemovePlaybackInfoChanged(self.tokens[1]);
-        let _ = self.session.RemoveTimelinePropertiesChanged(self.tokens[2]);
+        if let Some(token) = self.timeline.take() {
+            let _ = self.session.RemoveTimelinePropertiesChanged(token);
+        }
     }
 }
 
@@ -242,13 +290,26 @@ pub fn start(post: Post<Option<Track>>, post_players: Post<Vec<Player>>) -> Send
         let mut picked: Option<String> = None;
         let mut song = (String::new(), String::new(), None);
         let mut last: Option<Track> = None;
-        let mut cmd = Cmd::Sessions;
+        let mut follow_position = false;
+        let mut pending = Some(Cmd::Sessions);
         let mut transports = Vec::new();
         let mut players = Vec::new();
         let mut sequence = 0;
         let mut all: Vec<Session> = vec![];
-        loop {
-            if cmd == Cmd::Sessions {
+        while let Some(cmd) = pending.take().or_else(|| rx.recv().ok()) {
+            let mut updates = Updates::default();
+            if updates.include(cmd, follow_position) {
+                pending = updates.drain(&rx, follow_position);
+            } else {
+                updates.track = true;
+            }
+            if let Cmd::Timeline(enabled) = cmd {
+                follow_position = enabled;
+                if let Some(w) = &mut watch { w.follow_position(enabled, &own); }
+                if !enabled { continue; }
+                // Read the current position on entry, including a seek while hidden.
+            }
+            if updates.sessions {
                 all = m.GetSessions().map(|v| v.into_iter().collect()).unwrap_or_default();
                 // A stale preview click must never control a replacement session.
                 transports = all
@@ -264,24 +325,31 @@ pub fn start(post: Post<Option<Track>>, post_players: Post<Vec<Player>>) -> Send
                     let _ = p.press(button);
                 }
             }
-            if matches!(cmd, Cmd::Sessions | Cmd::Players) {
+            if updates.sessions || updates.players {
                 let next: Vec<_> = transports.iter().filter_map(|p| p.state().ok()).collect();
                 if players != next {
                     players = next;
                     post_players(players.clone());
                 }
             }
+            // The active session sends its own Changed callback. A background
+            // player's controls or a stale position event require no track read.
+            if !updates.sessions && !updates.song && !updates.track && (watch.is_some() || !updates.players) {
+                continue;
+            }
             let name = |s: &Session| s.SourceAppUserModelId().map(|h| h.to_string()).unwrap_or_default();
             if cmd == Cmd::Other && all.len() > 1 {
                 let at = watch.as_ref().and_then(|w| all.iter().position(|s| name(s) == name(&w.session))).unwrap_or(0);
                 picked = Some(name(&all[(at + 1) % all.len()]));
             }
-            if matches!(cmd, Cmd::Sessions | Cmd::Other) || watch.is_none() {
+            if updates.sessions || cmd == Cmd::Other || watch.is_none() {
                 let chosen = picked.as_ref().and_then(|p| all.iter().find(|s| name(s) == *p).cloned()).or_else(|| m.GetCurrentSession().ok());
                 let same = matches!((&watch, &chosen), (Some(w), Some(c)) if w.session == *c);
                 if !same {
                     watch = chosen.and_then(|c| Watch::new(c, &own).ok());
-                    cmd = Cmd::Song;
+                    if let Some(w) = &mut watch { w.follow_position(follow_position, &own); }
+                    song = Default::default();
+                    updates.song = true;
                 }
             }
             if let Some(w) = &watch {
@@ -293,7 +361,7 @@ pub fn start(post: Post<Option<Track>>, post_players: Post<Vec<Player>>) -> Send
                     Cmd::Seek(t) => s.TryChangePlaybackPositionAsync((t * TICKS) as i64).map(|_| ()),
                     _ => Ok(()),
                 };
-                if cmd == Cmd::Song {
+                if updates.song {
                     if let Ok(p) = s.TryGetMediaPropertiesAsync().and_then(|a| a.join()) {
                         let title = p.Title().map(|t| t.to_string()).unwrap_or_default();
                         let artist = p.Artist().map(|t| t.to_string()).unwrap_or_default();
@@ -313,18 +381,35 @@ pub fn start(post: Post<Option<Track>>, post_players: Post<Vec<Player>>) -> Send
                 last = now.clone();
                 post(now);
             }
-            cmd = match rx.recv() {
-                Ok(c) => c,
-                Err(_) => break,
-            };
-            // Players announce every change several times over.
-            while cmd == Cmd::Changed {
-                match rx.try_recv() {
-                    Ok(c) => cmd = c,
-                    Err(_) => break,
-                }
-            }
         }
     });
     tx
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn coalescing_preserves_independent_updates_and_command_order() {
+        let (tx, rx) = channel();
+        for cmd in [Cmd::Players, Cmd::Changed, Cmd::Players, Cmd::Song, Cmd::Sessions, Cmd::Next, Cmd::Prev] {
+            tx.send(cmd).unwrap();
+        }
+        let mut updates = Updates::default();
+        assert_eq!(updates.drain(&rx, false), Some(Cmd::Next));
+        assert!(updates.players && updates.track && updates.song && updates.sessions);
+        assert_eq!(rx.try_recv(), Ok(Cmd::Prev));
+    }
+
+    #[test]
+    fn stale_position_cannot_wake_a_hidden_view_or_suppress_playback() {
+        let mut updates = Updates::default();
+        assert!(updates.include(Cmd::Position, false));
+        assert!(!updates.track);
+        assert!(updates.include(Cmd::Changed, false));
+        assert!(updates.include(Cmd::Position, false));
+        assert!(updates.track);
+        assert!(!updates.include(Cmd::Timeline(false), true));
+    }
 }

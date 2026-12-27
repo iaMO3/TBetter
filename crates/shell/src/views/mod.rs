@@ -15,6 +15,10 @@ use crate::state::*;
 use crate::ui::{Ctx, Ui};
 use smooth_compose::painter::Shared;
 
+pub fn settings_size(ctx: Ctx) -> (f32, f32) {
+    (settings::W.min(ctx.w - 24.0), settings::H.min(ctx.h - 90.0))
+}
+
 /// Parts of the state. A view is painted again only when one of its parts changed.
 pub mod topic {
     pub const CLOCK: u32 = 1;
@@ -176,7 +180,7 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, w: &What) -> (f32, f32) {
         What::Carried(_) => widgets::PREVIEW,
         What::Menu(m) => menu::size(st, sh, ctx, m),
         What::Tip(t) => (sh.measure(t, 12.5, 400, None).0.min(420.0).ceil() + 22.0 + if swatch(t).is_some() { 22.0 } else { 0.0 }, 30.0),
-        What::Settings(_) => (settings::W.min(ctx.w - 24.0), settings::H.min(ctx.h - 90.0)),
+        What::Settings(_) => settings_size(ctx),
         What::Welcome(_) => welcome::SIZE,
     }
 }

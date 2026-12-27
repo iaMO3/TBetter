@@ -142,6 +142,7 @@ pub struct General {
     pub remember_session: bool,
     pub tool_keys: String,
     pub limit_ram: bool,
+    pub low_cpu: bool,
     pub accent_cursors: bool,
     pub win_key: bool,
     pub alt_tab: bool,
@@ -350,6 +351,7 @@ impl Default for General {
             remember_session: false,
             tool_keys: "NTDMC".into(),
             limit_ram: false,
+            low_cpu: false,
             accent_cursors: false,
             win_key: true,
             alt_tab: true,
@@ -540,6 +542,15 @@ mod tests {
         let saved = Config::parse(&toml::to_string_pretty(&c).unwrap());
         assert!(saved.bar.middle_click_closes);
         assert!(!saved.bar.magnify);
+    }
+
+    #[test]
+    fn low_cpu_is_opt_in_and_persists_with_the_memory_limit() {
+        let old = Config::parse("[general]\nlimit_ram = true\n");
+        assert!(old.general.limit_ram && !old.general.low_cpu);
+        let enabled = Config::parse("[general]\nlimit_ram = true\nlow_cpu = true\n");
+        assert!(enabled.general.limit_ram && enabled.general.low_cpu);
+        assert_eq!(Config::parse(&toml::to_string_pretty(&enabled).unwrap()), enabled);
     }
 
     #[test]

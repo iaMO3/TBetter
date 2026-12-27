@@ -222,7 +222,10 @@ fn rows(l: &mut List, p: Page) {
             l.section("Windows");
             l.switch(tr("Start with Windows"), "", st.autostart, Act::Autostart(!st.autostart));
             l.toggle(tr("Replace the taskbar"), tr("The Windows taskbar hides while this runs"), cfg.general.replace_taskbar, |c| c.general.replace_taskbar ^= true);
-            l.toggle(tr("10 MB RAM limit"), tr("Limits resident memory. May increase paging."), cfg.general.limit_ram, |c| c.general.limit_ram ^= true);
+            l.toggle(tr("Limit idle memory"), tr("Limits resident memory. May increase paging."), cfg.general.limit_ram, |c| c.general.limit_ram ^= true);
+            if cfg.general.limit_ram {
+                l.toggle(tr("Prefer low CPU"), tr("Allows 16 MB at rest instead of 10 MB"), cfg.general.low_cpu, |c| c.general.low_cpu ^= true);
+            }
             l.toggle(tr("Tile windows"), tr("Drag a title bar to swap tiles. Resize an edge to move the divider."), cfg.general.tile_windows, |c| c.general.tile_windows ^= true);
             l.toggle(tr("Accent cursors"), tr("Use Smooth Enhanced pointers across the desktop"), cfg.general.accent_cursors, |c| c.general.accent_cursors ^= true);
             l.toggle(tr("Step aside for games"), tr("Hides everything and lets go of the keyboard while a game is full screen"), cfg.games.step_aside, |c| c.games.step_aside ^= true);

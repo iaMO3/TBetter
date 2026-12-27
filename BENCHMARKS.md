@@ -1,3 +1,37 @@
+# Smooth Enhanced 0.7.1 on three displays
+
+Windows 11 x64 with 16 logical processors, live glass, Calm motion at Snappy speed, automatic hiding and native window resizing. The three displays were 900 × 1600, 1680 × 1050 and 1920 × 1080. The 0.7.1 run used General → Limit idle memory → Prefer low CPU.
+
+## Opening panels and searching
+
+| Action | Trials per version | 0.7.0 median | 0.7.0 slowest | 0.7.1 median | 0.7.1 slowest |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Volume icon to mixer control available | 6 | 288.07 ms | 355.16 ms | 10.06 ms | 15.50 ms |
+| Settings tab selected | 20 | 186.56 ms | 353.59 ms | 9.23 ms | 31.48 ms |
+| First key to warm search layout | 12 | 3.95 ms | 5.49 ms | 3.02 ms | 5.02 ms |
+
+An isolated copy of each release ran on the same PC. The volume test posted a mouse press and release on the dock and waited for Windows UI Automation to find the mixer button. The Settings test invoked five tabs in sequence and waited for the selected state. Search used the first change in panel width after the initial character. These times measure when the UI responds. The last frame of an animation, audio hardware initialization and completion of file searches can take longer. The reported five-second delay did not occur during the baseline test.
+
+## Idle measurements
+
+| Installed build | Sample | Mean CPU | Mean working set | Mean private bytes | Page faults |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0.7.0 · 10 MB | 95.0 s | 0.408% | 8.32 MiB | 55.53 MiB | 1,926,859 |
+| 0.7.1 · 16 MB, brief reveal | 95.1 s | 0.016% | 14.13 MiB | 41.42 MiB | 13,291 |
+| 0.7.1 · 16 MB, hidden | 95.1 s | 0.008% | 15.00 MiB | 41.84 MiB | 5,726 |
+
+Both processes are included. CPU is the change in process CPU time divided by elapsed time and 16 logical processors. Each run used 91 observations with roughly one second between readings. The first 0.7.1 sample caught a brief dock reveal on one display and includes temporary active memory. We started another observation window in the same session with the dock hidden on all three displays. The two intervals overlap and should not be averaged. Working set is resident memory. Private bytes measure committed memory, which can be greater. Page faults include pages already in RAM.
+
+The older measurements below came from different sessions. Media events, system notifications and working set pressure can change idle results considerably. This comparison includes a different idle budget as well as code changes. It cannot isolate the cause of the earlier increase.
+
+The optional 16 MB mode lets Windows reclaim the startup or interaction peak once when Smooth returns to rest with panels closed. It gives background callbacks room to run. Startup and interaction can temporarily use up to 40 MiB for the main process. Hidden AI usage alerts can take up to 15 seconds to refresh. Opening the meter requests a fresh reading immediately.
+
+## Placement and rendering
+
+Tested dragging Settings across three screens, including a portrait display with a negative desktop Y coordinate, and reopening it at its last position. The connected-display compositor test passed. The workspace previews were checked at desktop and phone widths, in fullscreen and with reduced motion.
+
+---
+
 # Smooth Enhanced 0.7.0 on three displays
 
 Windows 11 x64, 16 logical processors, live glass, Calm motion, native resizing and the existing RAM limit. Display sizes were 900 × 1600, 1680 × 1050 and 1920 × 1080. Optional background integrations were off.

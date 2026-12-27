@@ -1,7 +1,7 @@
 <p align="center"><a href="https://iamo3.github.io/Smooth-Enhanced/"><img src="docs/assets/overview.jpg" width="100%" alt="Smooth Enhanced. A floating glass dock with media, apps and quick settings on Windows 11."></a></p>
 
 <p align="center">
-  <a href="https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.0/smooth.exe"><b>Download for Windows x64</b></a>　·　
+  <a href="https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.1/smooth.exe"><b>Download for Windows x64</b></a>　·　
   <a href="https://iamo3.github.io/Smooth-Enhanced/">Explore the website</a>　·　
   <a href="https://iamo3.github.io/Smooth-Enhanced/assets/launch.mp4">Watch the launch film</a>　·　
   <a href="https://iamo3.github.io/Smooth-Enhanced/#studio">Try the design gallery</a>
@@ -11,7 +11,7 @@
 
 A Windows 11 shell written in Rust. Keep Start, media, quick settings and your running apps on a floating dock, with live glass that follows what’s behind it. Use it across landscape and portrait screens while Windows handles resizing and snapping.
 
-**v0.7.0** is an experimental, unsigned x64 release. This independent fork builds on [Smooth by fursonek and contributors](https://github.com/fursonek/smooth). It shares Smooth’s settings directory and installation path. Back up `%LOCALAPPDATA%\Smooth` and quit any other copy before switching.
+**v0.7.1** is an experimental, unsigned x64 release. This independent fork builds on [Smooth by fursonek and contributors](https://github.com/fursonek/smooth). It shares Smooth’s settings directory and installation path. Back up `%LOCALAPPDATA%\Smooth` and quit any other copy before switching.
 
 ## In motion
 
@@ -19,7 +19,17 @@ A Windows 11 shell written in Rust. Keep Start, media, quick settings and your r
 
 The one-minute film combines app-rendered panels, example data and animated illustrations with an original score. [Download the 1080p60 master](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.0/Smooth-Enhanced.mp4). See [Benchmarks](BENCHMARKS.md) for measured timings.
 
-## New in 0.7.0
+## Faster controls in 0.7.1
+
+Quick settings uses cached sound and power information and refreshes devices in the background. Settings pages, search and other panels temporarily share the same memory allowance while you interact. The resident memory limit returns when you stop. The dock still uses live glass and the same animation timings.
+
+Drag the top of Settings to place it on another display. Smooth remembers where you left it. Under **General → Limit idle memory**, enable **Prefer low CPU** for a 16 MB idle budget. Leave it off for 10 MB. The limit applies to resident memory at rest. Active use can temporarily exceed it.
+
+[![The new Gaming workspace with a neon sunset and animated driving scene](docs/assets/workspaces.jpg)](https://iamo3.github.io/Smooth-Enhanced/#sets)
+
+Try the eight [workspace demos](https://iamo3.github.io/Smooth-Enhanced/#sets). The new previews use separate windows that preserve type and icon proportions. See the [test notes](BENCHMARKS.md) for measured response times and the idle memory trade-off.
+
+## Desktop tools introduced in 0.7.0
 
 [![Three windows returning to a saved layout](docs/assets/demos/2.jpg)](https://iamo3.github.io/Smooth-Enhanced/#workspaces)
 
@@ -74,7 +84,7 @@ The gallery offers 61 glass finishes and eight accent presets. Apply a finish gl
 
 ## Try it first
 
-1. Download [smooth.exe](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.0/smooth.exe) and the [SHA-256 checksum](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.0/SHA256SUMS.txt).
+1. Download [smooth.exe](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.1/smooth.exe) and the [SHA-256 checksum](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.1/SHA256SUMS.txt).
 2. In the download folder, open PowerShell. Compare the hash to the release checksum, then run the preview.
 
 ```powershell

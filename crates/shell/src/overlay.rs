@@ -110,6 +110,9 @@ impl Side {
 #[derive(Default, Clone)]
 pub struct Shown {
     pub panel: Option<Panel>,
+    /// Last Settings top centre, in desktop pixels. Never applied to other panels.
+    pub settings_at: Option<(i32, i32)>,
+    pub moving_settings: bool,
     pub menu: Option<Panel>,
     pub tip: Option<Panel>,
     /// The colour preview outlives hover and the bar itself.
@@ -465,6 +468,13 @@ impl Overlay {
         let rect_of = |p: &Panel| {
             let s = views::size(st, &sh, cx.ctx, &p.what);
             match &p.what {
+                What::Settings(_) => match shown.settings_at {
+                    Some((x, y)) if (self.m.x..self.m.x + self.m.w).contains(&x) && (self.m.y..self.m.y + self.m.h).contains(&y) => {
+                        let (x, y) = ((x - self.m.x) as f32 / self.scale, (y - self.m.y) as f32 / self.scale);
+                        layout::settings_at(cx.ctx, x, y)
+                    }
+                    _ => layout::middle(cx.ctx, s),
+                },
                 w if in_the_middle(w) => layout::middle(cx.ctx, s),
                 What::Menu(_) => layout::at(st, cx.ctx, p.from.x, p.from.y, s),
                 // Magnified apps reach above the bar.
@@ -478,7 +488,8 @@ impl Overlay {
             match (slot.as_mut(), want) {
                 (Some(s), Some(p)) => {
                     let r = rect_of(&p);
-                    let jump = matches!(p.what, What::Menu(_)) && s.what != p.what;
+                    let jump = (matches!(p.what, What::Menu(_)) && s.what != p.what)
+                        || (shown.moving_settings && matches!(p.what, What::Settings(_)));
                     s.update(&cx, &p.what, r, dirty, if jump { None } else { motion.follow().filter(|_| s.what == p.what).or(motion.panel()) })?;
                 }
                 (None, Some(p)) => {
@@ -505,11 +516,17 @@ impl Overlay {
                         What::Start => motion.popover().mul_f32(0.75),
                         _ => motion.popover(),
                     };
-                    s.glass.pop_in((at.0 * self.scale, at.1 * self.scale), time)?;
+                    if !(shown.moving_settings && matches!(p.what, What::Settings(_))) {
+                        s.glass.pop_in((at.0 * self.scale, at.1 * self.scale), time)?;
+                    }
                     *slot = Some(s);
                 }
                 (Some(_), None) => {
                     let mut s = slot.take().unwrap();
+                    if shown.moving_settings && matches!(s.what, What::Settings(_)) {
+                        self.panels.Children()?.Remove(&s.glass.root)?;
+                        continue;
+                    }
                     if s.home_key.is_some() {
                         s.page.hover(&cx, None)?;
                         s.page.focus(&cx, &What::Start, None)?;
@@ -621,6 +638,18 @@ impl Overlay {
     }
 
     /// Take clicks exactly where there is glass.
+    /// Reposition the existing composition visual without laying out the controls.
+    pub fn move_settings(&mut self, st: &State, motion: Motion, r: Rect) -> bool {
+        if let Some(Ok(())) = self.with(st, motion, Slot::Sheet, |cx, s| {
+            s.update(cx, &s.what.clone(), r, 0, None)
+        }) {
+            self.mask(st);
+            true
+        } else {
+            false
+        }
+    }
+
     fn mask(&mut self, st: &State) {
         let k = self.scale;
         let mut v: Vec<_> = vec![];

@@ -33,6 +33,7 @@ pub enum Msg {
     Sound(os::audio::Sound),
     Net(os::net::Net),
     Screens(Vec<os::power::Screen>),
+    PowerSnapshot(u64, Option<os::power::Mode>, Vec<os::power::Plan>),
     KeyboardCharge(os::ak820::Status),
     InUse(os::privacy::InUse),
     Notes(os::notify::Event),
@@ -105,6 +106,86 @@ impl Link {
         let me = Mutex::new(self.clone());
         Arc::new(move |v| me.lock().unwrap().send(wrap(v)))
     }
+}
+
+pub enum PowerRequest {
+    Refresh,
+    Mode(os::power::Mode),
+    Plan(u128),
+}
+
+/// One ordered stream for reads and writes. Opening Quick repeatedly can reuse
+/// a pending read. A new user choice invalidates every earlier snapshot.
+#[derive(Default)]
+pub struct PowerRequests {
+    tx: Option<Sender<(u64, PowerRequest)>>,
+    revision: u64,
+    pending: bool,
+}
+impl PowerRequests {
+    pub fn send(&mut self, link: &Link, request: PowerRequest) {
+        if self.pending && matches!(request, PowerRequest::Refresh) {
+            return;
+        }
+        self.revision = self.revision.wrapping_add(1);
+        let tx = self.tx.get_or_insert_with(|| {
+            let link = link.clone();
+            let (tx, rx) = channel::<(u64, PowerRequest)>();
+            thread("power plans", move || {
+                while let Ok(mut job) = rx.recv() {
+                    loop {
+                        match job.1 {
+                            PowerRequest::Refresh => {}
+                            PowerRequest::Mode(m) => {
+                                os::power::set_mode(m);
+                            }
+                            PowerRequest::Plan(id) => {
+                                os::power::set_plan(id);
+                            }
+                        }
+                        match rx.try_recv() {
+                            Ok(next) => job = next,
+                            Err(_) => break,
+                        }
+                    }
+                    link.send(Msg::PowerSnapshot(job.0, os::power::mode(), os::power::plans()));
+                }
+            });
+            tx
+        });
+        self.pending = tx.send((self.revision, request)).is_ok();
+        if !self.pending {
+            self.tx = None;
+        }
+    }
+
+    pub fn accept(&mut self, revision: u64) -> bool {
+        if !self.pending || revision != self.revision {
+            return false;
+        }
+        self.pending = false;
+        true
+    }
+}
+
+#[test]
+fn power_requests_merge_reads_and_ignore_stale_replies() {
+    // Inject a channel so the test never touches the machine's power settings.
+    let (tx, rx) = channel();
+    let (link, _messages) = Link::new(0);
+    let mut requests = PowerRequests { tx: Some(tx), ..Default::default() };
+    requests.send(&link, PowerRequest::Refresh);
+    requests.send(&link, PowerRequest::Refresh);
+    requests.send(&link, PowerRequest::Plan(7));
+    requests.send(&link, PowerRequest::Mode(os::power::Mode::Efficiency));
+    assert!(matches!(rx.try_recv(), Ok((1, PowerRequest::Refresh))));
+    assert!(matches!(rx.try_recv(), Ok((2, PowerRequest::Plan(7)))));
+    assert!(matches!(rx.try_recv(), Ok((3, PowerRequest::Mode(os::power::Mode::Efficiency)))));
+    assert!(rx.try_recv().is_err());
+    assert!(!requests.accept(1));
+    assert!(!requests.accept(2));
+    assert!(requests.accept(3));
+    assert!(!requests.accept(3));
 }
 
 /// Loads pictures. Windows takes some 35 ms for one icon of a store app, hence several threads.
@@ -552,8 +633,17 @@ pub(crate) fn codex() -> Option<Plan> {
         v
     };
     let days = newest(&root).into_iter().take(2).flat_map(|y| newest(&y).into_iter().take(2)).flat_map(|m| newest(&m).into_iter().take(4));
-    let mut files: Vec<_> = days.take(6).flat_map(|d| newest(&d)).filter_map(|f| Some((age(&f)?, f))).collect();
-    files.sort_by_key(|f| std::cmp::Reverse(f.0));
+    // Windows supplies timestamps with directory entries. Reopening every
+    // path for its timestamp faults in thousands of pages during a busy chat.
+    let mut files: Vec<_> = days.take(6).flat_map(|day| std::fs::read_dir(day).into_iter().flatten().flatten())
+        .filter_map(|entry| {
+            let info = entry.metadata().ok()?;
+            if !info.is_file() { return None; }
+            let modified = info.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?;
+            Some((modified.as_secs() as i64, entry.path()))
+        })
+        .collect();
+    files.sort_unstable_by(|a, b| b.cmp(a));
     files.iter().take(5).find_map(|(at, f)| {
         // The last limit usually fits in 32 KiB. Only grow for unusually long events.
         let mut f = std::fs::File::open(f).ok()?;

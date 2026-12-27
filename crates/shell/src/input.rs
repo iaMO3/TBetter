@@ -38,6 +38,8 @@ pub enum Grab {
     /// An app being moved along the bar.
     App(String, isize),
     Island(Island),
+    /// Fractional horizontal grip and logical distance from the title bar's top.
+    Settings(f32, f32),
     /// A window hanging on the pointer by its picture.
     Window,
 }
@@ -57,6 +59,9 @@ impl App {
     }
 
     pub fn input(&mut self, e: Ev) {
+        if matches!(&e, Ev::Press(..) | Ev::Wheel(..) | Ev::Key(..) | Ev::Char(..)) {
+            self.search_active();
+        }
         match e {
             Ev::Move(h, x, y) => self.moved(h, x, y),
             Ev::Leave(h) => {
@@ -93,6 +98,7 @@ impl App {
         }
         if self.st.cfg.bar.hide == Hide::Always {
             if self.at_edge(&self.screens[n]) {
+                if self.revealed != Some(self.screens[n].m.id) { self.search_active(); }
                 self.revealed = Some(self.screens[n].m.id);
                 self.aside();
                 // Check the detached page once on reveal. Never paint in the button handler.
@@ -108,6 +114,9 @@ impl App {
     fn moved(&mut self, h: isize, x: i32, y: i32) {
         let Some(n) = self.index(h) else { return };
         let pos = (self.screens[n].m.x + x, self.screens[n].m.y + y);
+        if self.last != pos && self.shown.panel.is_some() {
+            self.search_active();
+        }
         self.last = pos;
         if self.switch_cursor.is_some() && pointer_moved(&mut self.switch_cursor, pos) && matches!(self.hover, Some((_, Slot::Sheet, _))) {
             // Re-evaluate hover if a synthetic move already cached the spot under the still cursor.
@@ -115,6 +124,9 @@ impl App {
         }
         if matches!(self.grab, Grab::Window) {
             return self.haul();
+        }
+        if let Grab::Settings(u, dy) = self.grab {
+            return self.drag_settings(pos, u, dy);
         }
         self.at_the_edge(n);
         let (x, y) = self.screens[n].point(x, y);
@@ -184,7 +196,7 @@ impl App {
                 let i = *i;
                 self.drag_island(n, i, x);
             }
-            Grab::Window => {}
+            Grab::Window | Grab::Settings(..) => {}
         }
     }
 
@@ -363,6 +375,16 @@ impl App {
         }
         let Some((slot, place)) = hit else { return };
         let Some((spot, r)) = place.and_then(|p| self.screens[n].spot(slot, p)).map(|(s, r)| (s.clone(), r)) else {
+            if button == Button::Left && slot == Slot::Sheet {
+                if let Some(sheet) = self.screens[n].surface(slot) {
+                    let r = sheet.rect;
+                    if matches!(sheet.what, What::Settings(_)) && y - r.y < 68. {
+                        self.grab = Grab::Settings((x - r.x) / r.w, y - r.y);
+                        win::capture(Some(h));
+                        return;
+                    }
+                }
+            }
             // On an empty part of the bar the right button still means the bar's menu.
             if self.is_island(n, slot) && button == Button::Right {
                 self.open_menu(What::Menu(Menu::Bar), self.screens[n].m.id, x, y);
@@ -427,6 +449,14 @@ impl App {
 
     fn release(&mut self, h: isize, button: Button, x: i32, y: i32) {
         let Some(n) = self.index(h) else { return };
+        if matches!(self.grab, Grab::Settings(..)) {
+            if button == Button::Left {
+                self.moved(h, x, y);
+                win::capture(None);
+                self.let_go();
+            }
+            return;
+        }
         if matches!(self.grab, Grab::Window) {
             self.moved(h, x, y);
         }
@@ -515,7 +545,39 @@ impl App {
                 self.shown.cargo = None;
                 self.dirty |= topic::VIEW;
             }
+            Grab::Settings(..) => {
+                if std::mem::take(&mut self.shown.moving_settings) {
+                    if let Some((x, y)) = self.shown.settings_at {
+                        let _ = std::fs::write(crate::app::file("settings-position.txt"), format!("{x} {y}"));
+                    }
+                    if !self.run.hands_off {
+                        if let Some(s) = self.shown.panel.as_ref().and_then(|p| self.screen(p.monitor)) {
+                            win::focus(s.input);
+                        }
+                    }
+                    self.dirty |= topic::VIEW;
+                }
+            }
             Grab::Text(..) => {}
+        }
+    }
+
+    fn drag_settings(&mut self, (x, y): (i32, i32), u: f32, dy: f32) {
+        let Some(p) = self.shown.panel.as_mut().filter(|p| matches!(p.what, What::Settings(_))) else { return };
+        let Some(s) = self.screens.iter_mut().find(|s| {
+            (s.m.x..s.m.x + s.m.w).contains(&x) && (s.m.y..s.m.y + s.m.h).contains(&y)
+        }) else { return };
+        let (lx, ly) = s.point(x - s.m.x, y - s.m.y);
+        let w = crate::views::settings_size(s.ctx).0;
+        let r = crate::layout::settings_at(s.ctx, lx + (0.5 - u) * w, ly - dy);
+        let crossing = p.monitor != s.m.id;
+        if !crossing && s.surface(Slot::Sheet).is_some_and(|sheet| sheet.rect == r) { return; }
+        self.shown.moving_settings = true;
+        self.shown.settings_at = Some((s.m.x + (r.cx() * s.scale).round() as i32, s.m.y + (r.y * s.scale).round() as i32));
+        p.monitor = s.m.id;
+        self.st.monitor = p.monitor;
+        if crossing || !s.move_settings(&self.st, self.motion, r) {
+            self.dirty |= topic::VIEW;
         }
     }
 
