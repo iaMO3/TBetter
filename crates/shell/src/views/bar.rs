@@ -124,6 +124,7 @@ fn whole(st: &State, i: Island, monitor: isize) -> Option<(String, Act)> {
                         To::Sender => Act::NoteOpen(t.note.id),
                         To::Thread(id) => Act::Agent(id.clone()),
                         To::Update => Act::Open(What::Update),
+                        To::Workspaces => Act::Open(What::Desk(crate::desk::Tool::Spaces)),
                     },
                 )
             }
@@ -131,6 +132,7 @@ fn whole(st: &State, i: Island, monitor: isize) -> Option<(String, Act)> {
                 [a] => (format!("{}: {}", a.title, doing(a.phase)), Act::Agent(a.id.clone())),
                 _ => ("T3 Code".into(), st.t3().map_or(Act::Toggle(What::Home), |a| Act::App(a.id.clone()))),
             },
+            Pill::Call => ("Discord call".into(), Act::Toggle(What::Desk(crate::desk::Tool::Calls))),
             Pill::Shot => (tr("Screenshot").into(), Act::Open(What::Shot)),
             Pill::Code => (format!("{}: {}", tr("Copy"), st.code.as_ref()?.digits), Act::CopyCode),
             Pill::Media => (st.track.as_ref().map(|t| format!("{} – {}", t.title, t.artist))?, Act::Toggle(What::Home)),
@@ -743,6 +745,14 @@ pub fn shot_place(st: &State) -> Option<Rect> {
 fn pill(f: &mut Flow, st: &State, ctx: Ctx) {
     let c = f.c;
     match st.pill(ctx.monitor) {
+        Pill::Call => {
+            f.gap(16.);
+            f.add(30.,|ui,r|{ui.p.icon(g::MIC,r,16.,c.good);ui.spot(r,"Toggle communications mic",10.,Act::Desk(crate::desk::Action::Mic));});
+            f.add(30.,|ui,r|{ui.p.icon(volume_glyph(st),r,16.,c.text);ui.spot(r,"Mute sound",10.,Act::Mute);});
+            f.gap(9.);
+            f.text("Discord",13.,600,c.text);
+            f.gap(16.);
+        }
         Pill::Idle => {
             f.gap(18.0);
             f.add(8.0, |ui, r| ui.p.circle(r.cx(), r.cy(), 3.5, c.accent));

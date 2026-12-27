@@ -139,6 +139,8 @@ pub struct General {
     pub size: Size,
     pub replace_taskbar: bool,
     pub tile_windows: bool,
+    pub remember_session: bool,
+    pub tool_keys: String,
     pub limit_ram: bool,
     pub accent_cursors: bool,
     pub win_key: bool,
@@ -156,6 +158,10 @@ pub struct General {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Look {
+    pub switcher: u8,
+    pub design: u8,
+    pub panel_designs: BTreeMap<String, u8>,
+    pub no_animation: bool,
     pub theme: Theme,
     pub glass: Glass,
     pub classic_menus: bool,
@@ -284,6 +290,7 @@ pub struct Alerts {
     pub do_not_disturb: bool,
     pub in_pill: bool,
     pub codes: bool,
+    pub copy_codes: bool,
     pub seconds: u32,
     pub agents: Agents,
     /// Screenshots wait in the pill for a moment, to be dragged somewhere.
@@ -333,6 +340,8 @@ impl Default for General {
             size: Size::Normal,
             replace_taskbar: true,
             tile_windows: false,
+            remember_session: false,
+            tool_keys: "NTDMC".into(),
             limit_ram: false,
             accent_cursors: false,
             win_key: true,
@@ -349,6 +358,7 @@ impl Default for General {
 impl Default for Look {
     fn default() -> Self {
         Self {
+            switcher: 0, design: 0, panel_designs: BTreeMap::new(), no_animation: false,
             theme: Theme::Auto,
             glass: Glass::Live,
             classic_menus: false,
@@ -408,7 +418,7 @@ impl Default for SearchCfg {
 }
 impl Default for Alerts {
     fn default() -> Self {
-        Self { do_not_disturb: false, in_pill: true, codes: true, seconds: 6, agents: Agents::Off, shots: true, muted: vec![] }
+        Self { do_not_disturb: false, in_pill: true, codes: true, copy_codes: false, seconds: 6, agents: Agents::Off, shots: true, muted: vec![] }
     }
 }
 impl Default for Games {
@@ -479,6 +489,12 @@ impl Config {
                 self.bar.order.insert(at.min(self.bar.order.len()), must);
             }
         }
+        self.general.tool_keys.make_ascii_uppercase();
+        let keys=&self.general.tool_keys;
+        if !keys.is_empty() && (keys.len()!=5 || !keys.bytes().all(|c|c.is_ascii_uppercase()) || keys.bytes().enumerate().any(|(i,c)|keys.as_bytes()[..i].contains(&c))) {self.general.tool_keys="NTDMC".into();}
+        self.look.switcher = self.look.switcher.min(5);
+        self.look.design = self.look.design.min(60);
+        self.look.panel_designs.retain(|_,d| *d<=60);
         self.look.menu_opacity = self.look.menu_opacity.clamp(60, 100);
         self.look.menu_radius = if self.look.menu_radius.is_finite() { self.look.menu_radius.clamp(0., 18.).round() } else { 10. };
         self.look.tint = if self.look.tint.is_finite() { self.look.tint.clamp(0.3, 0.95) } else { 0.62 };

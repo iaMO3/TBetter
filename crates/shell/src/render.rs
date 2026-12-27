@@ -83,6 +83,24 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
     let island = |s: &str| Island::ALL.iter().copied().find(|i| format!("{i:?}").to_lowercase() == s);
     Some(vec![match name {
         "bar" => return Some(vec![]),
+        "tools"|"spaces"|"calculator"|"looks"|"notes-demo"|"free"|"inbox"|"phone"|"calls"|"downloads"=>{
+          use crate::desk::Tool::*;
+          st.desk.spaces.resize(10,Default::default());
+          st.cfg.general.remember_session=true;
+          for (i,space) in st.desk.spaces.iter_mut().enumerate(){space.windows.resize(i%4+1,Default::default());space.quiet=i==3||i==5;}
+          for (slot,title) in st.desk.spaces.iter_mut().zip(["Previous session","Studio","Games","Deep work","Drawing","Study","Listening","Research","Evening","Writing"]) {slot.name=title.into();}
+          st.desk.notes=["[ ] Studio · Finalize the cobalt palette","[x] Studio · Send type samples to Nina","[ ] Home · Rearrange the reading corner","[ ] Weekend · Pick a hiking trail"].iter().map(|s|(Default::default(),s.to_string())).collect();
+          st.desk.tape=vec![("230 * 4".into(),"920".into()),("115 + 38".into(),"153".into())];
+          st.drafts.insert(Field::Desk(1),smooth_core::edit::TextBox::new("(920 + 153) / 2"));
+          if name=="downloads"{st.desk.response.total="15.8 MiB/s    ·    598 MiB on disk".into();st.desk.response.frac=0.5;}
+          st.desk.response.lines=match name{
+            "inbox"=>vec!["Nina    ·    A first look at the new collection","Studio    ·    Prints are ready for pickup","Julian    ·    Saturday at the lake","Sam    ·    Photos from Lisbon"],
+            "downloads"=>vec!["3.8 MiB/s    ·    86 MiB    ·    Studio.zip.part","12 MiB/s    ·    512 MiB    ·    Steam · Drift · 50%"],
+            _=>vec![]
+          }.into_iter().map(String::from).collect();
+          if name=="phone"{st.desk.response.demo_phone();}
+          What::Desk(match name{"spaces"=>Spaces,"calculator"=>Calc,"looks"=>Looks,"notes-demo"=>Notes,"free"=>Agenda,"inbox"=>Mail,"phone"=>Phone,"calls"=>Calls,"downloads"=>Transfers,_=>Hub})
+        }
         "local-ai-settings" | "local-codex" => {
             let cfg = Config::load(&crate::app::file("config.toml"));
             st.cfg.ai = cfg.ai;
@@ -179,6 +197,11 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         "newer" => {
             st.update = new_version(true);
             What::Home
+        }
+        "carousel"|"ribbon"|"list-demo"|"map-demo"|"icons-demo"=>{
+            st.cfg.look.switcher=match name{"carousel"=>1,"ribbon"=>2,"list-demo"=>3,"map-demo"=>4,_=>5};
+            st.switch.truncate(6); st.selected=1;
+            What::Switcher
         }
         "switcher" => What::Switcher,
         "windows" => What::Windows("Notes".into()),
@@ -619,6 +642,7 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
         volume: 0.62,
         muted: false,
         device: "a".into(),
+        inputs:vec![dev("mic","Studio microphone",false)],input:"mic".into(),
         devices: vec![dev("a", "Headphones", true), dev("b", "Desk speakers", false)],
         sessions: vec![ses(r"C:\Windows\explorer.exe", 0.8, false), ses(r"C:\Windows\notepad.exe", 0.4, true), ses("", 0.5, false)],
     };

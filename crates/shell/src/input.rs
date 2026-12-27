@@ -613,7 +613,19 @@ impl App {
     fn wheel(&mut self, h: isize, delta: i32, x: i32, y: i32) {
         let Some(n) = self.index(h) else { return };
         let (x, y) = self.screens[n].point(x, y);
-        let Some((slot, _)) = self.screens[n].hit(&self.st, x, y) else { return };
+        let Some((slot, place)) = self.screens[n].hit(&self.st, x, y) else { return };
+        if slot == Slot::Bar(Island::Apps) {
+            if let Some(Act::App(id))=place.and_then(|p| self.screens[n].spot(slot,p)).map(|(s,_)|&s.act) {
+                let paths:Vec<_>=self.st.wins.iter().filter(|w| self.st.owner.get(&w.hwnd)==Some(id) && !w.exe.is_empty()).map(|w| w.exe.clone()).collect();
+                if !paths.is_empty(){
+                    self.turned+=delta;
+                    let steps=self.turned/60;
+                    self.turned%=60;
+                    if steps!=0 { let _=self.to.audio.send(audio::Cmd::Wheel(paths,steps)); }
+                }
+            }
+            return;
+        }
         let bar = matches!(self.screens[n].surface(slot).map(|s| &s.what), Some(What::Island(Island::Pill | Island::Status)));
         if bar {
             // Fine wheels send many small steps.
@@ -673,7 +685,7 @@ impl App {
         let Some((left, size)) = self.screens[n].surface(slot).and_then(|s| s.page.edit(f).map(|(r, q)| (r.x + s.rect.x, q))) else { return };
         let sh = self.gfx.shared.clone();
         let Some(t) = self.st.drafts.get_mut(&f) else { return };
-        let shown = if f == Field::WifiPassword { "•".repeat(t.len()) } else { t.text.clone() };
+        let shown = if matches!(f,Field::WifiPassword|Field::Desk(9)) { "•".repeat(t.len()) } else { t.text.clone() };
         t.place(sh.char_at(&shown, size, 400, x - left), select);
         self.dirty |= topic::EDIT;
     }
@@ -693,7 +705,7 @@ impl App {
             VK_C | VK_X | VK_INSERT if ctrl => {
                 let s = t.selected();
                 // A password is never copied out.
-                if !s.is_empty() && f != Field::WifiPassword {
+                if !s.is_empty() && !matches!(f,Field::WifiPassword|Field::Desk(9)) {
                     clipboard::write(host, &clipboard::Clip::Text(s));
                     if k == VK_X {
                         t.insert("");
@@ -749,6 +761,8 @@ impl App {
                 }
                 self.dirty |= topic::SEARCH;
             }
+            Field::Desk(0) => self.st.desk.page=0,
+            Field::Desk(2|4) => {self.st.desk.changed=!self.st.draft(Field::Desk(2)).trim().is_empty();self.later(Tick::NoteSave,900);}
             Field::Town => self.later(Tick::Towns, 350),
             Field::Filter => self.filter_switcher(),
             Field::Clips => self.first_clip(),
@@ -767,6 +781,7 @@ impl App {
         let menu = self.shown.menu.is_some();
         let searching = self.panel() == Some(&What::Start) && !self.st.draft(Field::Search).trim().is_empty();
         match k {
+            VK_F1 if !menu=>return self.open(What::Desk(crate::desk::Tool::Keys),None,None),
             VK_ESCAPE if menu => return self.close_menu(),
             VK_ESCAPE if self.panel() == Some(&What::Start) && self.st.start_library && !searching => {
                 if self.st.start_index {
@@ -1019,6 +1034,18 @@ impl App {
             Key::Search => toggle(self, What::Start),
             Key::Clips => toggle(self, What::Clips),
             Key::Quick => toggle(self, What::Quick(Quick::Main)),
+            Key::Tool(n) => {
+                use crate::desk::Tool;
+                match n{
+                    0=>toggle(self,What::Desk(Tool::Notes)),
+                    1=>{self.open(What::Home,None,None);self.set_field(Some(Field::Timer));}
+                    2=>{self.open(What::Home,None,None);self.st.month=true;self.dirty|=topic::VIEW;}
+                    3=>{self.open(What::Home,None,None);self.st.tab=Tab::Todo;self.set_field(Some(Field::Todo));self.dirty|=topic::VIEW;}
+                    _=>toggle(self,What::Desk(Tool::Calc))
+                }
+            }
+            Key::Workspace(n, save) => self.workspace(n, save),
+            Key::Tiles(k) => self.tile_key(k),
             Key::Tray => {
                 self.open(What::Quick(Quick::Main), Some(self.here()), None);
                 // The icons only have places once Quick settings has been painted.

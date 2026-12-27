@@ -15,6 +15,9 @@ pub enum Key {
     Win,
     /// Win+1…9, counted from 0; with Shift: a new window.
     App(usize, bool),
+    Workspace(u8, bool),
+    Tool(usize),
+    Tiles(u8),
     Quick,
     Tray,
     Search,
@@ -31,6 +34,12 @@ pub enum Key {
     Mute,
 }
 
+static TOOL_KEYS: AtomicU64 = AtomicU64::new(0);
+pub fn tool_keys(letters:&str){
+    let mut bytes=[0;8];
+    if letters.len()==5{bytes[..5].copy_from_slice(letters.as_bytes())}
+    TOOL_KEYS.store(u64::from_le_bytes(bytes),Relaxed);
+}
 pub static WIN: AtomicBool = AtomicBool::new(false);
 pub static ALT_TAB: AtomicBool = AtomicBool::new(false);
 pub static VOLUME: AtomicBool = AtomicBool::new(false);
@@ -186,6 +195,21 @@ impl Machine {
             if let Some(k) = k {
                 return Verdict { swallow: true, mask: false, key: (down && !(was && k == Key::Mute)).then_some(k) };
             }
+        }
+        if on.win && self.alt && self.win && (0x41..=0x5a).contains(&vk) && !on.switching && !self.shift && !self.down[VK_LCONTROL.0 as usize] {
+            if let Some(slot)=TOOL_KEYS.load(Relaxed).to_le_bytes().iter().position(|&letter|letter==vk as u8) {
+                self.kept=true; self.alt_kept=true;
+                return Verdict {swallow:true,mask:false,key:(down&&!was).then_some(Key::Tool(slot))};
+            }
+        }
+        if on.win && self.alt && self.win && (0x30..=0x39).contains(&vk) && !on.switching {
+            self.kept = true;
+            self.alt_kept = true;
+            return Verdict { swallow: true, mask: false, key: (down && !was).then_some(Key::Workspace((vk - 0x30) as u8, self.shift)) };
+        }
+        if on.win && !self.win && self.alt && self.down[VK_LCONTROL.0 as usize] && !self.down[VK_RMENU.0 as usize] && matches!(vk,0x47|0x4c|0x4a) {
+            self.alt_kept = true;
+            return Verdict { swallow: true, mask: false, key: (down && !was).then_some(Key::Tiles(vk as u8)) };
         }
         if v == VK_TAB && self.alt && !self.win && on.alt_tab {
             self.alt_kept = true;
@@ -364,6 +388,20 @@ mod tests {
         // Win+E, Win+Shift+S
         for keys in [&[(LWIN, true), (0x45, true), (0x45, false), (LWIN, false)][..], &[(LWIN, true), (VK_LSHIFT.0, true), (0x53, true), (0x53, false), (VK_LSHIFT.0, false), (LWIN, false)]] {
             assert!(run(&mut Machine::default(), &ALL, keys).iter().all(|v| *v == Verdict::default()));
+        }
+    }
+    #[test]
+    fn workspace_and_tile_keys() {
+        for (digit,slot) in [(0x30,0),(0x31,1),(0x39,9)] {
+            let v=run(&mut Machine::default(),&ALL,&[(LWIN,true),(ALT,true),(digit,true),(digit,true),(digit,false),(ALT,false),(LWIN,false)]);
+            assert_eq!(v[2].key,Some(Key::Workspace(slot,false)));
+            assert!(v[3..].iter().all(|e|e.key.is_none()));
+        }
+        let v=run(&mut Machine::default(),&ALL,&[(LWIN,true),(ALT,true),(VK_LSHIFT.0,true),(0x32,true)]);
+        assert_eq!(v[3].key,Some(Key::Workspace(2,true)));
+        for vk in [0x47,0x4a,0x4c]{
+            let v=run(&mut Machine::default(),&ALL,&[(VK_LCONTROL.0,true),(ALT,true),(vk,true)]);
+            assert_eq!(v[2].key,Some(Key::Tiles(vk as u8)));
         }
     }
     #[test]

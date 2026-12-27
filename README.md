@@ -1,17 +1,17 @@
 <p align="center"><a href="https://iamo3.github.io/Smooth-Enhanced/"><img src="docs/assets/cover.webp" width="100%" alt="Smooth Enhanced. A floating glass dock with media, apps and quick settings on Windows 11."></a></p>
 
 <p align="center">
-  <a href="https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.5.1/smooth.exe"><b>Download for Windows x64</b></a>　·　
+  <a href="https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.6.0/smooth.exe"><b>Download for Windows x64</b></a>　·　
   <a href="https://iamo3.github.io/Smooth-Enhanced/">Explore the website</a>　·　
   <a href="https://iamo3.github.io/Smooth-Enhanced/assets/smooth.mp4">Watch the 28-second film</a>　·　
-  <a href="https://iamo3.github.io/Smooth-Enhanced/#studio">Try the glass lab</a>
+  <a href="https://iamo3.github.io/Smooth-Enhanced/#studio">Try the design gallery</a>
 </p>
 
 # Smooth Enhanced
 
 A Windows 11 shell written in Rust. Keep Start, media, quick settings and your running apps on a floating dock, with live glass that follows what’s behind it. Use it across landscape and portrait screens while Windows handles resizing and snapping.
 
-**v0.5.1** is an experimental, unsigned x64 release. This independent fork builds on [Smooth by fursonek and contributors](https://github.com/fursonek/smooth). It shares Smooth’s settings directory and installation path. Back up `%LOCALAPPDATA%\Smooth` and quit any other copy before switching.
+**v0.6.0** is an experimental, unsigned x64 release. This independent fork builds on [Smooth by fursonek and contributors](https://github.com/fursonek/smooth). It shares Smooth’s settings directory and installation path. Back up `%LOCALAPPDATA%\Smooth` and quit any other copy before switching.
 
 ## In motion
 
@@ -30,9 +30,40 @@ The silent film combines app-rendered views, example data and animated illustrat
 | Quick controls | Manage playback, volume, brightness and Wi-Fi from the dock. |
 | Memory | Enable the resident RAM limit in General. Search temporarily gets more room to keep typing responsive. |
 
+## Desktop tools
+
+Right-click the dock and choose **Desktop tools**, or search Start for a tool by name. Press **F1** in a panel to edit the five tool letters. These shortcuts use Smooth’s Windows key handling. Preview mode leaves system keys alone.
+
+| Shortcut | Action |
+| --- | --- |
+| Win + Alt + Shift + 1–9 | Save visible apps and positions into a slot. Saving again replaces that layout. |
+| Win + Alt + 1–9 | Reopen a saved layout. Select a workspace name to add up to eight space-separated HTTPS links. |
+| Win + Alt + 0 | Restore the previous session after enabling **Remember session**. |
+| Win + Alt + N / T / D / M / C | Open notebooks, timer, calendar, reminders or calculator. |
+| Ctrl + Alt + G / J / L | Toggle tiling, swap the active window or cycle layouts. |
+| Alt + Tab | Switch windows. Choose Grid, Carousel, Ribbon, List, Map or Icons in **Design gallery**. |
+
+The gallery offers 61 glass finishes and eight accent presets. Apply a finish globally or choose a panel first. The original cursor set remains active until you enable the optional 17-shape set. Choose Calm, Springy or Disable motion in Appearance.
+
+### What stays on this PC
+
+- **Workspaces** store launch identities, monitor coordinates, maximized state and any web links you add. Saving the previous session is optional. Restore is manual. Turn off tiling before restoring. A missing display falls back to the primary screen. Some apps ignore positioning, only open one window or require a manual sign-in. Their own session support determines which files and tabs return.
+- **Notebooks** stores plain text in `%LOCALAPPDATA%\Smooth\Notebooks`. It saves after a typing pause or when leaving the panel. Use `# ` for a heading. Calculator tape stores up to 40 results. Automatic copying of notification codes is off by default and can replace your clipboard contents if enabled.
+- **Free time** checks 08:00–20:00 for gaps of at least 15 minutes. Local appointments reserve 30 minutes. Try `Monthly rent tomorrow 15:00`. Daily, Weekly and Monthly prefixes schedule the following occurrence when Smooth is running at the due minute. Reminders are visual and cannot wake a sleeping PC.
+- **Music** supports your own timed LRC files. Click the cover in Home for the expected filename and the local folder. Reload after changing a file or track.
+- **Downloads** checks partial files in the Windows Downloads folder and Steam manifests while the panel is open. Disk allocation or paused transfers can distort estimates. Progress and time remaining require known totals and a changing byte count.
+
+### Optional connections
+
+- **Mail** reads up to 15 recent sender and subject headers on request. Use an IMAPS provider with app-password support on port 993 and Windows curl with IMAPS. Only enter a server you trust. Gmail, iCloud and Yahoo have host presets. The address and host are stored in local settings. The password is saved to Windows Credential Manager. Choose **Forget** to remove the saved account. OAuth-only accounts, message bodies, composing and sending mail are unsupported.
+- **Phone** needs [KDE Connect](https://kdeconnect.kde.org/download.html), a paired Android device and its command-line tools. Pair on your trusted network. KDE Connect handles incoming files. Share a file by full path or paste text and choose Send text. Notification actions require qdbus and compatible actions from the phone app. Text passed to helper programs may be visible to local process monitors. Avoid sending secrets through these controls.
+- **Call controls** use Windows microphone activity. The mic and speaker controls affect Windows audio. To disconnect, Discord must expose an English disconnect button through Windows accessibility. Use Discord directly if that action is unavailable.
+
+
+
 ## Try it first
 
-1. Download [smooth.exe](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.5.1/smooth.exe) and the [SHA-256 checksum](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.5.1/SHA256SUMS.txt).
+1. Download [smooth.exe](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.6.0/smooth.exe) and the [SHA-256 checksum](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.6.0/SHA256SUMS.txt).
 2. In the download folder, open PowerShell. Compare the hash to the release checksum, then run the preview.
 
 ```powershell
@@ -56,7 +87,7 @@ Enable Windows transparency effects. Open **Smooth Settings → Appearance**, ch
 
 This option targets classic Windows popup menus. Protected windows, custom interfaces and already-layered menus may keep their original appearance. Turn off Glass menus to opt out. No Explorer restart is needed.
 
-### Performance on one three-display PC
+### Glass menu performance in 0.5.1
 
 | Measured in Smooth, including its recovery helper | Before optimization | v0.5.1 |
 | --- | ---: | ---: |

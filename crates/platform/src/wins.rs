@@ -287,6 +287,10 @@ pub fn landing(h: isize, x: i32, y: i32) -> Option<Landing> {
 }
 /// Move it there. `false` when Windows does not allow it, because the program
 /// runs as administrator. A program that hangs moves when it is back.
+pub fn restore_frame(h:isize, monitor:isize, place:Rect, maximized:bool)->bool{
+    move_to(h,&Landing{monitor,place,seen:place,maximized})
+}
+
 pub fn move_to(h: isize, l: &Landing) -> bool {
     unsafe {
         let (w, r) = (hwnd(h), l.place);

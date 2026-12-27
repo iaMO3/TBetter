@@ -23,6 +23,7 @@ use std::time::{Duration, Instant};
 /// Something that can be shown in a piece of glass.
 #[derive(Clone, Debug, PartialEq)]
 pub enum What {
+    Desk(crate::desk::Tool),
     Island(Island),
     Home,
     Start,
@@ -102,6 +103,7 @@ pub enum Tab {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Field {
+    Desk(u8),
     Search,
     Todo,
     Agenda,
@@ -147,6 +149,7 @@ pub type Change = Rc<dyn Fn(&mut Config)>;
 /// What happens when something is clicked.
 #[derive(Clone)]
 pub enum Act {
+    Desk(crate::desk::Action),
     Capture,
     StartLibrary(bool),
     StartIndex(bool, Option<char>),
@@ -275,6 +278,7 @@ pub struct Toast {
 }
 #[derive(Clone, Debug, PartialEq)]
 pub enum To {
+    Workspaces,
     /// Whoever sent it.
     Sender,
     /// A thread of T3 Code.
@@ -332,6 +336,7 @@ pub struct Shot {
 /// What the pill is showing while closed; the first that applies.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Pill {
+    Call,
     /// Agents that wait or work, when there is nothing else to tell.
     Agents,
     Volume,
@@ -346,6 +351,7 @@ pub enum Pill {
 
 pub struct State {
     pub cfg: Config,
+    pub desk: crate::desk::Data,
     pub look: os::util::SystemLook,
     pub pal: Palette,
     /// Taken from the wallpaper.
@@ -447,6 +453,7 @@ impl State {
         let accent = smooth_core::color::rgb(0x7aa2f7);
         let now = os::util::local_now();
         State {
+            desk: Default::default(),
             pal: Palette::new(true, accent, cfg.look.tint),
             cfg,
             look,
@@ -619,6 +626,8 @@ impl State {
             Pill::Code
         } else if self.timer.is_some() {
             Pill::Timer
+        } else if self.in_use.microphone.iter().any(|s|s.rsplit(['\\','/']).next().is_some_and(|name|name.eq_ignore_ascii_case("discord.exe")||name.eq_ignore_ascii_case("discord"))) {
+            Pill::Call
         } else if self.track.as_ref().is_some_and(|t| t.playing) {
             Pill::Media
         } else if let Some(i) = self.next_event() {

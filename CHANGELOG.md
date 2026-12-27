@@ -1,5 +1,21 @@
 # Enhanced releases
 
+## Smooth Enhanced 0.6.0
+
+Right-click the dock and open **Desktop tools**, or type a tool name in Start. Press **F1** in a panel for keyboard shortcuts.
+
+- Save nine named workspaces with monitor-relative positions, optional HTTPS links and quiet mode. Opt in to remembering the previous session.
+- Choose from six Alt+Tab layouts, 61 glass finishes and eight accent presets. Keep native resizing or switch on tiling with Ctrl+Alt+G.
+- Search plain-text notebooks, reuse calculator history, check calendar gaps and see estimated download activity.
+- Adjust individual app volumes from the dock, switch audio devices and open call controls. Follow your own timed LRC files from the album cover.
+- Connect one IMAPS inbox for recent message headers, or use a paired Android phone through KDE Connect. Availability varies by provider, device, app and installed tools.
+
+**Windows 11 x64 · experimental · unsigned.** Verify the SHA-256 file before use. Run `smooth.exe --try` to preview alongside Windows. Back up existing settings and quit other copies before installing.
+
+[Tour and interactive previews](https://iamo3.github.io/Smooth-Enhanced/) · [Setup, privacy and limitations](https://github.com/iaMO3/Smooth-Enhanced/tree/v0.6.0#desktop-tools)
+
+207 automated tests passed plus a separate compositor test across the connected displays. Mail was checked with simulated data. Live provider authentication, Android actions and Discord hang-up were not exercised.
+
 ## Smooth Enhanced 0.5.1
 
 - Add live glass to supported classic Windows menus and submenus. Adjust opacity and radius in Appearance.

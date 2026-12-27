@@ -14,6 +14,7 @@ type Id = isize;
 #[derive(Clone, Default)]
 struct Desktop {
     order: Vec<Id>,
+    mode: u8,
     // Binary tree indices keep a split stable when its parent moves.
     ratios: HashMap<usize, f32>,
 }
@@ -53,8 +54,8 @@ impl Desktop {
             out.push((self.order[start], area));
             return;
         }
-        let across = area.w >= area.h;
-        let mid = start + if count <= 4 { 1 } else { count.div_ceil(2) };
+        let across = match self.mode { 1 if area.w >= count as f32 * 350. => true, 2 if area.h >= count as f32 * 220. => false, _ => area.w >= area.h };
+        let mid = start + if self.mode != 0 { count.div_ceil(2) } else if count <= 4 { 1 } else { count.div_ceil(2) };
         let (origin, length, min_size) = if across { (area.x, area.w, 340.0) } else { (area.y, area.h, 210.0) };
         let gap = 7.0;
         let room = length - gap;
@@ -170,6 +171,21 @@ pub struct Manager {
 }
 
 impl Manager {
+    pub fn change_layout(&mut self, active: Id, swap: bool) {
+        for desktop in self.screens.values_mut() {
+            if let Some(i)=desktop.order.iter().position(|&h| h==active) {
+                if swap {
+                    let j=(i+1)%desktop.order.len();
+                    desktop.order.swap(i,j);
+                } else {
+                    desktop.mode=(desktop.mode+1)%3;
+                    desktop.ratios.clear();
+                }
+                self.targets.clear();
+                break;
+            }
+        }
+    }
     pub fn begin(&mut self, id: Id) {
         self.transfer = None;
         self.targets.remove(&id);

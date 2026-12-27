@@ -32,6 +32,7 @@ impl App {
         }
         match a {
             Act::None | Act::Slide(_) => {}
+            Act::Desk(action) => self.desk_action(action),
             Act::RefreshKeyboard => self.check_keyboard(),
             Act::CalibrateKeyboard(n) => {
                 self.st.key_est.calibrate(n);
@@ -529,7 +530,7 @@ impl App {
         self.after(Tick::Save, 500);
         self.dirty |= topic::LISTS;
     }
-    fn events_changed(&mut self) {
+    pub(crate) fn events_changed(&mut self) {
         self.unsaved.own = true;
         self.after(Tick::Save, 500);
         self.dirty |= topic::AGENDA;
@@ -543,6 +544,7 @@ impl App {
             a.dirty |= topic::EDIT;
         };
         match f {
+            Field::Desk(id) => self.desk_enter(id),
             Field::Search | Field::Filter | Field::Clips => {}
             Field::Todo | Field::Agenda => {
                 let today = self.st.today();

@@ -33,6 +33,8 @@ pub struct Sound {
     /// Id of the output in use; empty when there is none.
     pub device: String,
     pub devices: Vec<Device>,
+    pub inputs: Vec<Device>,
+    pub input: String,
     pub sessions: Vec<Session>,
 }
 #[derive(Clone, Debug)]
@@ -44,6 +46,8 @@ pub enum Cmd {
     ToggleMute,
     Device(String),
     Session(String, f32),
+    Wheel(Vec<String>, i32),
+    ToggleMic,
     SessionMute(String, bool),
     /// Keep the per-app list fresh; only while someone is looking at it.
     Watch(bool),
@@ -96,9 +100,9 @@ impl IMMNotificationClient_Impl for Listener_Impl {
 fn enumerator() -> Result<IMMDeviceEnumerator> {
     unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) }
 }
-fn devices(e: &IMMDeviceEnumerator) -> Result<Vec<Device>> {
+fn devices(e: &IMMDeviceEnumerator, flow: EDataFlow) -> Result<Vec<Device>> {
     unsafe {
-        let c = e.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)?;
+        let c = e.EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE)?;
         let mut out = vec![];
         for i in 0..c.GetCount()? {
             let d = c.Item(i)?;
@@ -192,6 +196,23 @@ pub fn start(post: Post<Sound>) -> Sender<Cmd> {
                         let m = v.GetMute().is_ok_and(|m| m.as_bool());
                         let _ = v.SetMute(!m, std::ptr::null());
                     }
+                    Cmd::Wheel(paths, steps) => {
+                        for (_, s, path) in controls(d).unwrap_or_default() {
+                            if !path.is_empty() && paths.iter().any(|p|p.eq_ignore_ascii_case(&path)) {
+                                if let Ok(now) = s.GetMasterVolume() {
+                                    let value=(now + *steps as f32 /100.).clamp(0.,1.);
+                                    let _=s.SetMasterVolume(value, std::ptr::null());
+                                    if *steps>0 {let _=s.SetMute(false,std::ptr::null());}
+                                }
+                            }
+                        }
+                    }
+                    Cmd::ToggleMic => {
+                        if let Ok(mic) = enumerator().and_then(|en|en.GetDefaultAudioEndpoint(eCapture, eCommunications))
+                            .and_then(|d|d.Activate::<IAudioEndpointVolume>(CLSCTX_ALL, None)) {
+                            if let Ok(muted)=mic.GetMute(){ let _=mic.SetMute(!muted.as_bool(),std::ptr::null()); }
+                        }
+                    }
                     Cmd::Session(exe, x) => {
                         for (_, s, _) in controls(d).unwrap_or_default().iter().filter(|c| c.2 == *exe) {
                             let _ = s.SetMasterVolume(x.clamp(0.0, 1.0), std::ptr::null());
@@ -218,7 +239,11 @@ pub fn start(post: Post<Sound>) -> Sender<Cmd> {
                 Cmd::Watch(w) => watch = *w,
                 _ => {}
             }
-            let mut now = Sound { device: id, devices: devices(&e).unwrap_or_default(), ..Default::default() };
+            let mut now = Sound { device: id, devices: devices(&e,eRender).unwrap_or_default(), ..Default::default() };
+            if watch {
+                now.inputs = devices(&e,eCapture).unwrap_or_default();
+                now.input = e.GetDefaultAudioEndpoint(eCapture,eCommunications).and_then(|d|d.GetId()).map(take).unwrap_or_default();
+            }
             if let Some((d, v, _)) = &open {
                 now.volume = v.GetMasterVolumeLevelScalar().unwrap_or(0.0);
                 now.muted = v.GetMute().is_ok_and(|m| m.as_bool());

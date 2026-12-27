@@ -44,6 +44,10 @@ pub enum Tick {
     Windows,
     AiTitle,
     CheckMenus,
+    SaveSession,
+    RestoreWorkspace,
+    DeskRefresh,
+    NoteSave,
     ReleaseMenus,
     TileFrame,
     IconsReady,
@@ -257,6 +261,7 @@ impl App {
         gfx.shared.set_family(&cfg.look.font);
         let mut st = State::new(cfg, look);
         st.user = util::user_name();
+        st.desk.load();
         st.key_est = store::load(&file("ak820.json"));
         st.todos = store::load(&file("todos.json"));
         st.own = store::load(&file("events.json"));
@@ -361,6 +366,10 @@ impl App {
             a.at(t, now);
         }
         a.arrived();
+        if a.st.cfg.general.remember_session&&!a.st.desk.spaces[0].windows.is_empty()&&!run.trial&&!run.hands_off&&!a.quiet(){
+            a.say("Restore the previous session?", "Click for Workspaces or press Win + Alt + 0.");
+            if let Some(toast)=&mut a.st.toast {toast.to=To::Workspaces;}
+        }
         if !a.st.cfg.general.welcomed && !run.hands_off {
             a.open(What::Welcome(0), None, None);
         }
@@ -527,7 +536,7 @@ impl App {
             self.cancel(Tick::Stats);
         }
         // The second hand: a running timer, or a song that is being looked at.
-        let home = self.shown.panel.as_ref().is_some_and(|p| p.what == What::Home);
+        let home = matches!(self.panel(),Some(What::Home|What::Desk(crate::desk::Tool::Lyrics)));
         let playing = self.st.track.as_ref().is_some_and(|t| t.playing);
         let running = self.st.timer.as_ref().filter(|t| t.paused.is_none()).map(|t| t.left());
         if let Some(left) = running {
@@ -572,9 +581,14 @@ impl App {
 
     fn tick(&mut self, t: Tick) {
         match t {
+            Tick::SaveSession => self.auto_session(),
+            Tick::RestoreWorkspace => self.restore_step(),
+            Tick::DeskRefresh => self.desk_refresh(),
+            Tick::NoteSave => self.auto_note(),
             Tick::Minute => {
                 self.st.now = util::local_now();
                 self.check_keyboard();
+                self.check_reminders();
                 self.dirty |= topic::CLOCK | topic::AGENDA;
                 self.power();
                 self.screen_time();
@@ -584,7 +598,7 @@ impl App {
                 if self.st.timer.as_ref().is_some_and(|t| t.paused.is_none() && t.left().is_zero()) {
                     self.timer_done();
                 }
-                self.dirty |= topic::TIMER | if self.shown.panel.as_ref().is_some_and(|p| p.what == What::Home) { topic::MEDIA } else { 0 };
+                self.dirty |= topic::TIMER | if matches!(self.panel(),Some(What::Home|What::Desk(crate::desk::Tool::Lyrics))) { topic::MEDIA } else { 0 };
             }
             Tick::Stats => {
                 let top = match self.shown.panel.as_ref().map(|p| &p.what) {
@@ -1091,6 +1105,7 @@ impl App {
             }
             Msg::Notes(e) => self.notes(e),
             Msg::Tray(e) => self.tray(e),
+            Msg::Desk(response) => self.desk_result(response),
             Msg::Windows(wins::Change::MenuOpened(h)) => {
                 if self.st.cfg.look.classic_menus && !self.run.trial && !self.run.hands_off && !self.game
                     && !self.solid() && !self.wallpaper_glass()
@@ -1113,6 +1128,7 @@ impl App {
             }
             Msg::Windows(wins::Change::DragEnd(id)) => {
                 self.tiles.finish(id);
+                if self.st.cfg.general.remember_session {self.later(Tick::SaveSession,1200);}
                 self.after(Tick::Windows, 40);
             }
             Msg::Windows(wins::Change::List) => self.after(Tick::Windows, 40),
@@ -1356,7 +1372,7 @@ impl App {
                 MotionSpeed::Normal => Speed::Normal,
                 MotionSpeed::Snappy => Speed::Snappy,
             },
-            reduced: !sys.animations,
+            reduced: !sys.animations || cfg.look.no_animation,
         };
         self.st.pal = Palette::new(dark, accent, cfg.look.tint);
     }
@@ -1457,6 +1473,7 @@ impl App {
     pub fn take_over(&mut self) {
         let g = &self.st.cfg.general;
         let on = !self.run.trial;
+        keys::tool_keys(&g.tool_keys);
         keys::WIN.store(on && g.win_key, Relaxed);
         keys::ALT_TAB.store(on && g.alt_tab, Relaxed);
         keys::VOLUME.store(on && g.media_keys, Relaxed);
@@ -1525,6 +1542,11 @@ impl App {
         let (bar, start) = (st.cfg.bar.pins.as_deref().map(mend), st.cfg.bar.start_pins.as_deref().map(mend));
         st.taskbar_pins = mend(&st.taskbar_pins);
         self.set(|c| (c.bar.pins, c.bar.start_pins) = (bar, start));
+    }
+
+    pub(crate) fn tile_key(&mut self, k: u8) {
+        if k==0x47 { self.set(|c| c.general.tile_windows ^= true); }
+        else if self.tiling(){ self.tiles.change_layout(self.st.active,k==0x4a); self.windows(); }
     }
 
     fn tiling(&self) -> bool {
@@ -1598,6 +1620,7 @@ impl App {
         }
         st.attention.retain(|h| owner.contains_key(h));
         (st.wins, st.owner, st.tasks) = (list, owner, tasks);
+        if self.st.cfg.general.remember_session && !self.run.trial && !self.run.hands_off { self.later(Tick::SaveSession, 5000); }
         self.activated();
         if let Some(p) = &self.passing {
             if let Some(h) = self.st.wins.iter().find(|w| !w.minimized && !p.known.contains(&w.hwnd)).map(|w| w.hwnd) {
@@ -1822,6 +1845,7 @@ impl App {
             Some(button.map_or(bar.rect, |b| b.r.offset(bar.rect.x, bar.rect.y)))
         });
         let fresh = self.panel() != Some(&what);
+        if fresh && matches!(self.panel(),Some(What::Desk(_))) { self.exit_tools(); }
         let was = std::mem::take(&mut self.soft);
         self.shown.panel = Some(Panel { what: what.clone(), monitor, from: from.unwrap_or(rect(0.0, 0.0, 0.0, 0.0)) });
         self.passing = None;
@@ -1888,6 +1912,7 @@ impl App {
                 // Present the cached page before waking file and shell workers.
                 self.later(Tick::StartRefresh, self.motion.popover().as_millis() as u64 + 40);
             }
+            What::Desk(t) => self.desk_prepare(*t),
             What::Clips => self.open_clips(),
             What::Home => {
                 if self.st.cfg.home.notifications { let _ = self.to.notes.send(notify::Cmd::Look); }
@@ -1932,7 +1957,17 @@ impl App {
         }
     }
     /// Close what is open. `back`: return the keyboard to whoever had it.
+    fn exit_tools(&mut self) {
+        if self.panel()==Some(&What::Desk(crate::desk::Tool::Notes)){self.finish_note();}
+        self.cancel(Tick::NoteSave);
+        self.cancel(Tick::DeskRefresh);
+        self.st.desk.generation+=1;
+        self.st.desk.response=Default::default();
+        self.st.desk.notes=vec![];
+        for field in [5,6,9] {self.st.drafts.remove(&Field::Desk(field));}
+    }
     pub fn close(&mut self, back: bool) {
+        if matches!(self.panel(),Some(What::Desk(_))) { self.exit_tools(); }
         self.clear_tray_menu();
         self.close_menu();
         self.shown.tip = None;
@@ -2022,7 +2057,7 @@ impl App {
         self.dirty |= topic::NOTES;
     }
     pub fn quiet(&self) -> bool {
-        self.st.cfg.alerts.do_not_disturb || self.st.timer.as_ref().is_some_and(|t| t.focus && t.paused.is_none())
+        self.st.desk.quiet || self.st.cfg.alerts.do_not_disturb || self.st.timer.as_ref().is_some_and(|t| t.focus && t.paused.is_none())
     }
     /// Let the pill say something.
     pub fn toast(&mut self, n: notify::Note) {
@@ -2043,7 +2078,8 @@ impl App {
             if let Some(d) = smooth_core::codes::find(&format!("{}\n{}", n.title, n.body)) {
                 let from = if n.title.is_empty() { n.app.clone() } else { n.title.clone() };
                 self.keep(StashKind::Code { code: d.clone(), from: from.clone() });
-                self.st.code = Some(Code { digits: d, from, copied: false, until: Instant::now() + CODE });
+                let copied = self.st.cfg.alerts.copy_codes && !self.run.trial && self.copy(&d);
+                self.st.code = Some(Code { digits: d, from, copied, until: Instant::now() + CODE });
                 self.dirty |= topic::PILL;
                 return;
             }
@@ -2327,6 +2363,7 @@ impl App {
             let g = &c.general;
             (g.replace_taskbar, g.win_key, g.alt_tab, g.media_keys, g.clips_key && c.feeds.clipboard, c.bar.reserve_space, c.bar.reserve_portrait, c.bar.hide)
         };
+        if was.general.tool_keys!=now.general.tool_keys {keys::tool_keys(&now.general.tool_keys);}
         if g(&was) != g(&now) {
             self.take_over();
             self.look_around();

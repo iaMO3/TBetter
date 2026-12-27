@@ -1,4 +1,17 @@
-# Glass menu measurements
+# Smooth Enhanced 0.6.0 on three displays
+
+A short check on 27 December 2026 with Windows 11 x64, 16 logical processors, three displays, live glass, Calm animations, native Windows resizing, the existing RAM limit and no tools open.
+
+| Installed build | Sample | Mean CPU | Mean working set | Mean private bytes |
+| --- | ---: | ---: | ---: | ---: |
+| 0.5.1 | 45.35 s | 0.134% | 8.37 MiB | 44.34 MiB |
+| 0.6.0 | 45.30 s | 0.019% | 8.29 MiB | 41.36 MiB |
+
+Both samples include Smooth and its recovery process. CPU is the difference in total process CPU time divided by wall time and processor count. Memory is the mean of 45 samples taken about one second apart. The measurements exclude GPU allocations, Windows composition, Explorer, other processes and active integrations. The older build was already running. The new build had about one minute to settle. Dock visibility, desktop activity and background work were uncontrolled. These short runs show similar resident memory and do not establish a CPU improvement. The two samples use MiB. The older menu benchmark below uses decimal MB and stricter idle filtering.
+
+The workspace suite passed 207 tests, with five environment-specific tests skipped. The Windows compositor test also passed separately across connected displays. Render checks used synthetic data. Live mail accounts, phone actions and call disconnection were not tested.
+
+# Glass menu measurements in 0.5.1
 
 Measured on 26 December 2026 on a Windows 11 x64 PC with 16 logical processors and three displays (1920×1080, 1680×1050 and 900×1600). All three docks used live glass. The optional RAM limiter was enabled. The active menu settings were 82% opacity and 10 px radius.
 

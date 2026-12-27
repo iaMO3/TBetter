@@ -90,6 +90,7 @@ fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
                 v = vec![i(g::DOWNLOAD, tr("Update Smooth Enhanced"), Act::Open(What::Update)), None];
             }
             v.extend([
+                i(g::APPS, "Desktop tools", Act::Open(What::Desk(crate::desk::Tool::Hub))),
                 i(g::SETTINGS, tr("Settings"), Act::Open(What::Settings(Page::General))),
                 i(g::APPS, if st.cfg.general.tile_windows { tr("Stop tiling") } else { tr("Tile windows") }, Act::Set(std::rc::Rc::new(|cfg| cfg.general.tile_windows ^= true))),
                 i(g::APPS, tr("What is on the bar"), Act::Open(What::Settings(Page::Bar))),

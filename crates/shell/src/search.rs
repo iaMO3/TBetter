@@ -101,6 +101,15 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
         return vec![];
     }
     let mut v = vec![];
+    if q.chars().nth(1).is_some() {
+        let needle=q.to_ascii_lowercase();
+        for &t in crate::desk::TOOLS {
+            let title=t.name();
+            if title.to_ascii_lowercase().contains(&needle) {
+                v.push(hit(title, "Smooth Enhanced", IconRef::Glyph(g::APPS), "Tool", Act::Open(What::Desk(t)), 720));
+            }
+        }
+    }
     if let Some(x) = calc::eval(q) {
         let s = calc::show(x);
         v.push(hit(&s, q, IconRef::Glyph(g::CALC), tr("Result"), Act::Copy(s.replace(' ', "")), 1000));

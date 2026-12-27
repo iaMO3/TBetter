@@ -806,7 +806,7 @@ impl Surface {
         if matches!(what, What::Menu(_)) {
             glass.over()?;
         }
-        glass.style(style, &cx.st.pal)?;
+        glass.style(style, &crate::desk::palette(cx.st,what))?;
         glass.set_anchor(anchor.0, anchor.1)?;
         let home_key = if *what == What::Start { views::start::home_key(cx.st, cx.scale) } else { None };
         let mut s = Surface { home_key, what: what.clone(), key: views::key(cx.st, what, cx.ctx.monitor), swapped: false, page: Page::new(cx, &glass)?, glass, old: vec![], rect: r };
@@ -893,7 +893,7 @@ impl Surface {
     /// Colours or sizes changed: start over, without a transition.
     pub fn redo(&mut self, cx: &Cx, style: &GlassStyle) -> Result<()> {
         self.home_key = None;
-        self.glass.style(style, &cx.st.pal)?;
+        self.glass.style(style, &crate::desk::palette(cx.st,&self.what))?;
         for (p, _) in self.old.drain(..) {
             p.remove(&self.glass);
         }
