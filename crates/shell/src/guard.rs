@@ -34,6 +34,61 @@ pub fn idle_limit(on: bool, low_cpu: bool, panels_closed: bool) {
     }
 }
 
+/// Reuse the existing desktop check. After long sessions a full working set
+/// can recycle the same pages thousands of times between successive checks.
+/// Ignore ordinary growth, startup, active input and isolated small bursts.
+#[derive(Default)]
+pub struct IdlePressure {
+    previous: Option<(std::time::Instant, u32)>,
+    recovered: Option<std::time::Instant>,
+}
+
+impl IdlePressure {
+    pub fn observe(&mut self, idle: bool) {
+        use windows::Win32::System::ProcessStatus::*;
+        if !idle {
+            self.previous = None;
+            return;
+        }
+        let now = std::time::Instant::now();
+        if self.previous.is_some_and(|(t, _)| now.duration_since(t) < Duration::from_secs(1)) { return; }
+        let mut info = PROCESS_MEMORY_COUNTERS::default();
+        let size = size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
+        if unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut info, size) }.as_bool()
+            && self.pressure(now, info.PageFaultCount, info.WorkingSetSize) {
+            // Leave space for the active pages to settle under the same cap.
+            unsafe { let _ = SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX); }
+        }
+    }
+
+    fn pressure(&mut self, now: std::time::Instant, faults: u32, resident: usize) -> bool {
+        let Some((when, old)) = self.previous.replace((now, faults)) else { return false };
+        if resident < 14 * 1024 * 1024 || now.duration_since(when) > Duration::from_secs(6)
+            || faults.wrapping_sub(old) < 8192
+            || self.recovered.is_some_and(|t| now.duration_since(t) < Duration::from_secs(20)) {
+            return false;
+        }
+        self.recovered = Some(now);
+        self.previous = None;
+        true
+    }
+}
+
+#[test]
+fn pressure_ignores_growth_input_and_repeated_trims() {
+    let mut p = IdlePressure::default();
+    let t = std::time::Instant::now();
+    let full = 15 * 1024 * 1024;
+    assert!(!p.pressure(t, 1, full));
+    assert!(!p.pressure(t + Duration::from_secs(2), 50000, 7000000));
+    assert!(!p.pressure(t + Duration::from_secs(4), 50050, full));
+    p.observe(false);
+    assert!(!p.pressure(t + Duration::from_secs(6), 95000, full));
+    assert!(p.pressure(t + Duration::from_secs(8), 120000, full));
+    assert!(!p.pressure(t + Duration::from_secs(10), 135000, full));
+    assert!(!p.pressure(t + Duration::from_secs(12), 158000, full));
+}
+
 /// Let text rendering and Windows Search run together without evicting each
 /// other's pages. This is a ceiling, not an allocation. SearchRest restores it.
 pub fn typing_limit() {

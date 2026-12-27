@@ -1,3 +1,44 @@
+# Smooth Enhanced 0.7.2 on three displays
+
+A Windows 11 PC with 16 logical processors ran the installed shell and its recovery process. The 1920 × 1080 main display and 1680 × 1050 left display used Auto. The 900 × 1600 portrait display on the right used Show. Live glass, Calm motion at Snappy speed, native resizing and the 16 MB idle option were enabled throughout.
+
+## Idle with one visible taskbar
+
+| Build and interval | Duration | Mean CPU | Mean working set | Mean private bytes | Page faults |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Before · local per-display build | 88.7 s | 0.1817% | 14.58 MiB | 45.52 MiB | 943,580 |
+| 0.7.2 · first run | 99.8 s | 0.0098% | 13.91 MiB | 42.34 MiB | 59,118 |
+| 0.7.2 · later run | 105.4 s | 0.0093% | 15.11 MiB | 42.64 MiB | 56,265 |
+
+We sampled roughly once per second. The table includes intervals with one visible bar and two hidden bars at both endpoints, identified from the three input regions. The time-weighted average across both 0.7.2 intervals was **0.0095% CPU and 14.53 MiB resident**. The earlier all-hidden test used a different configuration.
+
+Here are the complete sessions, including any temporary reveals.
+
+| Build and interval | Duration | Mean CPU | Mean working set | Mean private bytes | Page faults |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Before · local per-display build | 95.0 s | 0.1850% | 15.18 MiB | 45.52 MiB | 954,960 |
+| 0.7.2 · first run | 99.8 s | 0.0098% | 13.91 MiB | 42.34 MiB | 59,118 |
+| 0.7.2 · later run | 105.4 s | 0.0093% | 15.11 MiB | 42.64 MiB | 56,265 |
+
+The baseline already had per-display controls. It was a local build based on 0.7.1. The first release sample followed a restart. The later sample followed the separate search test. Session age, media activity, tray updates and background traffic can all affect these numbers. Restarting a diagnostic build before the tray and memory fixes also lowered CPU to 0.0170% over 63 seconds and 0.0205% over the next 100-second sample. The difference between the long-running baseline and the new build cannot be attributed entirely to code changes. These short tests do not establish long-term usage or the cost of ongoing audio playback.
+
+CPU is total process CPU time divided by elapsed time and 16 logical processors. Working set measures resident RAM, excluding GPU allocations. Page faults include pages still in memory. In Prefer low CPU mode, the shell checks for excessive paging during existing desktop checks and can reclaim memory while idle. Active panels and search retain their previous temporary headroom.
+
+## Search and clock
+
+An isolated copy of the release used the same display configuration. Across 12 warm searches, four per monitor, the median from first key to search layout was **4.50 ms** and the slowest was **5.04 ms**. This measures the panel changing width, not the end of the animation or completion of file indexing.
+
+We repeated this test on the local pre-release build with the same two Auto settings and one Show setting. Durations include the test harness polling Windows for the layout change. These brief samples cannot resolve very small differences reliably.
+
+| Three-display search | Median | Slowest |
+| --- | ---: | ---: |
+| Local build before optimization | 3.52 ms | 5.01 ms |
+| 0.7.2 | 4.50 ms | 5.04 ms |
+
+Clock-only captures from the portrait display showed the time one pixel below the date before the change. Both now occupy the same rows. The connected-display compositor test passed. Fullscreen gameplay was not verified in this release test.
+
+---
+
 # Smooth Enhanced 0.7.1 on three displays
 
 Windows 11 x64 with 16 logical processors, live glass, Calm motion at Snappy speed, automatic hiding and native window resizing. The three displays were 900 × 1600, 1680 × 1050 and 1920 × 1080. The 0.7.1 run used General → Limit idle memory → Prefer low CPU.

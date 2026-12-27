@@ -69,7 +69,7 @@ impl App {
                 if matches!(self.grab, Grab::None) && !self.run.hands_off {
                     if let Some(n) = self.index(h) {
                         self.point(n, None);
-                        if self.st.cfg.bar.hide == Hide::Always && self.revealed == Some(self.screens[n].m.id) {
+                        if self.st.bar_on(self.screens[n].m.id).hide == Hide::Always && self.revealed == Some(self.screens[n].m.id) {
                             self.check_reveal();
                             self.aside();
                         }
@@ -96,7 +96,7 @@ impl App {
         if self.screens[n].side == Side::Here || self.waiting(Tick::Reveal) || self.covered.contains(&self.screens[n].m.id) {
             return;
         }
-        if self.st.cfg.bar.hide == Hide::Always {
+        if self.st.bar_on(self.screens[n].m.id).hide == Hide::Always {
             if self.at_edge(&self.screens[n]) {
                 if self.revealed != Some(self.screens[n].m.id) { self.search_active(); }
                 self.revealed = Some(self.screens[n].m.id);

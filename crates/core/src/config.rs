@@ -193,6 +193,9 @@ pub struct Bar {
     pub edge: Edge,
     pub order: Vec<Island>,
     pub all_screens: bool,
+    /// Per-display choices, keyed by Windows monitor interface rather than enumeration order.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub displays: BTreeMap<String, DisplayBar>,
     /// Only with a bar on every screen.
     pub apps_on: AppsOn,
     /// Open panels beside the bar without moving its islands.
@@ -384,6 +387,23 @@ impl Default for Look {
         }
     }
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DisplayBar {
+    pub show: bool,
+    pub edge: Edge,
+    pub hide: Hide,
+}
+
+impl Bar {
+    pub fn display(&self, key: &str, primary: bool) -> DisplayBar {
+        self.displays.get(key).copied().unwrap_or(DisplayBar {
+            show: primary || self.all_screens,
+            edge: self.edge,
+            hide: self.hide,
+        })
+    }
+}
+
 impl Default for Bar {
     fn default() -> Self {
         use Island::*;
@@ -392,6 +412,7 @@ impl Default for Bar {
             edge: Edge::Bottom,
             order: vec![Disk, Memory, Cpu, Status, Pill, Apps, Ai],
             all_screens: true,
+            displays: BTreeMap::new(),
             apps_on: AppsOn::Everywhere,
             floating_panels: false,
             hide: Hide::Never,
@@ -533,6 +554,20 @@ impl Config {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn display_overrides_survive_reordering_and_legacy_configs() {
+        let mut cfg = Config::parse("[bar]\nall_screens = false\nhide = 'always'");
+        assert!(cfg.bar.display("first", true).show);
+        assert!(!cfg.bar.display("second", false).show);
+        let side = DisplayBar { show: true, edge: Edge::Top, hide: Hide::Never };
+        cfg.bar.displays.insert("second".into(), side);
+        let cfg = Config::parse(&toml::to_string(&cfg).unwrap());
+        assert_eq!(cfg.bar.display("second", false), side);
+        assert_eq!(cfg.bar.display("second", true), side);
+        assert_eq!(cfg.bar.display("first", true).hide, Hide::Always);
+        assert!(!cfg.bar.display("third", false).show);
+    }
+
     use super::*;
     #[test]
     fn middle_click_keeps_the_old_default_and_remembers_the_choice() {

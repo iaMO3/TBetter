@@ -289,7 +289,7 @@ pub fn battery_glyph(b: &smooth_platform::power::Battery) -> char {
     }
 }
 
-fn pinned_tray(st: &State) -> impl Iterator<Item = usize> + '_ {
+pub(crate) fn pinned_tray(st: &State) -> impl Iterator<Item = usize> + '_ {
     let pins = &st.cfg.bar.tray_pins;
     let selected = pins.iter().filter_map(|key| st.tray.iter().position(|t| t.available() && t.pin_key == *key));
     // A fresh setup has no device IDs. Use the local tray's battery readings until pins are chosen.
@@ -423,7 +423,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             }
             if show.background && st.tray.iter().any(|icon| icon.available()) {
                 chunk(f, tr("In the background"), String::new(), Act::Toggle(What::Quick(Quick::Background)), &mut |f| {
-                    f.icon(if st.cfg.bar.edge == smooth_core::config::Edge::Bottom { g::UP } else { g::DOWN }, 11.0, c.text);
+                    f.icon(if st.bar_on(ctx.monitor).edge == smooth_core::config::Edge::Bottom { g::UP } else { g::DOWN }, 11.0, c.text);
                 });
             }
             if let Some(on) = st.net.bluetooth.filter(|_| show.bluetooth) {
@@ -470,14 +470,17 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 let now = if f.ui.is_some() { smooth_core::i18n::long_date(day) + ", " + &st.clock(minutes(st.now)) } else { String::new() };
                 chunk(f, tr("Home"), now, Act::Toggle(What::Home), &mut |f| {
                     let start = f.x;
-                    if show.weekday { f.text(weekday_short(day.weekday()), 13., 400, c.dim); }
+                    // DirectWrite centres each text layout separately. Share the
+                    // same em size so the digits keep one baseline at fractional DPI.
+                    const CLOCK_SIZE: f32 = 13.;
+                    if show.weekday { f.text(weekday_short(day.weekday()), CLOCK_SIZE, 400, c.dim); }
                     if show.date {
                         if f.x > start { f.gap(3.); }
-                        f.text(&day.d.to_string(), 13., 400, c.dim);
+                        f.text(&day.d.to_string(), CLOCK_SIZE, 400, c.dim);
                     }
                     if show.clock {
                         if f.x > start { f.gap(7.); }
-                        f.sized(&st.clock(minutes(st.now)), &st.clock(20 * 60), 13.5, 600, c.text);
+                        f.sized(&st.clock(minutes(st.now)), &st.clock(20 * 60), CLOCK_SIZE, 600, c.text);
                     }
                     if bell {
                         if f.x > start { f.gap(8.); }

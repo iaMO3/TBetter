@@ -208,6 +208,64 @@ pub fn island_name(i: Island) -> &'static str {
     }
 }
 
+fn display_rows(l: &mut List) {
+    let st = l.ui.st;
+    let count = st.displays.len();
+    if count == 0 { return; }
+    let active = st.active_bars();
+    l.section(&format!("{}  ·  {count}", tr("Connected displays")));
+    for (i, d) in st.displays.iter().enumerate() {
+        let m = &d.monitor;
+        let mut opts = d.options(&st.cfg.bar);
+        if active == 0 && i == 0 { opts.show = true; }
+        let number = m.name.rsplit("DISPLAY").next().and_then(|n| n.parse::<usize>().ok()).unwrap_or(i + 1);
+        let mut title = format!("{} {number}", tr("Display"));
+        let location = if m.primary { tr("Primary") } else if m.x + m.w <= 0 { tr("Left") }
+            else if m.x > 0 { tr("Right") } else if m.y < 0 { tr("Above") } else { tr("Below") };
+        title.push_str(&format!("  ·  {location}"));
+        let mut sub = format!("{} × {}", m.w, m.h);
+        if !d.model.is_empty() && !d.model.starts_with("Generic") && d.model.len() < 19 {
+            sub.push_str(&format!("  ·  {}", d.model));
+        }
+        let set = |next: DisplayBar| -> Change {
+            let key = d.key.clone();
+            Rc::new(move |c| { c.bar.displays.insert(key.clone(), next); })
+        };
+        let mut modes: Vec<Pick> = vec![];
+        if !opts.show || active > 1 {
+            modes.push((tr("Off"), !opts.show, set(DisplayBar { show: false, ..opts })));
+        }
+        for (label, hide) in [(tr("Show"), Hide::Never), (tr("Auto"), Hide::Always), (tr("Smart"), Hide::Covered)] {
+            modes.push((label, opts.show && opts.hide == hide, set(DisplayBar { show: true, hide, ..opts })));
+        }
+        let edge: [Pick; 2] = [
+            (tr("Bottom"), opts.edge == Edge::Bottom, set(DisplayBar { edge: Edge::Bottom, ..opts })),
+            (tr("Top"), opts.edge == Edge::Top, set(DisplayBar { edge: Edge::Top, ..opts })),
+        ];
+        if l.a.w < 590. {
+            l.pick(&title, &sub, &modes);
+            if opts.show { l.pick(tr("Place on the screen"), "", &edge); }
+            continue;
+        }
+        let width = 65. * modes.len() as f32;
+        if let Some(mut row) = l.row(&title, &sub, width + if opts.show { 145. } else { 0. }) {
+            let mut choices = |r: Rect, v: &[Pick]| {
+                let items: Vec<_> = v.iter().map(|(label, on, f)| (label.to_string(), *on, Act::Set(f.clone()))).collect();
+                let start = l.ui.out.spots.len();
+                l.ui.segments(r.center(r.w, 34.), &items);
+                for spot in &mut l.ui.out.spots[start..] { spot.detail = title.clone(); }
+            };
+            if opts.show {
+                choices(row.cut_right(135.), &edge);
+                row.cut_right(10.);
+            }
+            choices(row.cut_right(width), &modes);
+        }
+    }
+    l.note(tr("Show keeps the bar visible. Auto reveals it at the edge. Smart hides it when a window overlaps. Off removes it from that display."));
+    l.note(tr("A full-screen game hides the bar only on its own display. Keep at least one bar enabled."));
+}
+
 fn rows(l: &mut List, p: Page) {
     let st = l.ui.st;
     let cfg = &st.cfg;
@@ -228,7 +286,7 @@ fn rows(l: &mut List, p: Page) {
             }
             l.toggle(tr("Tile windows"), tr("Drag a title bar to swap tiles. Resize an edge to move the divider."), cfg.general.tile_windows, |c| c.general.tile_windows ^= true);
             l.toggle(tr("Accent cursors"), tr("Use Smooth Enhanced pointers across the desktop"), cfg.general.accent_cursors, |c| c.general.accent_cursors ^= true);
-            l.toggle(tr("Step aside for games"), tr("Hides everything and lets go of the keyboard while a game is full screen"), cfg.games.step_aside, |c| c.games.step_aside ^= true);
+            l.toggle(tr("Step aside for games"), tr("Keeps the game display clear and releases keyboard shortcuts"), cfg.games.step_aside, |c| c.games.step_aside ^= true);
         }
         Page::Look => {
             l.section(tr("Glass"));
@@ -329,6 +387,7 @@ fn rows(l: &mut List, p: Page) {
             l.button(tr("All screens"), tr("Items appear when available."), tr("Show all"), Act::Set(Rc::new(|c| c.bar.status = Default::default())));
         }
         Page::Bar => {
+            display_rows(l);
             l.section(tr("Position"));
             if let Some(q) = l.row(tr("Bar corner radius"), "", 250.0) {
                 let radius = cfg.bar.corner_radius;
@@ -336,9 +395,7 @@ fn rows(l: &mut List, p: Page) {
                 l.ui.slider(slider, radius / 23., None, tr("Bar corner radius"), Slide::BarRadius);
                 l.ui.right(&format!("{} px", radius as u32), rect(q.right() - 58., q.y, 58., q.h), 12.5, 400, l.ui.c.text);
             }
-            l.pick(tr("Place on the screen"), "", picks!(cfg.bar.edge, bar.edge; tr("Bottom") => Edge::Bottom, tr("Top") => Edge::Top));
-            l.toggle(tr("On every screen"), "", cfg.bar.all_screens, |c| c.bar.all_screens ^= true);
-            if cfg.bar.all_screens {
+            if st.active_bars() > 1 {
                 l.pick(
                     tr("Open apps"),
                     tr("On the bar of each screen"),
@@ -346,20 +403,22 @@ fn rows(l: &mut List, p: Page) {
                 );
             }
             l.toggle(tr("Floating panels"), tr("Open panels without moving the icons on the bar"), cfg.bar.floating_panels, |c| c.bar.floating_panels ^= true);
-            l.pick(
-                tr("Hide by itself"),
-                tr("Touch the edge of the screen to bring it back"),
-                picks!(cfg.bar.hide, bar.hide; tr("Never") => Hide::Never, tr("When in the way") => Hide::Covered, tr("Always") => Hide::Always),
-            );
-            match cfg.bar.hide {
-                Hide::Never => {
-                    l.toggle(tr("Keep space for the bar"), tr("Maximised windows end above it"), cfg.bar.reserve_space, |c| c.bar.reserve_space ^= true);
-                    if !cfg.bar.reserve_space {
-                        l.toggle(tr("Keep space on portrait screens"), "", cfg.bar.reserve_portrait, |c| c.bar.reserve_portrait ^= true);
-                    }
+            if st.displays.iter().any(|d| {
+                let bar = d.options(&cfg.bar);
+                bar.show && bar.hide == Hide::Never
+            }) {
+                l.toggle(tr("Keep space for the bar"), tr("Maximised windows end above it"), cfg.bar.reserve_space, |c| c.bar.reserve_space ^= true);
+                if !cfg.bar.reserve_space {
+                    l.toggle(tr("Keep space on portrait screens"), "", cfg.bar.reserve_portrait, |c| c.bar.reserve_portrait ^= true);
                 }
-                Hide::Covered => l.note(tr("The bar leaves while a window reaches it. The pill still comes out for notifications, codes and the volume.")),
-                Hide::Always => l.note(tr("The pill still comes out for notifications, codes and the volume.")),
+            }
+            l.section(tr("New displays"));
+            l.toggle(tr("Show on new displays"), "", cfg.bar.all_screens, |c| c.bar.all_screens ^= true);
+            l.pick(tr("Default position"), "", picks!(cfg.bar.edge, bar.edge; tr("Bottom") => Edge::Bottom, tr("Top") => Edge::Top));
+            l.pick(tr("Default auto-hide"), "", picks!(cfg.bar.hide, bar.hide; tr("Never") => Hide::Never, tr("When in the way") => Hide::Covered, tr("Always") => Hide::Always));
+            l.note(tr("Defaults also apply to displays you have not customized."));
+            if !cfg.bar.displays.is_empty() {
+                l.button(tr("Use defaults on all displays"), "", tr("Reset"), Act::Set(Rc::new(|c| c.bar.displays.clear())));
             }
             l.section(tr("Islands"));
             l.note(tr("Drag islands along the bar to arrange them."));

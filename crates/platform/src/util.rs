@@ -177,6 +177,24 @@ pub struct Monitor {
     pub scale: f32,
     pub primary: bool,
 }
+/// Enumerate identities only when the display topology changes. HMONITOR and
+/// DISPLAY numbers can change across a restart, so prefer the device interface.
+pub fn display_identity(name: &str) -> (String, String) {
+    let mut device = DISPLAY_DEVICEW { cb: size_of::<DISPLAY_DEVICEW>() as u32, ..Default::default() };
+    let source = HSTRING::from(name);
+    const INTERFACE_NAME: u32 = 1; // EDD_GET_DEVICE_INTERFACE_NAME
+    if unsafe { EnumDisplayDevicesW(&source, 0, &mut device, INTERFACE_NAME) }.as_bool() {
+        let path = text(&device.DeviceID);
+        if !path.is_empty() {
+            let digest = sha256(path.to_ascii_lowercase().as_bytes());
+            if let Some(key) = digest.get(..24) {
+                return (key.to_owned(), text(&device.DeviceString));
+            }
+        }
+    }
+    (name.to_string(), String::new())
+}
+
 pub fn monitors() -> Vec<Monitor> {
     unsafe extern "system" fn add(m: HMONITOR, _: HDC, _: *mut RECT, l: LPARAM) -> BOOL {
         unsafe {

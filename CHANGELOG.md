@@ -1,5 +1,15 @@
 # Enhanced releases
 
+## Smooth Enhanced 0.7.2
+
+- Choose a position and visibility mode per display under Settings → Bar. Smooth remembers individual screens and falls back to the primary if the only enabled screen disconnects.
+- Keep the clock on a second screen while a fullscreen app takes over its own display.
+- Align the weekday, date and semibold clock on the same text baseline.
+- Skip dock redraws for changes to unpinned tray icons that leave the displayed controls unchanged.
+- In Prefer low CPU mode, detect bursts of page faults while the dock is idle and release working set pressure under the same memory limit.
+
+See [Benchmarks](BENCHMARKS.md) for test conditions and results.
+
 ## Smooth Enhanced 0.7.1
 
 - Drag Settings by its header and reopen it on the same display. The panel fits itself to smaller screens.

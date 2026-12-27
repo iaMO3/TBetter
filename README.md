@@ -1,7 +1,7 @@
 <p align="center"><a href="https://iamo3.github.io/Smooth-Enhanced/"><img src="docs/assets/overview.jpg" width="100%" alt="Smooth Enhanced. A floating glass dock with media, apps and quick settings on Windows 11."></a></p>
 
 <p align="center">
-  <a href="https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.1/smooth.exe"><b>Download for Windows x64</b></a>　·　
+  <a href="https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.2/smooth.exe"><b>Download for Windows x64</b></a>　·　
   <a href="https://iamo3.github.io/Smooth-Enhanced/">Explore the website</a>　·　
   <a href="https://iamo3.github.io/Smooth-Enhanced/assets/launch.mp4">Watch the launch film</a>　·　
   <a href="https://iamo3.github.io/Smooth-Enhanced/#studio">Try the design gallery</a>
@@ -11,13 +11,26 @@
 
 A Windows 11 shell written in Rust. Keep Start, media, quick settings and your running apps on a floating dock, with live glass that follows what’s behind it. Use it across landscape and portrait screens while Windows handles resizing and snapping.
 
-**v0.7.1** is an experimental, unsigned x64 release. This independent fork builds on [Smooth by fursonek and contributors](https://github.com/fursonek/smooth). It shares Smooth’s settings directory and installation path. Back up `%LOCALAPPDATA%\Smooth` and quit any other copy before switching.
+**v0.7.2** is an experimental, unsigned x64 release. This independent fork builds on [Smooth by fursonek and contributors](https://github.com/fursonek/smooth). It shares Smooth’s settings directory and installation path. Back up `%LOCALAPPDATA%\Smooth` and quit any other copy before switching.
 
 ## In motion
 
 [![Preview of dock magnification and Start with demo content](docs/assets/tour.webp)](https://iamo3.github.io/Smooth-Enhanced/assets/launch.mp4)
 
 The one-minute film combines app-rendered panels, example data and animated illustrations with an original score. [Download the 1080p60 master](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.0/Smooth-Enhanced.mp4). See [Benchmarks](BENCHMARKS.md) for measured timings.
+
+## One taskbar per display in 0.7.2
+
+Open **Settings → Bar → Connected displays**. Pick **Auto** on your gaming monitor and **Show** on a second screen to keep the clock in view. Choose the top or bottom edge independently on each screen.
+
+| Mode | What happens |
+| --- | --- |
+| **Show** | The bar stays visible during normal use. A fullscreen app can take over its own screen. |
+| **Auto** | Move to the chosen edge to reveal the bar. |
+| **Smart** | The bar hides when a window overlaps it. |
+| **Off** | The bar is removed from this screen. Keep at least one bar enabled. |
+
+This update also aligns the clock and date, skips unnecessary tray redraws and handles memory pressure in **Prefer low CPU** mode. [Performance measurements](BENCHMARKS.md)
 
 ## Faster controls in 0.7.1
 
@@ -84,7 +97,7 @@ The gallery offers 61 glass finishes and eight accent presets. Apply a finish gl
 
 ## Try it first
 
-1. Download [smooth.exe](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.1/smooth.exe) and the [SHA-256 checksum](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.1/SHA256SUMS.txt).
+1. Download [smooth.exe](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.2/smooth.exe) and the [SHA-256 checksum](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.2/SHA256SUMS.txt).
 2. In the download folder, open PowerShell. Compare the hash to the release checksum, then run the preview.
 
 ```powershell

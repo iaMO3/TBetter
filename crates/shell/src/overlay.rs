@@ -185,6 +185,7 @@ pub struct Overlay {
     unseen: bool,
     /// Something is full screen here, and the edge belongs to it.
     kept_off: bool,
+    vanished: bool,
     hide_at: Option<Instant>,
     deferred: u32,
 }
@@ -246,6 +247,7 @@ impl Overlay {
             alone: false,
             unseen: false,
             kept_off: false,
+            vanished: false,
             hide_at: None,
             deferred: 0,
         };
@@ -296,12 +298,12 @@ impl Overlay {
             return;
         }
         let height = (layout::STRIP * self.scale).round() as i32;
-        self.strip.get_or_insert_with(|| Strip::new(self.show, win::STRIP)).set(&self.m, st.cfg.bar.edge == Edge::Top, height);
+        self.strip.get_or_insert_with(|| Strip::new(self.show, win::STRIP)).set(&self.m, st.bar_on(self.m.id).edge == Edge::Top, height);
     }
     /// The part of the monitor the bar needs, down to the edge: `left, top, right, bottom`.
     pub fn area(&self, st: &State) -> (i32, i32, i32, i32) {
         let (m, h) = (&self.m, ((layout::STRIP + 4.0 - layout::MARGIN) * self.scale).round() as i32);
-        match st.cfg.bar.edge {
+        match st.bar_on(self.m.id).edge {
             Edge::Bottom => (m.x, m.y + m.h - h, m.x + m.w, m.y + m.h),
             Edge::Top => (m.x, m.y, m.x + m.w, m.y + h),
         }
@@ -320,7 +322,7 @@ impl Overlay {
             }
         }
         cache.page = None;
-        let anchor = (0.5, if st.cfg.bar.edge == Edge::Bottom { 1. } else { 0. });
+        let anchor = (0.5, if st.bar_on(self.m.id).edge == Edge::Bottom { 1. } else { 0. });
         cache.page = Surface::new(&cx, &self.style, cache.bounds, &What::Start, r, anchor).ok();
     }
 
@@ -388,7 +390,7 @@ impl Overlay {
                 p.1.x = x - p.1.w / 2.0;
             }
         }
-        let bottom = st.cfg.bar.edge == Edge::Bottom;
+        let bottom = st.bar_on(self.m.id).edge == Edge::Bottom;
         let edge = if bottom { (0.5, 1.0) } else { (0.5, 0.0) };
         let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
         let size = (self.m.w as f32, self.m.h as f32);
@@ -619,7 +621,7 @@ impl Overlay {
     /// The open popover and what is between it and the edge, on the desktop.
     pub fn nest(&self, st: &State) -> Option<Rect> {
         let r = self.pop.as_ref()?.rect;
-        let r = if st.cfg.bar.edge == Edge::Bottom { rect(r.x, r.y, r.w, self.ctx.h - r.y) } else { rect(r.x, 0.0, r.w, r.bottom()) };
+        let r = if st.bar_on(self.m.id).edge == Edge::Bottom { rect(r.x, r.y, r.w, self.ctx.h - r.y) } else { rect(r.x, 0.0, r.w, r.bottom()) };
         Some(px(r, self.scale).offset(self.m.x as f32, self.m.y as f32))
     }
     /// Live pictures of windows belong to the compositor, not to our glass, so they are placed by hand.
@@ -656,7 +658,7 @@ impl Overlay {
         if (self.side != Side::Here || self.edge_fill.is_some()) && !self.kept_off {
             // A thread at the edge brings the bar back.
             let strip = (2.0 * k).round().max(2.0) as i32;
-            let y = if st.cfg.bar.edge == Edge::Bottom { self.m.h - strip } else { 0 };
+            let y = if st.bar_on(self.m.id).edge == Edge::Bottom { self.m.h - strip } else { 0 };
             v.push((0, y, self.m.w, y + strip, 0));
         }
         let resting = self.bar.iter().filter(|b| self.side.shows(b.0) && matches!(b.1.what, What::Island(_))).map(|b| b.1.rect);
@@ -677,7 +679,7 @@ impl Overlay {
     /// The part between the middle of an island and the edge of the screen. It belongs to the island
     /// too: the edge is easy to hit, and the pointer is there when it has called the bar.
     fn to_the_edge(&self, st: &State, r: Rect) -> Rect {
-        match st.cfg.bar.edge {
+        match st.bar_on(self.m.id).edge {
             Edge::Bottom => rect(r.x, r.cy(), r.w, self.ctx.h - r.cy()),
             Edge::Top => rect(r.x, 0.0, r.w, r.cy()),
         }
@@ -775,9 +777,9 @@ impl Overlay {
     fn carry(&self, st: &State, motion: Motion, from: Option<f32>, which: impl Fn(Island) -> Option<bool>) -> Duration {
         let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
         let x = from.unwrap_or(self.ctx.w / 2.0);
-        let dy = if st.cfg.bar.edge == Edge::Bottom { 76.0 } else { -76.0 } * self.scale;
+        let dy = if st.bar_on(self.m.id).edge == Edge::Bottom { 76.0 } else { -76.0 } * self.scale;
         // Always-hidden docks slide together. There is no stagger to measure.
-        if st.cfg.bar.hide == Hide::Always {
+        if st.bar_on(self.m.id).hide == Hide::Always {
             let (slide, fade) = motion.dock_reveal();
             let mut longest = Duration::ZERO;
             for (i, c) in &self.carriers {
@@ -833,7 +835,7 @@ impl Overlay {
         let time = self.carry(st, motion, from, |i| Some(side.shows(i)).filter(|on| *on != was.shows(i)));
         if side == Side::Gone {
             // Gone from the screen altogether, so the system can hand it to the video or the game.
-            let delay = if st.cfg.bar.hide == Hide::Always { Duration::ZERO } else { Duration::from_millis(60) };
+            let delay = if st.bar_on(self.m.id).hide == Hide::Always { Duration::ZERO } else { Duration::from_millis(60) };
             self.hide_at = Some(Instant::now() + time + delay);
             if !self.kept_off {
                 win::raise(self.input);
@@ -851,8 +853,8 @@ impl Overlay {
     }
     pub fn sync_edge(&mut self, st: &State, allowed: bool) {
         let was = self.edge_fill.is_some();
-        let on = allowed && st.cfg.general.replace_taskbar && st.cfg.bar.edge == Edge::Bottom
-            && st.cfg.bar.hide == Hide::Always;
+        let on = allowed && st.cfg.general.replace_taskbar && st.bar_on(self.m.id).edge == Edge::Bottom
+            && st.bar_on(self.m.id).hide == Hide::Always;
         smooth_platform::wins::EdgeFill::sync(&mut self.edge_fill, self.input, &self.m, on);
         if was != self.edge_fill.is_some() { self.mask(st); }
     }
@@ -872,12 +874,12 @@ impl Overlay {
             self.wake();
             self.hide_at = Some(Instant::now() + time);
         }
-        let _ = self.touch.at(x * self.scale, if st.cfg.bar.edge == Edge::Bottom { self.m.h as f32 } else { 0.0 }, time);
+        let _ = self.touch.at(x * self.scale, if st.bar_on(self.m.id).edge == Edge::Bottom { self.m.h as f32 } else { 0.0 }, time);
     }
     /// An island rises to meet the pointer.
     pub fn lift(&self, st: &State, i: Island, up: bool, motion: Motion) {
         let Some(s) = self.surface(Slot::Bar(i)).filter(|s| i != Island::Apps && (!up || matches!(s.what, What::Island(_)))) else { return };
-        let dy = if st.cfg.bar.edge == Edge::Bottom { -3.0 } else { 3.0 } * self.scale;
+        let dy = if st.bar_on(self.m.id).edge == Edge::Bottom { -3.0 } else { 3.0 } * self.scale;
         let _ = s.glass.lift(if up && !motion.reduced { dy.round() } else { 0.0 }, motion.follow());
     }
     /// Would something of this size show here, with the pointer there on the desktop?
@@ -947,8 +949,10 @@ impl Overlay {
         }
     }
     /// For games: not even the thread at the edge stays.
-    pub fn vanish(&self, gone: bool) {
-        win::visible(self.input, !gone);
+    pub fn vanish(&mut self, gone: bool) {
+        if std::mem::replace(&mut self.vanished, gone) != gone {
+            win::visible(self.input, !gone);
+        }
     }
 
     pub fn window_motion(&mut self, app: &str, window: isize, frame: Rect, opening: bool) {

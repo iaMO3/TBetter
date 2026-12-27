@@ -446,11 +446,44 @@ pub struct State {
     pub monitor: isize,
     /// The main one of the screens with a bar.
     pub main: isize,
+    /// Includes displays whose bars are turned off so they can be re-enabled.
+    pub displays: Vec<Display>,
     pub claude_ready: bool,
     pub autostart: bool,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct Display {
+    pub monitor: os::util::Monitor,
+    pub key: String,
+    pub model: String,
+}
+
+impl Display {
+    pub fn connected() -> Vec<Self> {
+        let mut seen = HashSet::new();
+        os::util::monitors().into_iter().map(|monitor| {
+            let (mut key, model) = os::util::display_identity(&monitor.name);
+            if !seen.insert(key.clone()) { key = monitor.name.clone(); }
+            Self { monitor, key, model }
+        }).collect()
+    }
+
+    pub fn options(&self, bar: &smooth_core::config::Bar) -> smooth_core::config::DisplayBar {
+        bar.display(&self.key, self.monitor.primary)
+    }
+}
+
 impl State {
+    pub fn bar_on(&self, id: isize) -> smooth_core::config::DisplayBar {
+        self.displays.iter().find(|d| d.monitor.id == id).map(|d| d.options(&self.cfg.bar))
+            .unwrap_or(smooth_core::config::DisplayBar { show: true, edge: self.cfg.bar.edge, hide: self.cfg.bar.hide })
+    }
+
+    pub fn active_bars(&self) -> usize {
+        self.displays.iter().filter(|d| d.options(&self.cfg.bar).show).count()
+    }
+
     pub fn new(cfg: Config, look: os::util::SystemLook) -> State {
         let accent = smooth_core::color::rgb(0x7aa2f7);
         let now = os::util::local_now();
@@ -534,6 +567,7 @@ impl State {
             switch: vec![],
             monitor: 0,
             main: 0,
+            displays: vec![],
             claude_ready: false,
             autostart: false,
         }
@@ -594,7 +628,7 @@ impl State {
     /// Whether the bar of a screen leaves out what is on the others.
     fn own_only(&self, monitor: isize) -> bool {
         let b = &self.cfg.bar;
-        b.all_screens && (b.apps_on == AppsOn::Own || b.apps_on == AppsOn::MainAndOwn && monitor != self.main)
+        (if self.displays.is_empty() { b.all_screens } else { self.active_bars() > 1 }) && (b.apps_on == AppsOn::Own || b.apps_on == AppsOn::MainAndOwn && monitor != self.main)
     }
     /// The app buttons of one screen.
     pub fn tasks_on(&self, monitor: isize) -> std::borrow::Cow<'_, [Task]> {
@@ -687,6 +721,27 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn display_modes_follow_the_monitor_and_preserve_the_other_bars() {
+        use smooth_core::config::{DisplayBar, Edge, Hide};
+        let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, polish: false, accent: None });
+        st.cfg.bar.hide = Hide::Always;
+        st.displays = (1..=3).map(|id| Display {
+            key: format!("key{id}"), model: String::new(),
+            monitor: os::util::Monitor { id, name: String::new(), x: 0, y: 0, w: 1920, h: 1080, scale: 1., primary: id == 1 },
+        }).collect();
+        let side = DisplayBar { show: true, edge: Edge::Top, hide: Hide::Never };
+        st.cfg.bar.displays.insert("key3".into(), side);
+        st.displays.swap(1, 2);
+        assert_eq!(st.active_bars(), 3);
+        assert_eq!(st.bar_on(3), side);
+        assert_eq!(st.bar_on(1).hide, Hide::Always);
+        assert_eq!(st.bar_on(2).hide, Hide::Always);
+        st.cfg.bar.displays.insert("key2".into(), DisplayBar { show: false, ..side });
+        assert_eq!(st.active_bars(), 2);
+        assert_eq!(st.bar_on(3), side);
+    }
+
     #[test]
     fn screenshot_is_local_to_each_capture_monitor() {
         let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, polish: false, accent: None });
