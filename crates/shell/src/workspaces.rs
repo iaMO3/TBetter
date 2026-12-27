@@ -31,6 +31,11 @@ pub struct Restore {
     deadline: Option<Instant>,
     missed: usize,
 }
+impl Restore {
+    pub fn is_idle(&self) -> bool {
+        self.deadline.is_none()
+    }
+}
 fn target(m: &util::Monitor, at: [f32; 4]) -> Rect {
     let [x, y, w, h] = at;
     let (mw, mh) = (m.w as f32, m.h as f32);

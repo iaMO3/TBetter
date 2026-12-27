@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f2f2f0">
+<title>Getting started — Smooth Enhanced</title>
+<meta name="description" content="A native glass dock for Windows 11 with quick search, saved workspaces and a calendar. Built in Rust. Free and open source.">
+<meta property="og:title" content="Smooth Enhanced for Windows 11">
+<meta property="og:image" content="https://iamo3.github.io/Smooth-Enhanced/assets/cover.webp">
+<link rel="icon" href="assets/mark.svg"><link rel="preload" href="assets/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css?v=072">
+</head><body id="top"><header><a class="brand" href="index.html"><img class="logo" src="assets/mark.svg" alt="">Smooth Enhanced</a><a href="index.html">Back to home</a></header><main class="article"><h1>Getting started</h1><h2>Check the download</h2><p>Download <a href="https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.0/smooth.exe">smooth.exe</a> and its <a href="https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.0/SHA256SUMS.txt">checksum</a>. This experimental x64 build is unsigned. In PowerShell, open the download folder and run the following command. Stop if the hashes differ.</p><pre>Get-FileHash .\smooth.exe -Algorithm SHA256</pre>
+<h2>Preview and install</h2><p>Run <code>.\smooth.exe --try</code> to use the dock beside the Windows taskbar. Quit the preview from the dock menu. Run <code>.\smooth.exe --install</code> for a per-user installation. Open Appearance for glass and motion controls.</p>
+<h2>Start at sign-in</h2><p>Enable Start with Windows in Smooth. For earlier startup, review and run the optional <a href="https://github.com/iaMO3/Smooth-Enhanced/blob/main/Enable-EarlyStart.ps1">Early Start script</a> after installing. It replaces Smooth’s Run entry with an interactive sign-in task for your account. Windows may still draw its own taskbar first. Use the script’s <code>-Restore</code> option to switch back, or disable Start with Windows to remove startup.</p>
+<h2>Return to Windows</h2><p>Quit Smooth. If the taskbar stays hidden, run <code>.\smooth.exe --restore</code>. To remove the installed program, use <code>.\smooth.exe --uninstall</code>.</p></main></body></html>

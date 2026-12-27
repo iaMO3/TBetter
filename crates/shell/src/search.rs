@@ -104,6 +104,7 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
     if q.chars().nth(1).is_some() {
         let needle=q.to_ascii_lowercase();
         for &t in crate::desk::TOOLS {
+            if !t.enabled(st) {continue}
             let title=t.name();
             if title.to_ascii_lowercase().contains(&needle) {
                 v.push(hit(title, "Smooth Enhanced", IconRef::Glyph(g::APPS), "Tool", Act::Open(What::Desk(t)), 720));

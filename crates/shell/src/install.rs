@@ -31,7 +31,20 @@ fn wrong(m: impl std::fmt::Display) -> Error {
     Error::new(E_FAIL, m.to_string())
 }
 
+// Optional, per-user sign-in task created by Enable-EarlyStart.ps1.
+const START: &str = r"Software\Smooth\SignIn";
+pub fn early_task() -> Option<String> {
+    util::reg_text(HKEY_CURRENT_USER, START, "Task").filter(|name| {
+        name.strip_prefix("Smooth Enhanced - S-1-").is_some_and(|id| {
+            !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit() || b == b'-')
+        })
+    })
+}
+
 pub fn autostart() -> bool {
+    if early_task().is_some() {
+        return true;
+    }
     let off = util::reg_bytes(HKEY_CURRENT_USER, APPROVED, APP_ID).is_some_and(|b| b.first().is_some_and(|b| b & 1 != 0));
     !off && util::reg_text(HKEY_CURRENT_USER, RUN, APP_ID).is_some()
 }
@@ -39,6 +52,22 @@ pub fn set_autostart(on: bool) -> Done {
     set_startup(on, &exe())
 }
 fn set_startup(on: bool, path: &Path) -> Done {
+    if let Some(task) = early_task() {
+        if on {
+            return Ok(());
+        }
+        let scheduler = folder("SystemRoot", r"System32\schtasks.exe");
+        let result = Command::new(scheduler)
+            .args(["/Delete", "/TN", &task, "/F"])
+            .creation_flags(CREATE_NO_WINDOW.0)
+            .output()
+            .map_err(wrong)?;
+        if !result.status.success() {
+            // A task removed manually must not block uninstall. Disable the entry point too.
+            eprintln!("{}", String::from_utf8_lossy(&result.stderr));
+        }
+        util::reg_delete(HKEY_CURRENT_USER, START, "Task");
+    }
     util::reg_delete(HKEY_CURRENT_USER, APPROVED, APP_ID);
     if on {
         util::reg_set_text(HKEY_CURRENT_USER, RUN, APP_ID, &format!("\"{}\"", path.display()))

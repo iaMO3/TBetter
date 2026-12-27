@@ -203,6 +203,12 @@ pub fn radius(w: &What, h: f32, bar_radius: f32) -> f32 {
 }
 
 pub fn draw(ui: &mut Ui, w: &What) {
+    if let Some(photo)=&ui.st.desk.photo{
+        if !matches!(w,What::Tip(_)|What::Carried(_)|What::Island(_)){
+            let a=ui.p.area();
+            ui.p.image(photo,a,radius(w,a.h,18.),0.21);
+        }
+    }
     match w {
         What::Island(i) => bar::draw(ui, *i),
         What::Home => home::draw(ui),

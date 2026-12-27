@@ -30,10 +30,14 @@ pub enum Tool {
     Looks,
     Keys,
     Lyrics,
+    Features,
 }
 use Tool::*;
-pub const TOOLS: &[Tool] = &[Hub, Spaces, Notes, Calc, Agenda, Transfers, Mail, Phone, Calls, Looks, Keys, Lyrics];
+pub const TOOLS: &[Tool] = &[Hub, Spaces, Notes, Calc, Agenda, Transfers, Mail, Phone, Calls, Looks, Keys, Lyrics, Features];
 impl Tool {
+    pub fn enabled(self, st: &State) -> bool {
+        matches!(self, Hub | Features) || st.cfg.general.hidden_tools.is_empty() || !st.cfg.general.hidden_tools.iter().any(|t| t == self.name())
+    }
     pub fn name(self) -> &'static str {
         match self {
             Hub => "Desktop tools",
@@ -47,7 +51,8 @@ impl Tool {
             Calls => "Call controls",
             Looks => "Design gallery",
             Keys => "Keyboard shortcuts",
-            Lyrics => "Local lyrics",
+            Lyrics => "Lyrics",
+            Features => "Features",
         }
     }
 }
@@ -63,6 +68,15 @@ pub enum Action {
     Design(i32),
     Accent(String),
     Layout(u8),
+    QuickText(&'static str),
+    Visible(Tool),
+    Online,
+    AutoUpdate,
+    AutoCodes,
+    Menus,
+    WatchDownloads,
+    Photo,
+    RemovePhoto,
     Write,
     Autosave,
     Bind,
@@ -94,10 +108,14 @@ pub struct Data {
     pub page: usize,
     pub info: String,
     pub response: Response,
+    pub ring: Response,
+    ring_busy: bool,
+    pub photo: Option<std::rc::Rc<smooth_compose::Bitmap>>,
+    pub pending_photo: Option<String>,
     pub generation: u64,
     pub busy: bool,
     minute: i64,
-    lyrics: Vec<(f64, String)>,
+    pub lyrics: Vec<(f64, String)>,
     song: String,
 }
 impl Data {
@@ -194,12 +212,91 @@ fn free(mut spans: Vec<(i64, i64)>, base: i64) -> Vec<String> {
     }
     out
 }
+fn agenda(ui: &mut Ui, mut a: Rect) {
+    use smooth_core::{
+        date::Date,
+        i18n::{month, weekday_short},
+    };
+    let (st, c) = (ui.st, ui.c);
+    let day = st.day;
+    let base = day.at(0);
+    let mut bottom = a.cut_bottom(50.);
+    ui.button(bottom.cut_right(95.).inset(3., 3.), None, "Add", Kind::Primary, Act::Submit(Field::Agenda));
+    ui.field(bottom.inset(3., 3.), Field::Agenda, "Alarm 07:30 · Monthly rent tomorrow 15:00", None, 14.);
+    let mut cal = a.cut_left(a.w * 0.49).inset(2., 0.);
+    let mut nav = cal.cut_top(43.);
+    for (step, label) in [(-1, "‹"), (1, "›")] {
+        let r = if step < 0 { nav.cut_left(45.) } else { nav.cut_right(45.) };
+        ui.button(r.inset(2., 2.), None, label, Kind::Normal, Act::Day(day.add_months(step)));
+    }
+    ui.center(&format!("{} {}", month(day.m), day.y), nav, 16., 600, c.text);
+    let first = Date::new(day.y, day.m, 1).week_start(st.cfg.general.week_starts_monday);
+    let w = cal.w / 7.;
+    let mut labels = cal.cut_top(32.);
+    for k in 0..7 {
+        ui.center(weekday_short(first.add(k).weekday()), labels.cut_left(w), 11., 500, c.dim);
+    }
+    let h = (cal.h - 64.) / 6.;
+    for week in 0..6 {
+        let mut row = cal.cut_top(h);
+        for j in 0..7 {
+            let d = first.add(week * 7 + j);
+            let r = row.cut_left(w).inset(2., 2.);
+            let picked = d == day;
+            if picked {
+                ui.p.fill(r, 10., c.accent);
+            }
+            let ink = if picked {
+                Color::BLACK
+            } else if d.m == day.m {
+                c.text
+            } else {
+                c.faint
+            };
+            ui.center(&d.d.to_string(), r, 13., 500, ink);
+            if st.own.iter().any(|v| Date::of(v.start) == d) || st.events.iter().any(|v| v.start < d.add(1).at(0) && v.end > d.at(0)) {
+                ui.p.circle(r.cx(), r.bottom() - 5., 1.8, if picked { ink } else { c.accent });
+            }
+            ui.spot(r, &d.key(), 10., Act::Day(d));
+        }
+    }
+    let mut row = cal.cut_top(49.);
+    ui.button(row.cut_left(row.w / 2.).inset(3., 3.), None, "Today", Kind::Normal, Act::Day(st.today()));
+    go(ui, row, "Timers", What::Home);
+    a.cut_left(12.);
+    ui.text(&format!("{} {} {}", weekday_short(day.weekday()), day.d, month(day.m)), a.cut_top(43.).inset(6., 0.), 17., 600, c.text);
+    let events = st.agenda(day);
+    let windows = events.iter().map(|(start, end, _, _, id)| (*start, if id.is_some() { *start + 1800 } else { *end })).collect();
+    let gaps = free(windows, base);
+    let mut rows: Vec<_> = events.into_iter().map(|(at, _, name, _, id)| (at, format!("{}   {name}", clock(at)), id, false)).collect();
+    for line in gaps {
+        let m = line.get(..5).and_then(|s| s.split_once(':')).and_then(|(h, m)| Some(h.parse::<i64>().ok()? * 60 + m.parse::<i64>().ok()?)).unwrap_or(0);
+        rows.push((day.at(m), format!("Free   {line}"), None, true));
+    }
+    for todo in st.todos.iter().filter(|t| !t.done && t.day == day) {
+        rows.push((base, format!("□   {}", todo.text), None, false));
+    }
+    rows.sort_by_key(|row| row.0);
+    let per = ((a.h - 40.) / 45.).floor().max(1.) as usize;
+    let off = pager(ui, a.cut_bottom(40.), rows.len(), per);
+    for (_, s, id, gap) in rows.iter().skip(off).take(per) {
+        let mut r = a.cut_top(45.).inset(3., 3.);
+        ui.p.fill(r, 10., c.card);
+        if let Some(i) = id {
+            ui.icon_button(r.cut_right(31.).center(24., 24.), g::CLOSE, "Delete", Act::EventDelete(*i));
+        }
+        ui.text(s, r.inset(8., 0.), 13., 500, if *gap { c.good } else { c.text });
+    }
+}
 pub fn draw(ui: &mut Ui, t: Tool) {
     let mut a = ui.p.area().inset(20., 18.);
     let (st, c) = (ui.st, ui.c);
     let d = &st.desk;
     let mut head = a.cut_top(47.);
     ui.button(head.cut_right(75.).inset(2., 4.), None, "Close", Kind::Quiet, Act::Close);
+    if t == Hub {
+        go(ui, head.cut_right(128.), "Features", What::Desk(Features));
+    }
     if t != Hub {
         go(ui, head.cut_left(85.), "‹ Tools", What::Desk(Hub));
     }
@@ -210,7 +307,8 @@ pub fn draw(ui: &mut Ui, t: Tool) {
     match t {
         Hub => {
             let h = ((a.h - 78.) / 3.).min(124.);
-            for row in TOOLS[1..10].chunks(3) {
+            let visible: Vec<_> = TOOLS[1..10].iter().copied().filter(|t| t.enabled(st)).collect();
+            for row in visible.chunks(3) {
                 let mut part = a.cut_top(h);
                 let w = part.w / 3.;
                 for &tool in row {
@@ -237,6 +335,34 @@ pub fn draw(ui: &mut Ui, t: Tool) {
             go(ui, row.cut_right(row.w / 2.), "Shortcuts · F1", What::Desk(Keys));
             go(ui, row, "Audio mixer", What::Quick(Quick::Sound));
         }
+        Features => {
+            let g = &st.cfg.general;
+            let flags = [
+                ("Download ring on dock", g.download_ring, WatchDownloads),
+                ("Automatic updates when idle", g.auto_install, AutoUpdate),
+                ("Online lyrics via LRCLIB", g.lyric_lookup, Online),
+                ("Copy login codes", st.cfg.alerts.copy_codes, AutoCodes),
+                ("Remember session", g.remember_session, Record),
+                ("Classic menu glass", st.cfg.look.classic_menus, Menus),
+            ];
+            text(ui, a.cut_top(30.), "Show tools on the dock and in Start");
+            for chunk in TOOLS[1..12].chunks(3) {
+                let mut row = a.cut_top(47.);
+                let width = row.w / 3.;
+                for &tool in chunk {
+                    ui.toggle(row.cut_left(width).inset(3., 2.), 9., 11., tool.enabled(st), tool.name(), Act::Desk(Visible(tool)));
+                }
+            }
+            text(ui, a.cut_top(34.), "Optional features · Online lyrics shares track details when you open Lyrics");
+            for chunk in flags.chunks(2) {
+                let mut row = a.cut_top(49.);
+                let width = row.w / 2.;
+                for (name, on, action) in chunk {
+                    ui.toggle(row.cut_left(width).inset(3., 2.), 10., 11., *on, name, Act::Desk(action.clone()));
+                }
+            }
+            go(ui, a.cut_top(42.), "More settings", What::Settings(crate::state::Page::General));
+        }
         Keys => {
             text(ui, a.cut_top(36.), "Win + Alt, then the letter for Notes, Timer, Calendar, Reminders or Calculator");
             let mut row = a.cut_top(50.);
@@ -261,6 +387,9 @@ pub fn draw(ui: &mut Ui, t: Tool) {
             ui.button(row.cut_right(100.).inset(3., 3.), None, "Folder", Kind::Normal, Act::Url(file("Lyrics").to_string_lossy().into_owned()));
             button(ui, row.cut_right(110.), "Reload", Refresh);
             text(ui, row, &name);
+            let mut row = a.cut_top(42.);
+            button(ui, row.cut_left(149.), if st.cfg.general.lyric_lookup { "Online · On" } else { "Online · Off" }, Online);
+            text(ui, row, "When enabled, shares title and artist with LRCLIB.");
             if d.lyrics.is_empty() || name != d.song {
                 text(ui, a.cut_top(40.), "Save a timed LRC file with the name above in Lyrics, then reload.");
                 if name.is_empty() {
@@ -269,7 +398,7 @@ pub fn draw(ui: &mut Ui, t: Tool) {
             } else {
                 let time = st.track.as_ref().map_or(0., |t| t.now());
                 let n = d.lyrics.partition_point(|v| v.0 <= time);
-                for (i, (_, line)) in d.lyrics.iter().enumerate().skip(n.saturating_sub(4)).take(8) {
+                for (i, (_, line)) in d.lyrics.iter().enumerate().skip(n.saturating_sub(4)).take(7) {
                     let on = i + 1 == n;
                     ui.center(line, a.cut_top(46.), if on { 19. } else { 15. }, 500, if on { c.accent } else { c.dim });
                 }
@@ -355,27 +484,7 @@ pub fn draw(ui: &mut Ui, t: Tool) {
                 button(ui, row, s.get(4..).filter(|_| s.starts_with("[x] ") || s.starts_with("[ ] ")).unwrap_or(s), Edit(i));
             }
         }
-        Agenda => {
-            let day = st.today();
-            let base = day.at(0);
-            let mut times: Vec<_> = st.events.iter().map(|e| (e.start, e.end)).collect();
-            times.extend(st.own.iter().map(|e| (e.start, e.start + 1800)));
-            text(ui, a.cut_top(36.), "Today · 08:00–20:00 · local appointments reserve 30 minutes");
-            let list = free(times, base);
-            let mut bottom = a.cut_bottom(49.);
-            go(ui, bottom.cut_right(144.), "Full calendar", What::Home);
-            ui.field(bottom.inset(3., 3.), Field::Agenda, "Try Monthly rent tomorrow 15:00", None, 14.);
-            let per = ((a.h - 44.) / 45.).floor().max(1.) as usize;
-            let off = pager(ui, a.cut_bottom(40.), list.len(), per);
-            if list.is_empty() {
-                text(ui, a, "No gaps longer than 15 minutes today.")
-            }
-            for x in list.iter().skip(off).take(per) {
-                let r = a.cut_top(45.).inset(3., 3.);
-                ui.p.fill(r, 10., c.card);
-                text(ui, r, x);
-            }
-        }
+        Agenda => agenda(ui, a),
         Looks => {
             let l = &st.cfg.look;
             let key = SCOPES[d.scope];
@@ -417,7 +526,12 @@ pub fn draw(ui: &mut Ui, t: Tool) {
                     ui.button(row.cut_left(w).inset(3., 3.), None, label, if l.switcher == i { Kind::Primary } else { Kind::Normal }, Act::Desk(Layout(i)));
                 }
             }
-            go(ui, a.cut_top(44.), "Appearance settings", What::Settings(crate::state::Page::Look));
+            let mut row = a.cut_top(44.);
+            button(ui, row.cut_left(170.), "Panel picture…", Photo);
+            if d.photo.is_some() || !l.panel_picture.is_empty() {
+                button(ui, row.cut_left(154.), "Clear picture", RemovePhoto);
+            }
+            go(ui, row, "Appearance settings", What::Settings(crate::state::Page::Look));
         }
         Calls => {
             text(ui, a.cut_top(40.), "Microphone in use");
@@ -485,6 +599,7 @@ impl App {
             due.push(event.title.as_str());
             let lower = event.title.to_ascii_lowercase();
             let day = smooth_core::date::Date::of(event.start);
+            let lower = lower.strip_prefix("alarm ").unwrap_or(&lower);
             let next = if lower.starts_with("monthly ") {
                 day.add_months(1)
             } else if lower.starts_with("weekly ") {
@@ -500,7 +615,13 @@ impl App {
             }
         }
         if !due.is_empty() && !self.quiet() {
-            self.say("Reminder", &due.join("  ·  "));
+            let alarm = due.iter().any(|s| s.to_ascii_lowercase().starts_with("alarm"));
+            if alarm {
+                unsafe {
+                    let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(windows::Win32::UI::WindowsAndMessaging::MB_ICONASTERISK);
+                }
+            }
+            self.say(if alarm { "Alarm" } else { "Reminder" }, &due.join("  ·  "));
         }
         if !again.is_empty() {
             self.st.own.extend(again);
@@ -511,6 +632,46 @@ impl App {
         if self.st.desk.changed && self.panel() == Some(&What::Desk(Notes)) {
             self.desk_action(Autosave);
         }
+    }
+    pub fn load_photo(&mut self, path: String) {
+        self.st.desk.pending_photo = Some(path.clone());
+        let link = self.link.clone();
+        util::thread("panel picture", move || {
+            let p = smooth_platform::image::load(&path, 768).ok();
+            link.send(crate::jobs::Msg::ThemePhoto(path, p));
+        });
+    }
+    pub fn ring_enabled(&self) -> bool {
+        self.st.cfg.general.download_ring && Transfers.enabled(&self.st) && !self.run.trial && !self.run.hands_off
+    }
+    pub fn check_transfers(&mut self) {
+        if !self.ring_enabled() || self.st.desk.ring_busy {
+            return;
+        }
+        if self.panel() == Some(&What::Desk(Transfers)) {
+            self.later(Tick::CheckTransfers, 3000);
+            return;
+        }
+        let link = self.link.clone();
+        self.st.desk.ring_busy = true;
+        let mut next = self.st.desk.ring.successor();
+        util::thread("Download meter", move || {
+            net::downloads(&mut next);
+            link.send(crate::jobs::Msg::Ring(next));
+        });
+    }
+    pub fn ring_result(&mut self, r: Response) {
+        self.st.desk.ring_busy = false;
+        if !self.ring_enabled() {
+            return;
+        }
+        let changed = r.total != self.st.desk.ring.total || r.frac != self.st.desk.ring.frac;
+        let delay = if r.lines.is_empty() { 14000 } else { 2400 };
+        self.st.desk.ring = r;
+        if changed {
+            self.dirty |= topic::PILL;
+        }
+        self.later(Tick::CheckTransfers, delay);
     }
     pub fn desk_prepare(&mut self, t: Tool) {
         self.st.desk.page = 0;
@@ -538,6 +699,11 @@ impl App {
                 let path = dir.join(&name);
                 self.st.desk.lyrics = if path.metadata().is_ok_and(|m| m.is_file() && m.len() < 524288) { fs::read_to_string(path).map(|s| parse_lrc(&s)).unwrap_or_default() } else { vec![] };
                 self.st.desk.song = name;
+                if self.st.cfg.general.lyric_lookup && self.st.desk.lyrics.is_empty() {
+                    if let Some(t) = &self.st.track {
+                        self.desk_action(Fetch(Request::TimedText(t.title.clone(), t.artist.clone(), t.duration.round() as u64)));
+                    }
+                }
             }
             Calc => self.set_field(Some(Field::Desk(1))),
             Agenda => {
@@ -563,6 +729,9 @@ impl App {
         self.st.desk.busy = false;
         if matches!(r.status.as_str(), "Action sent to KDE Connect" | "Text sent to KDE Connect") {
             self.st.drafts.remove(&Field::Desk(6));
+        }
+        if let Some(raw) = &r.timed_text {
+            self.st.desk.lyrics = parse_lrc(raw);
         }
         self.st.desk.info = r.status.clone();
         self.st.desk.response = r;
@@ -612,6 +781,49 @@ impl App {
     pub fn desk_action(&mut self, action: Action) {
         self.dirty |= topic::VIEW | topic::EDIT;
         match action {
+            QuickText(s) => self.draft_tool(6, s),
+            Visible(t) => self.set(|c| {
+                let v = &mut c.general.hidden_tools;
+                if v.iter().any(|n| n == t.name()) {
+                    v.retain(|n| n != t.name());
+                } else {
+                    v.push(t.name().into());
+                }
+            }),
+            AutoUpdate => self.set(|c| {
+                c.general.auto_install ^= true;
+                if c.general.auto_install {
+                    c.general.updates = true
+                }
+            }),
+            WatchDownloads => self.set(|c| c.general.download_ring ^= true),
+            AutoCodes => self.set(|c| {
+                c.alerts.copy_codes ^= true;
+                if c.alerts.copy_codes {
+                    c.alerts.codes = true;
+                }
+            }),
+            Menus => self.set(|c| c.look.classic_menus ^= true),
+            Online => {
+                self.set(|c| c.general.lyric_lookup ^= true);
+                if self.panel() == Some(&What::Desk(Lyrics)) {
+                    self.desk_prepare(Lyrics);
+                }
+            }
+            RemovePhoto => {
+                self.st.desk.pending_photo = None;
+                self.st.desk.photo = None;
+                self.set(|c| c.look.panel_picture.clear());
+                self.dirty |= topic::ALL;
+            }
+            Photo => {
+                let link = self.link.clone();
+                util::thread("Pick a photo", move || {
+                    if let Some(path) = crate::pick::file() {
+                        link.send(crate::jobs::Msg::LoadPhoto(path));
+                    }
+                });
+            }
             Bind => {
                 let s = self.st.draft(Field::Desk(10)).trim().to_ascii_uppercase();
                 if !s.is_empty() && (s.len() != 5 || !s.bytes().all(|c| c.is_ascii_uppercase()) || s.bytes().enumerate().any(|(i, c)| s.as_bytes()[..i].contains(&c))) {

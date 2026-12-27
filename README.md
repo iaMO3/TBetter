@@ -1,9 +1,9 @@
-<p align="center"><a href="https://iamo3.github.io/Smooth-Enhanced/"><img src="docs/assets/cover.webp" width="100%" alt="Smooth Enhanced. A floating glass dock with media, apps and quick settings on Windows 11."></a></p>
+<p align="center"><a href="https://iamo3.github.io/Smooth-Enhanced/"><img src="docs/assets/overview.jpg" width="100%" alt="Smooth Enhanced. A floating glass dock with media, apps and quick settings on Windows 11."></a></p>
 
 <p align="center">
-  <a href="https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.6.0/smooth.exe"><b>Download for Windows x64</b></a>　·　
+  <a href="https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.0/smooth.exe"><b>Download for Windows x64</b></a>　·　
   <a href="https://iamo3.github.io/Smooth-Enhanced/">Explore the website</a>　·　
-  <a href="https://iamo3.github.io/Smooth-Enhanced/assets/smooth.mp4">Watch the 28-second film</a>　·　
+  <a href="https://iamo3.github.io/Smooth-Enhanced/assets/launch.mp4">Watch the launch film</a>　·　
   <a href="https://iamo3.github.io/Smooth-Enhanced/#studio">Try the design gallery</a>
 </p>
 
@@ -11,18 +11,29 @@
 
 A Windows 11 shell written in Rust. Keep Start, media, quick settings and your running apps on a floating dock, with live glass that follows what’s behind it. Use it across landscape and portrait screens while Windows handles resizing and snapping.
 
-**v0.6.0** is an experimental, unsigned x64 release. This independent fork builds on [Smooth by fursonek and contributors](https://github.com/fursonek/smooth). It shares Smooth’s settings directory and installation path. Back up `%LOCALAPPDATA%\Smooth` and quit any other copy before switching.
+**v0.7.0** is an experimental, unsigned x64 release. This independent fork builds on [Smooth by fursonek and contributors](https://github.com/fursonek/smooth). It shares Smooth’s settings directory and installation path. Back up `%LOCALAPPDATA%\Smooth` and quit any other copy before switching.
 
 ## In motion
 
-[![Preview of dock magnification and Start with demo content](docs/assets/tour.webp)](https://iamo3.github.io/Smooth-Enhanced/assets/smooth.mp4)
+[![Preview of dock magnification and Start with demo content](docs/assets/tour.webp)](https://iamo3.github.io/Smooth-Enhanced/assets/launch.mp4)
 
-The silent film combines app-rendered views, example data and animated illustrations. It’s a feature tour. See [Benchmarks](BENCHMARKS.md) for measured timings.
+The one-minute film combines app-rendered panels, example data and animated illustrations with an original score. [Download the 1080p60 master](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.0/Smooth-Enhanced.mp4). See [Benchmarks](BENCHMARKS.md) for measured timings.
+
+## New in 0.7.0
+
+[![Three windows returning to a saved layout](docs/assets/demos/2.jpg)](https://iamo3.github.io/Smooth-Enhanced/#workspaces)
+
+Open **Desktop tools → Features** to hide unused tools or turn on download progress, online lyrics and idle updates. Those three background features start off. Design gallery can put a picture behind the glass. Windows + Alt + D brings the month, daily schedule and free time into one view.
+
+| [Calendar](https://iamo3.github.io/Smooth-Enhanced/#everyday) | [Window switching](https://iamo3.github.io/Smooth-Enhanced/#switch) | [Glass finishes](https://iamo3.github.io/Smooth-Enhanced/#looks) |
+| --- | --- | --- |
+| ![Month and selected day](docs/assets/demos/6.jpg) | ![Window list](docs/assets/demos/13.jpg) | ![Design gallery](docs/assets/demos/21.jpg) |
 
 ## What’s inside
 
 | Feature | What you can do |
 | --- | --- |
+| Dock edge glow | Open Appearance → Glass and drag Dock edge glow to 0% for a borderless dock. The default is 100%. The glass and menu settings stay independent. |
 | Glass menus | Adjust opacity from 60–100% and corner radius from 0–18 px independently of the bar. Windows still handles menu actions and keyboard navigation. |
 | Start and search | Type to rank apps immediately. Obsolete file searches are cancelled as you edit. |
 | Pins | Keep matching windows grouped with an existing executable pin, including apps that report a Windows app ID. |
@@ -49,21 +60,21 @@ The gallery offers 61 glass finishes and eight accent presets. Apply a finish gl
 
 - **Workspaces** store launch identities, monitor coordinates, maximized state and any web links you add. Saving the previous session is optional. Restore is manual. Turn off tiling before restoring. A missing display falls back to the primary screen. Some apps ignore positioning, only open one window or require a manual sign-in. Their own session support determines which files and tabs return.
 - **Notebooks** stores plain text in `%LOCALAPPDATA%\Smooth\Notebooks`. It saves after a typing pause or when leaving the panel. Use `# ` for a heading. Calculator tape stores up to 40 results. Automatic copying of notification codes is off by default and can replace your clipboard contents if enabled.
-- **Free time** checks 08:00–20:00 for gaps of at least 15 minutes. Local appointments reserve 30 minutes. Try `Monthly rent tomorrow 15:00`. Daily, Weekly and Monthly prefixes schedule the following occurrence when Smooth is running at the due minute. Reminders are visual and cannot wake a sleeping PC.
-- **Music** supports your own timed LRC files. Click the cover in Home for the expected filename and the local folder. Reload after changing a file or track.
-- **Downloads** checks partial files in the Windows Downloads folder and Steam manifests while the panel is open. Disk allocation or paused transfers can distort estimates. Progress and time remaining require known totals and a changing byte count.
+- **Free time** checks 08:00–20:00 for gaps of at least 15 minutes. Local appointments reserve 30 minutes. Try `Monthly rent tomorrow 15:00`. Daily, Weekly and Monthly prefixes schedule the following occurrence when Smooth is running at the due minute. Reminders can sound while Smooth is running. They cannot wake a sleeping PC.
+- **Music** supports your own timed LRC files. Click the cover in Home for the expected filename and the local folder. Optional online lookup sends track details to LRCLIB when local timed lyrics are missing.
+- **Downloads** checks partial files in the Windows Downloads folder and Steam manifests while the panel is open or when the optional dock ring is enabled. Disk allocation or paused transfers can distort estimates. Progress and time remaining require known totals and a changing byte count.
 
 ### Optional connections
 
-- **Mail** reads up to 15 recent sender and subject headers on request. Use an IMAPS provider with app-password support on port 993 and Windows curl with IMAPS. Only enter a server you trust. Gmail, iCloud and Yahoo have host presets. The address and host are stored in local settings. The password is saved to Windows Credential Manager. Choose **Forget** to remove the saved account. OAuth-only accounts, message bodies, composing and sending mail are unsupported.
-- **Phone** needs [KDE Connect](https://kdeconnect.kde.org/download.html), a paired Android device and its command-line tools. Pair on your trusted network. KDE Connect handles incoming files. Share a file by full path or paste text and choose Send text. Notification actions require qdbus and compatible actions from the phone app. Text passed to helper programs may be visible to local process monitors. Avoid sending secrets through these controls.
+- **Mail** reads up to 15 recent sender and subject headers on request. Use an IMAPS provider with app-password support on port 993 and Windows curl with IMAPS. Only enter a server you trust. Gmail, iCloud and Yahoo have host presets. The address and host are stored in local settings. The password is saved to Windows Credential Manager. Choose **Forget** to remove the saved account. Select a header for a limited plain-text preview. Rich mail may appear incomplete. OAuth-only accounts, composing and sending mail are unsupported.
+- **Phone** needs [KDE Connect](https://kdeconnect.kde.org/download.html), a paired Android device and its command-line tools. Pair on your trusted network. KDE Connect handles incoming files. Share a file by full path or paste text and choose Send text. Notification actions, including quick replies, require qdbus and compatible actions from the phone app. Text passed to helper programs may be visible to local process monitors. Avoid sending secrets through these controls.
 - **Call controls** use Windows microphone activity. The mic and speaker controls affect Windows audio. To disconnect, Discord must expose an English disconnect button through Windows accessibility. Use Discord directly if that action is unavailable.
 
 
 
 ## Try it first
 
-1. Download [smooth.exe](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.6.0/smooth.exe) and the [SHA-256 checksum](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.6.0/SHA256SUMS.txt).
+1. Download [smooth.exe](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.0/smooth.exe) and the [SHA-256 checksum](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.0/SHA256SUMS.txt).
 2. In the download folder, open PowerShell. Compare the hash to the release checksum, then run the preview.
 
 ```powershell
@@ -80,6 +91,12 @@ Preview mode keeps the ordinary Windows taskbar and disables native menu styling
 | `.\smooth.exe --quit` | Quit Smooth and return to the Windows taskbar. |
 | `.\smooth.exe --restore` | Restore the Windows taskbar if it stays hidden after exit. |
 | `.\smooth.exe --uninstall` | Remove the installed copy. |
+
+### Launch earlier at sign-in
+
+After installing this release, review and run [Enable-EarlyStart.ps1](Enable-EarlyStart.ps1) from your own account. It replaces Smooth’s Run entry with a Task Scheduler logon trigger at normal user privileges. The recovery process starts before Smooth requests that Windows hide its taskbar. The trigger has zero configured delay. Windows can still show a brief flash of Explorer during startup.
+
+Use the script’s `-Restore` option to switch to ordinary startup. Turning **Start with Windows** off removes early startup. Enabling it again uses ordinary startup.
 
 ### Turn on glass menus
 
@@ -108,7 +125,7 @@ cargo build --release --locked -p smooth-shell
 .\target\release\smooth.exe --try
 ```
 
-The GitHub Pages site lives in [docs](docs). Its demo controls work locally and never change the desktop. The site loads no analytics or remote fonts.
+The GitHub Pages site lives in [docs](docs). Its demo controls work locally and never change the desktop. The site loads no analytics or remote fonts. [Inter](docs/assets/Inter-OFL.txt) is bundled under the SIL Open Font License.
 
 ## Credits and license
 

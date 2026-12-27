@@ -407,6 +407,9 @@ impl Overlay {
                     let (_, mut s) = old.remove(k);
                     let held = shown.held.is_some_and(|h| h.0 == *i);
                     let opens = matches!(s.what, What::Island(_)) && !matches!(what, What::Island(_));
+                    if matches!(s.what, What::Island(_)) != matches!(what, What::Island(_)) {
+                        s.glass.edge_glow(if opens { 100 } else { st.cfg.look.dock_glow })?;
+                    }
                     // Growing swings a little, going back does not.
                     let spring = match panel {
                         _ if held || unseen => None,
@@ -429,6 +432,9 @@ impl Overlay {
                 }
                 None => {
                     let s = Surface::new(&cx, &self.style, size, &what, *r, edge)?;
+                    if matches!(what, What::Island(_)) {
+                        s.glass.edge_glow(st.cfg.look.dock_glow)?;
+                    }
                     let c = Carrier::new(&self.gfx, &s.glass)?;
                     self.bars.Children()?.InsertAtTop(&c.visual)?;
                     if first || !self.side.shows(*i) {
@@ -1045,6 +1051,9 @@ mod tests {
         for m in monitors {
             let (target, input) = win::pair(m.x, m.y, m.w, m.h)?;
             let glass = smooth_compose::Glass::new(&gfx, (m.w as f32, m.h as f32))?;
+            for level in [100, 50, 0, 100] {
+                glass.edge_glow(level)?;
+            }
             let style = GlassStyle::new(&gfx, Backdrop::Live, m.scale, 1.)?;
             let palette = smooth_core::color::Palette::new(true, smooth_core::color::rgb(0x5080ff), 0.72);
             glass.style(&style, &palette)?;

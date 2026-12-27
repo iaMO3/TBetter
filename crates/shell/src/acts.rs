@@ -248,6 +248,7 @@ impl App {
             }
 
             Act::Day(d) => {
+                self.st.desk.page=0;
                 self.st.day = d;
                 self.dirty |= topic::VIEW;
             }
@@ -557,7 +558,10 @@ impl App {
                         self.todos_changed();
                     }
                     (_, m) => {
-                        self.st.own.push(OwnEvent { title: e.title, start: day.at(m.unwrap_or(0)) });
+                        let mut at=day.at(m.unwrap_or(0));
+                        if e.title.to_ascii_lowercase().starts_with("alarm") && day==today && at<=util::local_now(){at+=86400;}
+                        if self.panel()==Some(&What::Desk(crate::desk::Tool::Agenda)){self.st.day=smooth_core::date::Date::of(at);self.st.desk.page=0;}
+                        self.st.own.push(OwnEvent { title: e.title, start: at });
                         self.events_changed();
                         if f == Field::Todo {
                             self.st.day = day;

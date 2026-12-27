@@ -1,5 +1,16 @@
 # Enhanced releases
 
+## Smooth Enhanced 0.7.0
+
+[Watch the launch film](https://iamo3.github.io/Smooth-Enhanced/assets/launch.mp4) · [Explore the interactive tour](https://iamo3.github.io/Smooth-Enhanced/) · [Read the test notes](https://github.com/iaMO3/Smooth-Enhanced/blob/main/BENCHMARKS.md)
+
+- Open **Desktop tools → Features** to choose tools, show download progress on the dock, enable online lyrics or opt into idle updates.
+- Adjust **Dock edge glow** from 100% to 0% in Appearance. A zero setting removes the outline while keeping the live backdrop.
+- Set a background picture behind the glass, choose individual panel finishes and adjust menu corners and opacity.
+- Browse a month and a selected day together. Add plans with natural dates, find gaps and hear an alert when a reminder is due.
+- Preview plain-text mail over IMAPS. Use quick replies with compatible Android notifications through KDE Connect and qdbus.
+- The optional [Early Start script](https://github.com/iaMO3/Smooth-Enhanced/blob/main/Enable-EarlyStart.ps1) replaces the installed app’s normal Windows startup entry with a per-user sign-in trigger. There is no added delay. Windows controls the order in which applications appear.
+
 ## Smooth Enhanced 0.6.0
 
 Right-click the dock and open **Desktop tools**, or type a tool name in Start. Press **F1** in a panel for keyboard shortcuts.

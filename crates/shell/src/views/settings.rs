@@ -239,6 +239,12 @@ fn rows(l: &mut List, p: Page) {
                 let r = rect(q.right() - 220.0, q.cy() - 15.0, 220.0, 30.0);
                 l.ui.slider(r, (cfg.look.tint - 0.3) / 0.65, None, tr("Tint"), Slide::Tint);
             }
+            if let Some(q) = l.row(tr("Dock edge glow"), tr("Set to 0% to remove the outline"), 220.) {
+                let glow = cfg.look.dock_glow;
+                let r = rect(q.right() - 198., q.cy() - 14., 132., 28.);
+                l.ui.slider(r, glow as f32 / 100., None, tr("Dock edge glow"), Slide::DockGlow);
+                l.ui.right(&format!("{}%", glow), rect(q.right() - 58., q.y, 58., q.h), 12.5, 400, l.ui.c.text);
+            }
             l.toggle(tr("Glass menus"), tr("Use live glass for classic Windows menus and submenus"), cfg.look.classic_menus, |c| c.look.classic_menus ^= true);
             if cfg.look.classic_menus {
                 let opacity = cfg.look.menu_opacity;
@@ -265,6 +271,7 @@ fn rows(l: &mut List, p: Page) {
             accent(l);
             l.field(tr("Typeface"), tr("Name of an installed font; empty for the system one"), Field::Font, "Segoe UI");
             l.section(tr("Motion"));
+            l.button("Desktop features", "Tools, integrations and background activity", "Manage", Act::Open(What::Desk(crate::desk::Tool::Features)));
             l.button("Panel designs", "61 finishes and individual panel overrides", "Browse", Act::Open(What::Desk(crate::desk::Tool::Looks)));
             l.button("Alt+Tab layout", "Choose a switcher", "Choose", Act::Open(What::Desk(crate::desk::Tool::Looks)));
             l.toggle("Disable motion", "Show panels immediately", cfg.look.no_animation, |c|c.look.no_animation ^= true);
@@ -625,6 +632,7 @@ fn rows(l: &mut List, p: Page) {
                 (Stage::Rest, None) if u.looked.is_some() => l.button(&title, &format!("{} · {}", tr("This is the newest version"), last()), tr("Look again"), Act::LookForUpdate),
                 (Stage::Rest, None) => l.button(&title, "", tr("Look for a new one"), Act::LookForUpdate),
             }
+            l.toggle("Install updates when idle", "Check release size and checksum, then restart after 90 seconds idle",cfg.general.auto_install,|c|{c.general.auto_install^=true;if c.general.auto_install{c.general.updates=true;}});
             l.toggle(tr("Look for new versions"), tr("Asks GitHub a few times a day; nothing is installed by itself"), cfg.general.updates, |c| c.general.updates ^= true);
             l.note(tr("Free software under the GPL 3.0 licence. An independent project, not connected with Microsoft."));
             l.button(tr("Quit"), tr("The Windows taskbar comes back at once"), tr("Quit"), Act::Quit);

@@ -132,6 +132,7 @@ fn whole(st: &State, i: Island, monitor: isize) -> Option<(String, Act)> {
                 [a] => (format!("{}: {}", a.title, doing(a.phase)), Act::Agent(a.id.clone())),
                 _ => ("T3 Code".into(), st.t3().map_or(Act::Toggle(What::Home), |a| Act::App(a.id.clone()))),
             },
+            Pill::Downloads=>("Download activity".into(),Act::Toggle(What::Desk(crate::desk::Tool::Transfers))),
             Pill::Call => ("Discord call".into(), Act::Toggle(What::Desk(crate::desk::Tool::Calls))),
             Pill::Shot => (tr("Screenshot").into(), Act::Open(What::Shot)),
             Pill::Code => (format!("{}: {}", tr("Copy"), st.code.as_ref()?.digits), Act::CopyCode),
@@ -752,6 +753,14 @@ fn pill(f: &mut Flow, st: &State, ctx: Ctx) {
             f.gap(9.);
             f.text("Discord",13.,600,c.text);
             f.gap(16.);
+        }
+        Pill::Downloads=>{
+            let downloads=&st.desk.ring;
+            f.gap(12.);
+            f.add(28.,|ui,r|{ui.p.ring(r.cx(),r.cy(),11.,2.5,downloads.frac,c.accent,c.track);ui.p.icon(g::DOWNLOAD,r,11.,c.text);});
+            f.gap(6.);
+            f.text(downloads.total.split("   ").next().unwrap_or("Downloads"),12.,600,c.text);
+            f.gap(14.);
         }
         Pill::Idle => {
             f.gap(18.0);

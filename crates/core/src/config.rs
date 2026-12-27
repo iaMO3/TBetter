@@ -153,6 +153,10 @@ pub struct General {
     pub welcomed: bool,
     /// Ask GitHub for new versions.
     pub updates: bool,
+    pub auto_install: bool,
+    pub lyric_lookup: bool,
+    pub download_ring: bool,
+    pub hidden_tools: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -160,6 +164,7 @@ pub struct General {
 pub struct Look {
     pub switcher: u8,
     pub design: u8,
+    pub panel_picture: String,
     pub panel_designs: BTreeMap<String, u8>,
     pub no_animation: bool,
     pub theme: Theme,
@@ -167,6 +172,8 @@ pub struct Look {
     pub classic_menus: bool,
     pub menu_radius: f32,
     pub menu_opacity: u8,
+    /// Edge light on collapsed dock sections, independent of the backdrop.
+    pub dock_glow: u8,
     /// 0.3 (clear) – 0.95 (nearly solid).
     pub tint: f32,
     /// `#rrggbb`; empty follows the wallpaper.
@@ -351,19 +358,20 @@ impl Default for General {
             clock: Clock::Auto,
             week_starts_monday: true,
             welcomed: false,
-            updates: true,
+            updates: true, auto_install:false, lyric_lookup:false, download_ring:false, hidden_tools:Vec::new(),
         }
     }
 }
 impl Default for Look {
     fn default() -> Self {
         Self {
-            switcher: 0, design: 0, panel_designs: BTreeMap::new(), no_animation: false,
+            switcher: 0, design: 0,panel_picture:String::new(), panel_designs: BTreeMap::new(), no_animation: false,
             theme: Theme::Auto,
             glass: Glass::Live,
             classic_menus: false,
             menu_radius: 10.0,
             menu_opacity: 82,
+            dock_glow: 100,
             tint: 0.62,
             accent: String::new(),
             font: String::new(),
@@ -496,6 +504,7 @@ impl Config {
         self.look.design = self.look.design.min(60);
         self.look.panel_designs.retain(|_,d| *d<=60);
         self.look.menu_opacity = self.look.menu_opacity.clamp(60, 100);
+        self.look.dock_glow = self.look.dock_glow.min(100);
         self.look.menu_radius = if self.look.menu_radius.is_finite() { self.look.menu_radius.clamp(0., 18.).round() } else { 10. };
         self.look.tint = if self.look.tint.is_finite() { self.look.tint.clamp(0.3, 0.95) } else { 0.62 };
         self.bar.icon_size = if self.bar.icon_size.is_finite() { self.bar.icon_size.clamp(Bar::ICON_SIZE_MIN, Bar::ICON_SIZE_MAX).round() } else { 26.0 };
@@ -544,6 +553,16 @@ mod tests {
         assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()), c);
     }
 
+    #[test]
+    fn dock_glow_roundtrips_without_changing_live_glass_or_menu_settings() {
+        let mut c = Config::parse("[look]\nmenu_opacity = 83\n");
+        assert_eq!(c.look.dock_glow, 100);
+        c.look.dock_glow = 0;
+        let saved = Config::parse(&toml::to_string_pretty(&c).unwrap());
+        assert_eq!(saved, c);
+        assert_eq!((saved.look.glass, saved.look.menu_opacity), (Glass::Live, 83));
+        assert_eq!(Config::parse("[look]\ndock_glow = 245\n").look.dock_glow, 100);
+    }
     #[test]
     fn menu_radius_is_independent_and_persistent() {
         let mut c = Config::parse("[look]\nclassic_menus = true\nmenu_radius = 99.0\n[bar]\ncorner_radius = 7.0\n");

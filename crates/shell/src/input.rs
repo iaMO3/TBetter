@@ -554,6 +554,7 @@ impl App {
                 }
             }
             Slide::Tint => self.set(|c| c.look.tint = 0.3 + 0.65 * v),
+            Slide::DockGlow => self.set(|c| c.look.dock_glow = (v * 100.).round() as u8),
             Slide::MenuOpacity => self.set(|c| c.look.menu_opacity = 60 + (v * 40.).round() as u8),
             Slide::MenuRadius => self.set(|c| c.look.menu_radius = (v * 18.).round()),
             Slide::BarRadius => self.set(|c| c.bar.corner_radius = (v * 23.).round()),
@@ -1039,7 +1040,7 @@ impl App {
                 match n{
                     0=>toggle(self,What::Desk(Tool::Notes)),
                     1=>{self.open(What::Home,None,None);self.set_field(Some(Field::Timer));}
-                    2=>{self.open(What::Home,None,None);self.st.month=true;self.dirty|=topic::VIEW;}
+                    2=>toggle(self,What::Desk(Tool::Agenda)),
                     3=>{self.open(What::Home,None,None);self.st.tab=Tab::Todo;self.set_field(Some(Field::Todo));self.dirty|=topic::VIEW;}
                     _=>toggle(self,What::Desk(Tool::Calc))
                 }

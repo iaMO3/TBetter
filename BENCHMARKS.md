@@ -1,4 +1,28 @@
-# Smooth Enhanced 0.6.0 on three displays
+# Smooth Enhanced 0.7.0 on three displays
+
+Windows 11 x64, 16 logical processors, live glass, Calm motion, native resizing and the existing RAM limit. Display sizes were 900 × 1600, 1680 × 1050 and 1920 × 1080. Optional background integrations were off.
+
+| Installed build | Sample | Mean CPU | Mean working set | Mean private bytes |
+| --- | ---: | ---: | ---: | ---: |
+| 0.6.0 | 45.30 s | 0.019% | 8.29 MiB | 41.36 MiB |
+| 0.7.0 | 2 × 45 readings | 0.072% | 8.39 MiB | 53.77 MiB |
+
+Both rows include the recovery process. Two quiet runs of 45 readings each measured 0.078% and 0.067% CPU. A separate sample during site playback testing averaged 0.876% CPU and 8.39 MiB resident. It is excluded from the idle average. CPU is the total process CPU change divided by wall time and processor count. The working set counts memory currently resident. Private commit, GPU resources, Explorer and Windows composition have different costs. These short samples from separate runs do not establish a meaningful idle CPU difference.
+
+## Search and launch checks
+
+For each build an isolated preview received the first character of four queries on each display, followed by the rest at 35 ms intervals. The test polled for the Start panel to change width at roughly 1 ms intervals. It waited for Start to return after Escape. These are warm input-to-layout times, excluding display scanout, application launch and cold indexing.
+
+| Build | Median first character | Slowest of 12 | Search CPU | Mean resident during search |
+| --- | ---: | ---: | ---: | ---: |
+| 0.6.0 | 3.01 ms | 4.53 ms | 0.463% | 41.79 MB |
+| 0.7.0 | 3.01 ms | 4.54 ms | 0.456% | 41.72 MB |
+
+The preview used a copy of the settings. The separate screen-edge response median was about 1.49 ms for 0.7.0. An initial unprimed edge response took 21 ms. A manual trigger of the installed sign-in task produced a process after 174 ms. This does not time a real sign-in or guarantee a first visible frame before Explorer.
+
+209 automated checks and one Windows compositor test passed. No personal email, paired Android device, live Discord call or unattended update was used to validate external services. The film and site use animated demonstrations with sample data.
+
+## Smooth Enhanced 0.6.0 on three displays
 
 A short check on 27 December 2026 with Windows 11 x64, 16 logical processors, three displays, live glass, Calm animations, native Windows resizing, the existing RAM limit and no tools open.
 

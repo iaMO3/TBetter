@@ -69,7 +69,12 @@ fn main() {
         return;
     }
     match first {
-        "" | "--try" => run(first == "--try"),
+        "" | "--try" => run(first == "--try", false),
+        "--sign-in" => {
+            if install::early_task().is_some() {
+                run(false, true);
+            }
+        }
         "--render" => {
             if let Err(e) = render::run(&args[1..]) {
                 eprintln!("{e}");
@@ -100,12 +105,16 @@ fn main() {
     }
 }
 
-fn run(trial: bool) {
-    if smooth_core::config::Config::load(&util::data_dir().join("config.toml")).general.limit_ram {
+fn run(trial: bool, sign_in: bool) {
+    let general = smooth_core::config::Config::load(&util::data_dir().join("config.toml")).general;
+    if general.limit_ram {
         guard::ram_limit(true, false);
     }
     let since = Instant::now();
     while !guard::alone() {
+        if sign_in {
+            return;
+        }
         // The other copy may be about to end. Then this one takes its place.
         match win::call(win::Call::Show) {
             Some(pid) if !guard::ended(pid, Duration::from_millis(1500)) => return,
@@ -120,6 +129,11 @@ fn run(trial: bool) {
         // A copy that did not end properly may have left the taskbar hidden.
         taskbar::give_back(PATIENCE);
         guard::start();
+        // Cover existing Explorer bars while initializing the graphics device. If Explorer
+        // starts later, normal takeover and the TaskbarCreated handler will catch it.
+        if sign_in && general.replace_taskbar && !how.hands_off && !taskbar::explorer_bars().is_empty() {
+            taskbar::hide();
+        }
     }
     let before = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |p| {

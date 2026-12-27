@@ -47,6 +47,7 @@ pub enum Tick {
     SaveSession,
     RestoreWorkspace,
     DeskRefresh,
+    CheckTransfers,
     NoteSave,
     ReleaseMenus,
     TileFrame,
@@ -350,6 +351,8 @@ impl App {
         a.windows();
         a.build()?;
         a.take_over();
+        if !a.st.cfg.look.panel_picture.is_empty(){a.load_photo(a.st.cfg.look.panel_picture.clone());}
+        if a.ring_enabled(){a.after(Tick::CheckTransfers,6000);}
         // Everything else arrives while the bar is already there.
         wins::TITLE_EVENTS.store(a.st.cfg.ai.follow_active, Relaxed);
         wins::watch(a.link.post(Msg::Windows));
@@ -584,6 +587,7 @@ impl App {
             Tick::SaveSession => self.auto_session(),
             Tick::RestoreWorkspace => self.restore_step(),
             Tick::DeskRefresh => self.desk_refresh(),
+            Tick::CheckTransfers=>self.check_transfers(),
             Tick::NoteSave => self.auto_note(),
             Tick::Minute => {
                 self.st.now = util::local_now();
@@ -1058,7 +1062,9 @@ impl App {
                     }
                     None => st.cover = None,
                 }
+                let changed=st.track.as_ref().map(|x|(&x.title,&x.artist))!=t.as_ref().map(|x|(&x.title,&x.artist));
                 st.track = t;
+                if changed && self.panel()==Some(&What::Desk(crate::desk::Tool::Lyrics)){self.desk_prepare(crate::desk::Tool::Lyrics);}
                 self.dirty |= topic::MEDIA;
             }
             Msg::Levels(v) => {
@@ -1106,6 +1112,17 @@ impl App {
             Msg::Notes(e) => self.notes(e),
             Msg::Tray(e) => self.tray(e),
             Msg::Desk(response) => self.desk_result(response),
+            Msg::LoadPhoto(path)=>self.load_photo(path),
+            Msg::Ring(response)=>self.ring_result(response),
+            Msg::ThemePhoto(path,pixels)=>{
+                if st.desk.pending_photo.as_deref()!=Some(&path){return}
+                st.desk.pending_photo=None;
+                if let Some(p)=pixels{
+                    st.desk.photo=Some(Bitmap::new(p.w,p.h,p.bgra));
+                    self.set(|c|c.look.panel_picture=path);
+                    self.dirty|=topic::ALL;
+                }else{self.say("Panel picture","Could not open that image.")}
+            }
             Msg::Windows(wins::Change::MenuOpened(h)) => {
                 if self.st.cfg.look.classic_menus && !self.run.trial && !self.run.hands_off && !self.game
                     && !self.solid() && !self.wallpaper_glass()
@@ -1818,6 +1835,7 @@ impl App {
 
     /// Open a panel. `from`: what it belongs to; found out when not given.
     pub fn open(&mut self, what: What, monitor: Option<isize>, from: Option<Rect>) {
+        if let What::Desk(t)=&what {if !t.enabled(&self.st){self.say("Tool disabled","Enable this tool in Desktop tools → Features.");return;}}
         self.clear_tray_menu();
         self.close_menu();
         self.cancel(Tick::Unhover);
@@ -1964,6 +1982,7 @@ impl App {
         self.st.desk.generation+=1;
         self.st.desk.response=Default::default();
         self.st.desk.notes=vec![];
+        self.st.desk.lyrics=vec![];
         for field in [5,6,9] {self.st.drafts.remove(&Field::Desk(field));}
     }
     pub fn close(&mut self, back: bool) {
@@ -2294,6 +2313,13 @@ impl App {
         self.dirty |= topic::UPDATE;
         // Told once for each version, and not while somebody wants quiet. A later look tells it then.
         let Some(v) = self.st.update.newer().map(|r| r.version) else { return };
+        if self.st.cfg.general.auto_install && self.st.cfg.general.updates && !asked && !self.run.trial && !self.run.hands_off && !self.game && self.panel().is_none() && util::idle_seconds()>=90 && self.st.desk.restore.is_idle(){
+            if let Some(release)=self.st.update.newer().cloned(){
+                self.st.update.stage=Stage::Fetching(0.);
+                crate::update::fetch(&self.link,release,false);
+                return
+            }
+        }
         let looking = asked || matches!(self.panel(), Some(What::Update));
         if (looking || !self.quiet() && !self.game) && self.memory.tell(v) {
             let _ = store::save(&crate::update::memory_file(), &self.memory);
@@ -2337,6 +2363,17 @@ impl App {
         // Changes to native menu controls only affect the next popup. Keep
         // dragging the sliders cheap, especially with three live overlays.
         let mut previous = was.look.clone();
+        // Dragging this slider only changes the compositor rim, across all monitors.
+        previous.dock_glow = now.look.dock_glow;
+        if was.look.dock_glow != now.look.dock_glow {
+            for screen in &self.screens {
+                for (_, section) in &screen.bar {
+                    if matches!(section.what, What::Island(_)) {
+                        let _ = section.glass.edge_glow(now.look.dock_glow);
+                    }
+                }
+            }
+        }
         previous.menu_radius = now.look.menu_radius;
         previous.menu_opacity = now.look.menu_opacity;
         previous.classic_menus = now.look.classic_menus;
@@ -2367,6 +2404,12 @@ impl App {
         if g(&was) != g(&now) {
             self.take_over();
             self.look_around();
+        }
+        if was.general.download_ring!=now.general.download_ring || was.general.hidden_tools!=now.general.hidden_tools{
+            self.cancel(Tick::CheckTransfers);
+            if self.ring_enabled(){self.later(Tick::CheckTransfers,100);}
+            else{self.st.desk.ring=Default::default();}
+            self.dirty|=topic::PILL|topic::VIEW;
         }
         if was.general.limit_ram != now.general.limit_ram {
             self.cancel(Tick::SearchRest);

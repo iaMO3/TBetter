@@ -132,6 +132,7 @@ pub enum Slide {
     BarRadius,
     MenuRadius,
     MenuOpacity,
+    DockGlow,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -336,6 +337,7 @@ pub struct Shot {
 /// What the pill is showing while closed; the first that applies.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Pill {
+    Downloads,
     Call,
     /// Agents that wait or work, when there is nothing else to tell.
     Agents,
@@ -626,8 +628,10 @@ impl State {
             Pill::Code
         } else if self.timer.is_some() {
             Pill::Timer
-        } else if self.in_use.microphone.iter().any(|s|s.rsplit(['\\','/']).next().is_some_and(|name|name.eq_ignore_ascii_case("discord.exe")||name.eq_ignore_ascii_case("discord"))) {
+        } else if crate::desk::Tool::Calls.enabled(self) && self.in_use.microphone.iter().any(|s|s.rsplit(['\\','/']).next().is_some_and(|name|name.eq_ignore_ascii_case("discord.exe")||name.eq_ignore_ascii_case("discord"))) {
             Pill::Call
+        } else if !self.desk.ring.lines.is_empty() {
+            Pill::Downloads
         } else if self.track.as_ref().is_some_and(|t| t.playing) {
             Pill::Media
         } else if let Some(i) = self.next_event() {

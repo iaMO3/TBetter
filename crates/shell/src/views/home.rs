@@ -135,7 +135,7 @@ fn media(ui: &mut Ui, r: Rect) {
     ui.p.fill_gradient(r, 18.0, &[(0.0, tint.alpha(0.26)), (1.0, tint.alpha(0.07))], true);
     let mut a = r.inset(12.0, 12.0);
     let cover = a.cut_left(92.0);
-    ui.spot(cover,"Local lyrics",13.,Act::Open(What::Desk(crate::desk::Tool::Lyrics)));
+    if crate::desk::Tool::Lyrics.enabled(st){ui.spot(cover,"Lyrics",13.,Act::Open(What::Desk(crate::desk::Tool::Lyrics)));}
     match &st.cover {
         Some(k) => ui.p.image(&k.1, cover, 13.0, 1.0),
         None => {

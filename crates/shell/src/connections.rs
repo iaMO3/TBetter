@@ -28,9 +28,11 @@ use windows::{
 #[derive(Clone)]
 pub enum Request {
     Downloads,
+    TimedText(String, String, u64),
     Phones,
     Device(String),
     Inbox,
+    Message(u32),
     Leave(isize),
     Ring,
     Share,
@@ -59,6 +61,8 @@ pub struct Response {
     sample: Option<(Instant, Vec<(String, u64)>)>,
     pub frac: f32,
     pub total: String,
+    pub timed_text: Option<String>,
+    uids: Vec<u32>,
 }
 fn fetch(ui: &mut Ui, r: Rect, label: &str, req: Request) {
     if !ui.st.desk.busy {
@@ -88,7 +92,7 @@ pub fn draw(ui: &mut Ui, mut a: Rect, t: Tool) {
                 button(ui, row.cut_right(110.), "Forget", Action::Forget);
             }
             field(ui, row, 9, "App password · leave blank to reuse");
-            text(ui, a.cut_top(36.), "Inbox saves credentials in Windows Credential Manager · TLS port 993 · headers only");
+            text(ui, a.cut_top(36.), "Inbox saves credentials in Windows Credential Manager · Select a message to preview plain text");
         }
         Tool::Phone => {
             let mut row = a.cut_top(48.);
@@ -109,7 +113,11 @@ pub fn draw(ui: &mut Ui, mut a: Rect, t: Tool) {
             let mut row = a.cut_top(48.);
             fetch(ui, row.cut_right(110.), "Send text", SendText);
             field(ui, row, 6, "Paste text to share or write a reply");
-            text(ui, a.cut_top(33.), "Actions use KDE Connect and qdbus when provided by the phone app.");
+            let mut row = a.cut_top(42.);
+            for msg in ["On my way", "Thanks!", "I'll call you back"] {
+                button(ui, row.cut_left(a.w / 3.), msg, Action::QuickText(msg));
+            }
+            text(ui, a.cut_top(30.), "Select Reply next to the intended recipient. Requires compatible KDE actions.");
         }
         _ => return,
     }
@@ -117,6 +125,9 @@ pub fn draw(ui: &mut Ui, mut a: Rect, t: Tool) {
     let off = pager(ui, a.cut_bottom(40.), r.lines.len(), per);
     for (i, line) in r.lines.iter().enumerate().skip(off).take(per) {
         let mut row = a.cut_top(48.);
+        if let Some(&id) = r.uids.get(i).filter(|id| **id > 0) {
+            fetch(ui, row.cut_right(79.), "Read", Message(id));
+        }
         if let Some(n) = r.notices.get(i) {
             if !n.path.is_empty() {
                 fetch(ui, row.cut_right(63.), "Clear", Dismiss(i));
@@ -248,6 +259,55 @@ fn headers(bytes: &[u8]) -> Vec<String> {
     rows.reverse();
     rows
 }
+fn messages(bytes: &[u8]) -> Vec<(u32, String)> {
+    let raw = String::from_utf8_lossy(bytes);
+    let mut out = vec![];
+    for message in raw.split("\r\n* ") {
+        let Some((envelope, _)) = message.split_once("\r\n") else { continue };
+        let id = envelope.split_once("UID ").and_then(|(_, t)| t.split_ascii_whitespace().next()?.parse::<u32>().ok()).unwrap_or(0);
+        if let Some(text) = headers(message.as_bytes()).into_iter().next() {
+            out.push((id, text));
+        }
+    }
+    out.reverse();
+    out
+}
+fn plain(mail: &mailparse::ParsedMail<'_>) -> Option<String> {
+    if mail.ctype.mimetype == "text/plain" {
+        return mail.get_body().ok();
+    }
+    mail.subparts.iter().find_map(plain)
+}
+fn preview(data: &[u8]) -> Result<Vec<String>> {
+    let cut = data.windows(2).position(|p| p == b"\r\n").ok_or("No preview returned.")?;
+    let len = std::str::from_utf8(&data[..cut]).ok().and_then(|s| s.rsplit_once('{')).and_then(|(_, n)| n.trim_end_matches('}').parse::<usize>().ok()).ok_or("No message body returned.")?;
+    let bytes = data.get(cut + 2..).ok_or("No message body returned.")?;
+    let message = mailparse::parse_mail(&bytes[..bytes.len().min(len)]).map_err(|_| "Could not decode this message.")?;
+    let raw = plain(&message).ok_or("No plain text part. Open this message in your mail app.")?;
+    let mut rows = vec![];
+    for line in raw.lines().map(str::trim).filter(|x| !x.is_empty()).take(128) {
+        let chars: Vec<_> = line.chars().filter(|c| !c.is_control()).take(8000).collect();
+        for part in chars.chunks(56) {
+            rows.push(part.iter().collect());
+            if rows.len() >= 160 {
+                return Ok(rows);
+            }
+        }
+    }
+    Ok(rows)
+}
+fn read_mail(r: &mut Response, uid: u32) -> Result<()> {
+    if uid == 0 {
+        return Err("Refresh Inbox first.");
+    }
+    let (email, server): (String, String) = store::load(&file("mail.json"));
+    let h = host(&email, &server)?;
+    let pass = password(&email, &h).ok_or("Reconnect this mailbox first.")?;
+    let bytes = imap(&email, &h, &pass, &format!("UID FETCH {uid} (BODY.PEEK[]<0.196608>)"))?;
+    r.lines = preview(&bytes)?;
+    r.status = "Plain-text preview · Inbox returns to your messages".into();
+    Ok(())
+}
 fn inbox(r: &mut Response, e: String, server: String, new: String) -> Result<()> {
     let h = host(&e, &server)?;
     let p = if new.is_empty() { password(&e, &h).ok_or("Enter an app password from your email provider.")? } else { new };
@@ -266,7 +326,7 @@ fn inbox(r: &mut Response, e: String, server: String, new: String) -> Result<()>
     if !ids.is_empty() {
         ids.reverse();
         let data = imap(&e, &h, &p, &format!("UID FETCH {} (BODY.PEEK[HEADER.FIELDS (FROM SUBJECT)])", ids.join(",")))?;
-        r.lines = headers(&data);
+        (r.uids, r.lines) = messages(&data).into_iter().unzip();
         if r.lines.is_empty() {
             return Err("No readable headers returned by this server.");
         }
@@ -314,6 +374,9 @@ fn call(bin: &std::path::Path, args: &[&str]) -> Result<String> {
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 impl Response {
+    pub fn successor(&mut self) -> Self {
+        Self { sample: self.sample.take(), ..Default::default() }
+    }
     pub fn demo_phone(&mut self) {
         self.device = "Studio phone".into();
         self.lines = vec!["Messages   ·   Nina    Are we meeting at six?".into(), "Calendar   ·   Design review starts soon".into()];
@@ -434,7 +497,28 @@ fn steam(s: &str, k: &str) -> Option<String> {
         Some(v.next()?.to_string())
     })
 }
-fn downloads(r: &mut Response) {
+fn timed_text(r: &mut Response, title: &str, artist: &str, duration: u64) -> Result<()> {
+    use smooth_core::search::encode;
+    if title.trim().is_empty() || artist.trim().is_empty() {
+        return Err("This track has no title or artist.");
+    }
+    let url = format!("https://lrclib.net/api/search?track_name={}&artist_name={}", encode(title), encode(artist));
+    let response = smooth_platform::web::get(&url).map_err(|_| "Could not reach LRCLIB.")?;
+    let rows: Vec<serde_json::Value> = serde_json::from_str(&response).map_err(|_| "Unexpected lyrics response.")?;
+    let best = rows
+        .iter()
+        .filter_map(|v| {
+            let distance = duration.abs_diff(v["duration"].as_f64()? as u64);
+            let line = v["syncedLyrics"].as_str()?;
+            ((duration == 0 || distance <= 6) && !line.is_empty() && line.len() < 524288).then_some((distance, line))
+        })
+        .min_by_key(|x| x.0)
+        .ok_or("No timed lyrics found. You can add a local LRC file.")?;
+    r.timed_text = Some(best.1.into());
+    r.status = "Timed text from LRCLIB".into();
+    Ok(())
+}
+pub fn downloads(r: &mut Response) {
     let mut items = vec![];
     let mut known = std::collections::HashMap::new();
     let mut done = 0.;
@@ -556,6 +640,8 @@ pub fn dispatch(st: &mut State, link: Link, req: Request) {
                 downloads(&mut r);
                 Ok(())
             }
+            TimedText(t, a, d) => timed_text(&mut r, &t, &a, d),
+            Message(id) => read_mail(&mut r, id),
             Inbox => inbox(&mut r, email.trim().into(), server.trim().into(), input),
             Leave(w) => disconnect(w).map(|_| r.status = "Disconnect requested".into()).map_err(|_| "Open Discord and make sure its Disconnect button is visible."),
             _ => phone(&mut r, req, input),
@@ -576,6 +662,12 @@ mod tests {
             assert!(host(bad, "x.com").is_err())
         }
         assert!(host("a@gmail.com", "a.com/b").is_err());
+    }
+    #[test]
+    fn message_boundaries() {
+        let data = b"* 1 FETCH (UID 21 BODY[HEADER] {20}\r\nSubject: Start\r\n\r\n)\r\n* 2 FETCH (UID 84 BODY[HEADER] {20}\r\nSubject: End\r\n\r\n)\r\n";
+        assert_eq!(messages(data).iter().map(|x| x.0).collect::<Vec<_>>(), vec![84, 21]);
+        assert_eq!(preview(b"* 3 FETCH (UID 22 BODY[] {9}\r\n\r\nWelcome\r\n)").unwrap(), vec!["Welcome"]);
     }
     #[test]
     fn decodes_mail() {
