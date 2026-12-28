@@ -4,7 +4,7 @@ const videos = [...document.querySelectorAll('[data-clip],#aura')]
 const hero = $('#demo0 video')
 if (matchMedia('(max-width:800px)').matches) {
   hero.dataset.clip = '29'
-  hero.poster = 'assets/demos/29.jpg'
+  hero.poster = 'assets/demos/29.jpg?v=074b'
 }
 const film = $('dialog video')
 const dialog = $('dialog')
@@ -14,7 +14,7 @@ const visible = new Set()
 const narrow = matchMedia('(max-width:800px)')
 narrow.onchange = () => {
   hero.dataset.clip = narrow.matches ? '29' : '0'
-  hero.poster = 'assets/demos/'+hero.dataset.clip+'.jpg'
+  hero.poster = 'assets/demos/'+hero.dataset.clip+'.jpg?v=074b'
   hero.removeAttribute('src')
   hero.load()
   refresh()
@@ -31,7 +31,7 @@ const refresh = () => {
       v.pause()
     } else {
       if (v.id==='aura' && !v.hasAttribute('src')) v.src='assets/light.mp4'
-      if (!v.hasAttribute('src')) v.src = 'assets/demos/' + v.dataset.clip + '.mp4'
+      if (!v.hasAttribute('src')) v.src = 'assets/demos/' + v.dataset.clip + '.mp4?v=074b'
       v.muted = true
       v.play().catch(() => {})
     }
@@ -66,7 +66,7 @@ for (const row of document.querySelectorAll('.tabs[data-for="13"]')) {
   select(row,(btn,i) => {
     v.setAttribute('aria-label', btn.textContent + ' preview')
     v.dataset.fixed = '1'
-    if (!v.hasAttribute('src')) v.src = 'assets/demos/13.mp4'
+    if (!v.hasAttribute('src')) v.src = 'assets/demos/13.mp4?v=074b'
     v.currentTime = 1.5*i+.85
     refresh()
   })
@@ -105,7 +105,7 @@ refresh()
 const time = $('.scrub input')
 const chapterButtons = [...document.querySelectorAll('[data-jump]')]
 function frameAt(t) {
-  if (!hero.hasAttribute('src')) hero.src='assets/demos/'+hero.dataset.clip+'.mp4'
+  if (!hero.hasAttribute('src')) hero.src='assets/demos/'+hero.dataset.clip+'.mp4?v=074b'
   hero.currentTime=t
   clock()
 }
@@ -170,7 +170,7 @@ for (const link of [$('#watch'),$('.endFilm')]) link.onclick=e=>{
 for (const button of document.querySelectorAll('.expand')) {
   const v=button.previousElementSibling
   if (!v) continue
-  button.onclick=()=>play('assets/demos/'+v.dataset.clip+'.mp4',v.poster,v.getAttribute('aria-label'),true)
+  button.onclick=()=>play('assets/demos/'+v.dataset.clip+'.mp4?v=074b',v.poster,v.getAttribute('aria-label'),true)
 }
 const upcoming=new IntersectionObserver(entries=>{
   for (const e of entries) {
@@ -202,7 +202,7 @@ for(const story of document.querySelectorAll('.story')){
 for(const part of document.querySelectorAll('[data-open]')){
   part.onclick=()=>{
     if(part.dataset.open==='17'){
-      play('assets/demos/17.mp4','assets/demos/17.jpg','Music in the dock',true)
+      play('assets/demos/17.mp4?v=074b','assets/demos/17.jpg?v=074b','Music in the dock',true)
       return
     }
     $('#tour').scrollIntoView()
