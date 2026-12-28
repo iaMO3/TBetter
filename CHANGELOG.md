@@ -1,5 +1,14 @@
 # Enhanced releases
 
+## Smooth Enhanced 0.7.4
+
+- Choose a 10, 12 or 16 MB idle memory budget in Settings → General. Updates keep existing budgets and leave the limiter off if it was off.
+- In 12 MB mode, check memory pressure before the clock redraws so text and background updates have room to run together.
+- Keep extra working space available for Start, search and panel animations.
+- Update the English and Polish settings labels. The former Prefer low CPU option corresponds to 16 MB.
+
+The 12 MB setting can increase paging during media playback. [Test results](BENCHMARKS.md)
+
 ## Smooth Enhanced 0.7.3
 
 - Cache small app pictures locally and load them in batches so the All apps list opens with fewer placeholders. Search and alphabet jumps can bypass background loading.

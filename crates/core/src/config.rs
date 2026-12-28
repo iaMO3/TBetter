@@ -143,6 +143,7 @@ pub struct General {
     pub tool_keys: String,
     pub limit_ram: bool,
     pub low_cpu: bool,
+    pub compact_idle: bool,
     pub accent_cursors: bool,
     pub win_key: bool,
     pub alt_tab: bool,
@@ -343,6 +344,26 @@ pub struct Ai {
     pub accounts: BTreeMap<String, Seat>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IdleBudget { Small, Compact, Roomy }
+
+impl General {
+    // Keep the original low_cpu flag so older configs retain their 10/16 MB
+    // setting and older builds fall back to 16 MB for the new 12 MB option.
+    pub fn idle_budget(&self) -> IdleBudget {
+        match (self.low_cpu, self.compact_idle) {
+            (false, _) => IdleBudget::Small,
+            (true, true) => IdleBudget::Compact,
+            (true, false) => IdleBudget::Roomy,
+        }
+    }
+
+    pub fn set_idle_budget(&mut self, budget: IdleBudget) {
+        self.low_cpu = budget != IdleBudget::Small;
+        self.compact_idle = budget == IdleBudget::Compact;
+    }
+}
+
 impl Default for General {
     fn default() -> Self {
         Self {
@@ -355,6 +376,7 @@ impl Default for General {
             tool_keys: "NTDMC".into(),
             limit_ram: false,
             low_cpu: false,
+            compact_idle: false,
             accent_cursors: false,
             win_key: true,
             alt_tab: true,
@@ -577,6 +599,21 @@ mod tests {
         let saved = Config::parse(&toml::to_string_pretty(&c).unwrap());
         assert!(saved.bar.middle_click_closes);
         assert!(!saved.bar.magnify);
+    }
+
+    #[test]
+    fn idle_budgets_preserve_previous_choices_and_round_trip() {
+        use super::IdleBudget::*;
+        let mut cfg = Config::parse("[general]\nlimit_ram = true\n");
+        assert_eq!(cfg.general.idle_budget(), Small);
+        let old = Config::parse("[general]\nlimit_ram = true\nlow_cpu = true\n");
+        assert_eq!(old.general.idle_budget(), Roomy);
+        for choice in [Compact, Small, Roomy, Compact] {
+            cfg.general.set_idle_budget(choice);
+            cfg = Config::parse(&toml::to_string_pretty(&cfg).unwrap());
+            assert_eq!(cfg.general.idle_budget(), choice);
+            assert!(cfg.general.limit_ram);
+        }
     }
 
     #[test]

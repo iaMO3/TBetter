@@ -15,20 +15,33 @@ pub const PANIC: u32 = 101;
 pub fn ram_limit(on: bool, helper: bool) {
     // Use the full advertised 10 MB budget. 9.25 MiB plus 256 KiB for
     // the recovery process is 9,961,472 bytes across both processes.
-    let max = if !on { 1_413_120 } else if helper { 64 * 4096 } else { 2368 * 4096 };
+    let max = if !on { 1_413_120 } else if helper { 64 * 4096 } else { idle_bytes(IdleBudget::Small) };
     set_limit(on, max);
 }
 
-/// 15 MiB plus the 256 KiB recovery process stays below 16 decimal MB.
-pub fn idle_limit(on: bool, low_cpu: bool, panels_closed: bool) {
-    if on && low_cpu {
+use smooth_core::config::IdleBudget;
+
+// Both Windows working sets count against the idle budget. Round the
+// shell allowance down to a page after reserving the recovery process.
+const IDLE_BYTES: usize = (12_000_000 - 64 * 4096) / 4096 * 4096;
+
+fn idle_bytes(budget: IdleBudget) -> usize {
+    match budget {
+        IdleBudget::Small => 2368 * 4096,
+        IdleBudget::Compact => IDLE_BYTES,
+        IdleBudget::Roomy => 15 * 1024 * 1024,
+    }
+}
+
+pub fn idle_limit(on: bool, budget: IdleBudget, panels_closed: bool) {
+    if on && budget != IdleBudget::Small {
         // Drop the startup/interaction peak once on returning to idle. Lowering a
         // full working set directly to its hard maximum leaves no room for the
         // tray and media callbacks. Never do this on a timer loop or mid-panel.
         if panels_closed {
             unsafe { let _ = SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX); }
         }
-        set_limit(true, 15 * 1024 * 1024);
+        set_limit(true, idle_bytes(budget));
     } else {
         ram_limit(on, false);
     }
@@ -44,7 +57,31 @@ pub struct IdlePressure {
 }
 
 impl IdlePressure {
-    pub fn observe(&mut self, idle: bool) {
+    // The minute refresh touches text rendering, reminder and power pages
+    // together. When little headroom remains, make room before they compete
+    // under the hard limit. Require a recent quiet desktop observation.
+    pub fn before_clock(&mut self) {
+        use windows::Win32::System::ProcessStatus::*;
+        let mut info = PROCESS_MEMORY_COUNTERS::default();
+        let size = size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
+        if unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut info, size) }.as_bool()
+            && self.clock_pressure(std::time::Instant::now(), info.WorkingSetSize) {
+            unsafe { let _ = SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX); }
+        }
+    }
+
+    fn clock_pressure(&mut self, now: std::time::Instant, resident: usize) -> bool {
+        if resident < IDLE_BYTES - 512 * 1024
+            || !self.previous.is_some_and(|(t, _)| now.duration_since(t) <= Duration::from_secs(4))
+            || self.recovered.is_some_and(|t| now.duration_since(t) < Duration::from_secs(20)) {
+            return false;
+        }
+        self.previous = None;
+        self.recovered = Some(now);
+        true
+    }
+
+    pub fn observe(&mut self, idle: bool, budget: IdleBudget) {
         use windows::Win32::System::ProcessStatus::*;
         if !idle {
             self.previous = None;
@@ -55,15 +92,15 @@ impl IdlePressure {
         let mut info = PROCESS_MEMORY_COUNTERS::default();
         let size = size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
         if unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut info, size) }.as_bool()
-            && self.pressure(now, info.PageFaultCount, info.WorkingSetSize) {
+            && self.pressure(now, info.PageFaultCount, info.WorkingSetSize, budget) {
             // Leave space for the active pages to settle under the same cap.
             unsafe { let _ = SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX); }
         }
     }
 
-    fn pressure(&mut self, now: std::time::Instant, faults: u32, resident: usize) -> bool {
+    fn pressure(&mut self, now: std::time::Instant, faults: u32, resident: usize, budget: IdleBudget) -> bool {
         let Some((when, old)) = self.previous.replace((now, faults)) else { return false };
-        if resident < 14 * 1024 * 1024 || now.duration_since(when) > Duration::from_secs(6)
+        if resident < idle_bytes(budget) - 1024 * 1024 || now.duration_since(when) > Duration::from_secs(6)
             || faults.wrapping_sub(old) < 8192
             || self.recovered.is_some_and(|t| now.duration_since(t) < Duration::from_secs(20)) {
             return false;
@@ -75,18 +112,42 @@ impl IdlePressure {
 }
 
 #[test]
+fn total_idle_budgets_include_the_guard() {
+    for (budget, mb) in [(IdleBudget::Small, 10), (IdleBudget::Compact, 12), (IdleBudget::Roomy, 16)] {
+        let total = idle_bytes(budget) + 64 * 4096;
+        assert!(total <= mb * 1_000_000 && total > (mb - 1) * 1_000_000);
+    }
+}
+
+#[test]
+fn clock_recovery_requires_recent_idle_and_a_full_working_set() {
+    let mut p = IdlePressure::default();
+    let t = std::time::Instant::now();
+    assert!(!p.clock_pressure(t, IDLE_BYTES));
+    p.pressure(t, 0, IDLE_BYTES, IdleBudget::Compact);
+    assert!(!p.clock_pressure(t, IDLE_BYTES - 1024 * 1024));
+    assert!(!p.clock_pressure(t + Duration::from_secs(5), IDLE_BYTES));
+    p.pressure(t + Duration::from_secs(7), 1, IDLE_BYTES, IdleBudget::Compact);
+    assert!(p.clock_pressure(t + Duration::from_secs(8), IDLE_BYTES));
+    p.pressure(t + Duration::from_secs(10), 2, IDLE_BYTES, IdleBudget::Compact);
+    assert!(!p.clock_pressure(t + Duration::from_secs(11), IDLE_BYTES));
+    p.observe(false, IdleBudget::Compact);
+    assert!(!p.clock_pressure(t + Duration::from_secs(35), IDLE_BYTES));
+}
+
+#[test]
 fn pressure_ignores_growth_input_and_repeated_trims() {
     let mut p = IdlePressure::default();
     let t = std::time::Instant::now();
-    let full = 15 * 1024 * 1024;
-    assert!(!p.pressure(t, 1, full));
-    assert!(!p.pressure(t + Duration::from_secs(2), 50000, 7000000));
-    assert!(!p.pressure(t + Duration::from_secs(4), 50050, full));
-    p.observe(false);
-    assert!(!p.pressure(t + Duration::from_secs(6), 95000, full));
-    assert!(p.pressure(t + Duration::from_secs(8), 120000, full));
-    assert!(!p.pressure(t + Duration::from_secs(10), 135000, full));
-    assert!(!p.pressure(t + Duration::from_secs(12), 158000, full));
+    let full = IDLE_BYTES;
+    assert!(!p.pressure(t, 1, full, IdleBudget::Compact));
+    assert!(!p.pressure(t + Duration::from_secs(2), 50000, 7000000, IdleBudget::Compact));
+    assert!(!p.pressure(t + Duration::from_secs(4), 50050, full, IdleBudget::Compact));
+    p.observe(false, IdleBudget::Compact);
+    assert!(!p.pressure(t + Duration::from_secs(6), 95000, full, IdleBudget::Compact));
+    assert!(p.pressure(t + Duration::from_secs(8), 120000, full, IdleBudget::Compact));
+    assert!(!p.pressure(t + Duration::from_secs(10), 135000, full, IdleBudget::Compact));
+    assert!(!p.pressure(t + Duration::from_secs(12), 158000, full, IdleBudget::Compact));
 }
 
 /// Let text rendering and Windows Search run together without evicting each

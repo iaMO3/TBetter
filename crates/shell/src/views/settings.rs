@@ -282,7 +282,13 @@ fn rows(l: &mut List, p: Page) {
             l.toggle(tr("Replace the taskbar"), tr("The Windows taskbar hides while this runs"), cfg.general.replace_taskbar, |c| c.general.replace_taskbar ^= true);
             l.toggle(tr("Limit idle memory"), tr("Limits resident memory. May increase paging."), cfg.general.limit_ram, |c| c.general.limit_ram ^= true);
             if cfg.general.limit_ram {
-                l.toggle(tr("Prefer low CPU"), tr("Allows 16 MB at rest instead of 10 MB"), cfg.general.low_cpu, |c| c.general.low_cpu ^= true);
+                use smooth_core::config::IdleBudget::*;
+                let budget = cfg.general.idle_budget();
+                l.pick(tr("Idle memory budget"), tr("Choose 16 MB to reduce paging during playback."), &[
+                    ("10 MB", budget == Small, Rc::new(|c| c.general.set_idle_budget(Small))),
+                    ("12 MB", budget == Compact, Rc::new(|c| c.general.set_idle_budget(Compact))),
+                    ("16 MB", budget == Roomy, Rc::new(|c| c.general.set_idle_budget(Roomy))),
+                ]);
             }
             l.toggle(tr("Tile windows"), tr("Drag a title bar to swap tiles. Resize an edge to move the divider."), cfg.general.tile_windows, |c| c.general.tile_windows ^= true);
             l.toggle(tr("Accent cursors"), tr("Use Smooth Enhanced pointers across the desktop"), cfg.general.accent_cursors, |c| c.general.accent_cursors ^= true);

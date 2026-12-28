@@ -1,3 +1,34 @@
+# Smooth Enhanced 0.7.4 · Idle memory options
+
+The release adds a 12 MB choice to Settings → General → Limit idle memory. The following measurements come from the 12 MB prototype before the budget became selectable. Existing 10 MB and 16 MB settings retain their previous behavior. The limit covers the resident working sets of the shell and its recovery process at rest. Private committed memory can be higher.
+
+## Three displays on Windows 11
+
+The main 1920 × 1080 and left 1680 × 1050 displays used Auto. The 900 × 1600 portrait screen used Show. Live glass and animations stayed enabled. The 12 MB test kept all 262 app icons in the cache.
+
+| Condition | Time | Mean CPU | Mean resident | Peak sampled resident | Page faults |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0.7.3 at quiet idle, 16 MB | 212.1 s | 0.0097% | 14.57 MB | 15.95 MB | 49,686 |
+| 12 MB at quiet idle, with the clock pressure check | 228.1 s | 0.0133% | 7.98 MB | 11.94 MB | 120,437 |
+| 12 MB during media activity with the bars untouched | 159.9 s | 0.0886% | 9.83 MB | 12.00 MB | 701,995 |
+| 12 MB during mixed playback and taskbar interaction | 191.7 s | 0.0464% | 10.46 MB | 28.96 MB | 337,875 |
+
+These are observations on one computer. Process CPU time was divided by elapsed time and 16 logical processors. Resident memory was sampled roughly once per second in decimal MB. Mean private committed memory reached 39.23 MB during the 12 MB quiet run. Active panels and typing get extra room. The low idle average includes Windows reclaiming pages before clock redraws. Page faults include soft faults. A lower resident figure can come at the cost of more paging.
+
+With audio levels active and no media change events, the prototype averaged 0.0624% CPU across 129.9 seconds. The restored 16 MB release averaged 0.0357% across 52.0 comparable seconds. The playback sessions differed in content and duration. For regular playback we recommend 16 MB.
+
+## Responsiveness
+
+The prototype reached the warm search layout in 2.43 ms median across 24 trials, eight per screen. The measurements track the input region change and exclude monitor scanout or later file and network results. Start input readiness took 1.50 ms median. All ten visible icons appeared in each screen’s first check 200 ms after opening All apps.
+
+## Release checks
+
+The Windows x64 release passed 228 tests, including configuration upgrades, budget accounting and compositor motion on the connected displays. The packaged app was also exercised in a separate profile with the 12 MB setting on.
+
+In two runs of six All apps openings, one Start opening took 490 ms in the first run. The second run ranged from 1.49 to 6.72 ms. The checks covered all three monitors, scrolling, letter jumps and Back. One automated search run timed out waiting for the first character to change the input region on the portrait display. A complete repeat across all three screens passed 24 searches with a median warm search layout time of 3.55 ms, a maximum of 4.60 ms and a median Start input time of 1.50 ms. All ten visible icon rows were populated at the 200 ms check in all 12 list openings. The cause of the initial delays was not isolated. The release checks and prototype measurements ran at different times and under different background workloads.
+
+---
+
 # Smooth Enhanced 0.7.3 on three displays
 
 ## Idle with the icon cache populated

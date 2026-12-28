@@ -449,6 +449,14 @@ impl App {
         self.timers.iter().any(|x| x.0 == t)
     }
 
+    fn at_rest(&self) -> bool {
+        let general = &self.st.cfg.general;
+        general.limit_ram && general.low_cpu && !self.waiting(Tick::SearchRest)
+            && self.shown.panel.is_none() && self.shown.menu.is_none() && self.shown.tip.is_none()
+            && self.revealed.is_none() && self.hover.is_none() && matches!(self.grab, crate::input::Grab::None)
+            && !self.game && !self.tiles.moving()
+    }
+
     pub fn main_loop(&mut self) {
         while !self.quit {
             let next = self.settle();
@@ -655,6 +663,9 @@ impl App {
             Tick::CheckTransfers=>self.check_transfers(),
             Tick::NoteSave => self.auto_note(),
             Tick::Minute => {
+                if self.st.cfg.general.idle_budget() == smooth_core::config::IdleBudget::Compact && self.at_rest() {
+                    self.idle_pressure.before_clock();
+                }
                 self.st.now = util::local_now();
                 self.check_keyboard();
                 self.check_reminders();
@@ -775,12 +786,7 @@ impl App {
             Tick::Haul => self.haul(),
             Tick::Look => {
                 self.look_around();
-                let general = &self.st.cfg.general;
-                let idle = general.limit_ram && general.low_cpu && !self.waiting(Tick::SearchRest)
-                    && self.shown.panel.is_none() && self.shown.menu.is_none() && self.shown.tip.is_none()
-                    && self.revealed.is_none() && self.hover.is_none() && matches!(self.grab, crate::input::Grab::None)
-                    && !self.game && !self.tiles.moving();
-                self.idle_pressure.observe(idle);
+                self.idle_pressure.observe(self.at_rest(), self.st.cfg.general.idle_budget());
                 self.after(Tick::Look, 2000);
             }
             Tick::Cover => taskbar::cover(),
@@ -816,7 +822,7 @@ impl App {
             }
             Tick::SearchRest => crate::guard::idle_limit(
                 self.st.cfg.general.limit_ram,
-                self.st.cfg.general.low_cpu,
+                self.st.cfg.general.idle_budget(),
                 self.shown.panel.is_none() && self.shown.menu.is_none()
                     && self.revealed.is_none() && matches!(self.grab, crate::input::Grab::None),
             ),
@@ -2043,7 +2049,7 @@ impl App {
     pub fn search_active(&mut self) {
         if self.st.cfg.general.limit_ram {
             if !self.waiting(Tick::SearchRest) {
-                self.idle_pressure.observe(false);
+                self.idle_pressure.observe(false, self.st.cfg.general.idle_budget());
                 crate::guard::typing_limit();
             }
             let now = Instant::now();
@@ -2581,12 +2587,12 @@ impl App {
             else{self.st.desk.ring=Default::default();}
             self.dirty|=topic::PILL|topic::VIEW;
         }
-        if was.general.limit_ram != now.general.limit_ram || was.general.low_cpu != now.general.low_cpu {
+        if was.general.limit_ram != now.general.limit_ram || was.general.idle_budget() != now.general.idle_budget() {
             self.cancel(Tick::SearchRest);
             if now.general.limit_ram {
                 self.search_active();
             } else {
-                crate::guard::idle_limit(false, false, false);
+                crate::guard::ram_limit(false, false);
             }
         }
         if was.general.tile_windows != now.general.tile_windows {
