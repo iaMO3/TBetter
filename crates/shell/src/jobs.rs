@@ -29,7 +29,7 @@ pub enum Msg {
     Key(os::keys::Key),
     Track(Option<os::media::Track>),
     Players(Vec<os::media::Player>),
-    Levels([f32; os::audio::BANDS]),
+    Levels(os::audio::Levels),
     Sound(os::audio::Sound),
     Net(os::net::Net),
     Screens(Vec<os::power::Screen>),
@@ -46,6 +46,7 @@ pub enum Msg {
     /// It has been let go; `true` when somebody took it.
     Taken(bool),
     Icon(String, Option<Pixels>),
+    LibraryIcons(u64, Vec<(String, Pixels)>),
     /// The id and the name of an app that is gone, or what went wrong.
     Uninstalled(String, String, Result<(), String>),
     Apps(Vec<os::apps::App>, Vec<smooth_core::search::Name>),
@@ -623,7 +624,6 @@ fn local_ai_sources() {
     unsafe { CoUninitialize(); }
 }
 pub(crate) fn codex() -> Option<Plan> {
-    use std::io::{Read, Seek, SeekFrom};
     let root = PathBuf::from(std::env::var_os("USERPROFILE")?).join(r".codex\sessions");
     // Year, month, day: the newest folders are the last ones by name.
     let newest = |p: &PathBuf| {
@@ -644,23 +644,44 @@ pub(crate) fn codex() -> Option<Plan> {
         })
         .collect();
     files.sort_unstable_by(|a, b| b.cmp(a));
-    files.iter().take(5).find_map(|(at, f)| {
-        // The last limit usually fits in 32 KiB. Only grow for unusually long events.
-        let mut f = std::fs::File::open(f).ok()?;
-        let len = f.metadata().ok()?.len();
-        let mut b = Vec::new();
-        for cap in [32 << 10, 512 << 10] {
-            let n = len.min(cap) as usize;
-            f.seek(SeekFrom::Start(len - n as u64)).ok()?;
-            b.resize(n, 0);
-            f.read_exact(&mut b).ok()?;
-            if let Some(plan) = usage::codex(&String::from_utf8_lossy(&b), *at) {
-                return Some(plan);
-            }
-            if len <= cap { break; }
-        }
-        None
+    let mut tail = Vec::new();
+    files.iter().take(5).find_map(|(at, path)| {
+        let mut file = std::fs::File::open(path).ok()?;
+        let len = file.metadata().ok()?.len();
+        codex_tail(&mut file, len, *at, &mut tail)
     })
+}
+
+/// Extend a single snapshot backwards. Keep the previous suffix intact so
+/// even a record crossing a read boundary is parsed without a second read.
+fn codex_tail(file: &mut (impl std::io::Read + std::io::Seek), len: u64, at: i64, tail: &mut Vec<u8>) -> Option<Plan> {
+    tail.clear();
+    for cap in [32 << 10, 128 << 10, 512 << 10] {
+        let n = len.min(cap) as usize;
+        let extra = n - tail.len();
+        file.seek(std::io::SeekFrom::Start(len - n as u64)).ok()?;
+        tail.resize(n, 0);
+        tail.copy_within(..n - extra, extra);
+        file.read_exact(&mut tail[..extra]).ok()?;
+        if let Some(plan) = usage::codex(&String::from_utf8_lossy(tail), at) {
+            return Some(plan);
+        }
+        if len <= cap { break; }
+    }
+    None
+}
+
+#[test]
+fn usage_tail_preserves_split_records_and_discards_previous_files() {
+    let record = r#"{"rate_limits":{"primary":{"used_percent":46,"resets_at":99}}}"#;
+    let mut tail = Vec::new();
+    for boundary in [32 << 10, 128 << 10] {
+        let data = format!("{record}\n{}", "x".repeat(boundary - 16));
+        let mut file = std::io::Cursor::new(data.as_bytes());
+        let plan = codex_tail(&mut file, data.len() as u64, 8, &mut tail).unwrap();
+        assert_eq!(plan.windows[0].used, 46.0);
+        assert!(codex_tail(&mut std::io::Cursor::new(b"{}"), 2, 9, &mut tail).is_none());
+    }
 }
 
 /// `screens`: the ones that need a blurred picture, as id, x, y, width, height.

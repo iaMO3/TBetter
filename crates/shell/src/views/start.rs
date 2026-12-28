@@ -7,7 +7,7 @@ use smooth_core::{rect, Rect};
 const PAD: f32 = 18.0;
 const COLS: usize = 6;
 const TILE: f32 = 78.0;
-const APP_ROW: f32 = 44.0;
+pub(crate) const APP_ROW: f32 = 44.0;
 const HEADER: f32 = 40.0;
 pub const ROWS: usize = 7;
 const ROW: f32 = 50.0;
@@ -180,6 +180,22 @@ fn alphabet(st: &State) -> Vec<(char, bool)> {
 }
 
 #[test]
+fn library_switches_keep_the_search_field_but_typing_changes_page() {
+    use super::{key, change, Change};
+    let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, polish: false, accent: None };
+    let mut st = State::new(Default::default(), look);
+    let home = key(&st, &What::Start, 0);
+    st.start_library = true;
+    let library = key(&st, &What::Start, 0);
+    assert!(change(&home, &library) == Change::Content);
+    st.start_index = true;
+    assert!(change(&library, &key(&st, &What::Start, 0)) == Change::Content);
+    st.start_index = false;
+    st.drafts.entry(Field::Search).or_default().insert("a");
+    assert!(change(&library, &key(&st, &What::Start, 0)) == Change::Page);
+}
+
+#[test]
 fn alphabet_jumps_to_first_app_and_marks_missing_letters() {
     let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, polish: false, accent: None };
     let mut st = State::new(Default::default(), look);
@@ -226,7 +242,13 @@ pub fn library(ui: &mut Ui, actions: bool) {
     if actions {
         ui.out.spots.reserve(apps.len());
     }
-    for (n, app) in apps.iter().enumerate() {
+    // Build the complete keyboard/accessibility order once. For subsequent
+    // strips jump directly to their rows, including partially clipped rows.
+    let visible = ui.p.visible_area();
+    let first = if actions { 0 } else { (visible.y / APP_ROW).floor() as usize };
+    let end = if actions { apps.len() } else { (visible.bottom() / APP_ROW).ceil() as usize };
+    area.cut_top(first as f32 * APP_ROW);
+    for (n, app) in apps.iter().enumerate().take(end).skip(first) {
         let mut row = area.cut_top(APP_ROW);
         let index = row.cut_left(39.0);
         row.cut_right(7.0);
@@ -248,7 +270,12 @@ pub fn library(ui: &mut Ui, actions: bool) {
         }
         if !ui.p.sees(row) { continue; }
         let key = ui.st.cfg.bar.icons.get(&app.id).unwrap_or(&app.id);
-        ui.picture(&IconRef::App(key.clone()), row.cut_left(48.0).center(28.0, 28.0));
+        let image = row.cut_left(48.0).center(28.0, 28.0);
+        if let Some(icon) = ui.st.library_icons.get(key) {
+            ui.p.image_fit(icon, image, 1.);
+        } else {
+            ui.picture(&IconRef::App(key.clone()), image);
+        }
         row.cut_left(4.0);
         ui.text(&app.name, row, 14.0, 400, ui.c.text);
     }
@@ -296,10 +323,28 @@ pub fn body(ui: &mut Ui) {
     }
 }
 
+fn shortcuts() -> [(&'static str, &'static str); 4] {
+    [("Enter", tr("Open")), ("Ctrl + Enter", tr("As administrator")), ("↑ ↓", tr("Choose")), ("Esc", tr("Close"))]
+}
+
+// Called once after Start appears. Results never wait for this preparation.
+pub fn prepare_labels(gfx: &smooth_compose::Gfx) {
+    use smooth_compose::Align;
+    let sh = &gfx.shared;
+    sh.clear_labels();
+    for (key, what) in shortcuts() {
+        sh.prepare_label(key, 11.0, 600, Align::Center, sh.measure(key, 11.0, 600, None).0 + 12.0, 20.0);
+        sh.prepare_label(what, 11.5, 400, Align::Left, sh.measure(what, 11.5, 400, None).0 + 18.0, 20.0);
+    }
+    for kind in [tr("App"), tr("Game"), tr("Command"), tr("Web")] {
+        sh.prepare_label(kind, 11.5, 400, Align::Right, sh.measure(kind, 11.5, 400, None).0 + 4.0, ROW - 3.0);
+    }
+}
+
 fn results(ui: &mut Ui, mut a: Rect) {
     let (st, c) = (ui.st, ui.c);
     let mut foot = a.cut_bottom(20.0);
-    for (key, what) in [("Enter", tr("Open")), ("Ctrl + Enter", tr("As administrator")), ("↑ ↓", tr("Choose")), ("Esc", tr("Close"))] {
+    for (key, what) in shortcuts() {
         let w = ui.p.measure(key, 11.0, 600) + 12.0;
         let k = foot.cut_left(w);
         ui.p.fill(k, 6.0, c.track);

@@ -48,6 +48,7 @@ pub mod topic {
     pub const PLAYERS: u32 = 1 << 24;
     // The carriers and hit regions have already moved. No content changed.
     pub const VISIBILITY: u32 = 1 << 25;
+    pub const LIBRARY: u32 = 1 << 26;
     pub const ALL: u32 = u32::MAX;
 }
 
@@ -92,7 +93,7 @@ pub fn topics(w: &What) -> u32 {
         What::Island(I::Wallpaper) | What::Widget(I::Wallpaper) => WALL | ICONS,
         What::Widget(_) => VIEW,
         What::Home => MEDIA | TIMER | NOTES | ICONS | AGENDA | CLOCK | LISTS | EDIT | VIEW | UPDATE,
-        What::Start => SEARCH | ICONS | APPS | EDIT | VIEW,
+        What::Start => SEARCH | ICONS | APPS | EDIT | VIEW | LIBRARY,
         What::Code => PILL | VIEW,
         What::Clips => LISTS | ICONS | EDIT | VIEW | CLOCK,
         What::Shot => PILL | LISTS | ICONS | VIEW,
@@ -155,7 +156,8 @@ pub fn key(st: &State, w: &What, monitor: isize) -> Key {
         What::Home => ("home".into(), format!("{:?}", st.tab)),
         What::Clips => ("clips".into(), format!("{:?}", st.sort)),
         // The results are chrome, not a list, and the panel changes size: a page change.
-        What::Start => (format!("start{}:{}", st.draft(Field::Search).is_empty(), st.start_library), st.start_index.to_string()),
+        // Home, All apps and A-Z share the same chrome and text field.
+        What::Start => (format!("start{}", st.draft(Field::Search).is_empty()), format!("{}:{}", st.start_library, st.start_index)),
         What::Update => (format!("update{:?}", std::mem::discriminant(&st.update.stage)), String::new()),
         What::Settings(p) => ("settings".into(), format!("{p:?}")),
         w => (format!("{w:?}"), String::new()),

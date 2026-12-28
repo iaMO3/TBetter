@@ -81,13 +81,16 @@ impl Body {
         Ok(Body { clip, scroller, strips: BTreeMap::new(), hover, ring: None, focus: None, caret: None, thumb, area, total, scroll: 0.0, out: Out::default() })
     }
     fn paint(&mut self, cx: &Cx, w: &What, again: bool) -> Result<()> {
+        self.paint_strips(cx, w, again, false)
+    }
+    fn paint_strips(&mut self, cx: &Cx, w: &What, again: bool, artwork_only: bool) -> Result<()> {
         let k = cx.scale;
         let last = ((self.total / TILE).ceil() as i32 - 1).max(0);
         let from = (((self.scroll - TILE * 0.5) / TILE).floor() as i32).clamp(0, last);
         let to = (((self.scroll + self.area.h + TILE * 0.5) / TILE).floor() as i32).clamp(0, last);
         let kids = self.scroller.Children()?;
         let library = matches!(w, What::Start) && cx.st.start_library && !cx.st.start_index && cx.st.draft(Field::Search).trim().is_empty();
-        let mut build_actions = again || self.out.spots.is_empty();
+        let mut build_actions = (again && !artwork_only) || self.out.spots.is_empty();
         self.strips.retain(|i, l| {
             let keep = (from - !again as i32..=to + !again as i32).contains(i);
             if !keep {
@@ -618,9 +621,9 @@ impl Page {
         Ok(())
     }
 
-    pub fn levels(&self, v: &[f32; 5], time: Duration) {
+    pub fn levels(&self, v: &smooth_platform::audio::Levels, time: Duration) {
         if let Some(w) = &self.wave {
-            let _ = w.2.set(v, time);
+            let _ = w.2.set(v, time, Duration::from_millis(smooth_platform::audio::STEP_MS));
         }
     }
     pub fn has_wave(&self) -> bool {
@@ -759,7 +762,8 @@ impl Page {
     }
     /// Returns whether there was anything to scroll. The pointer may be anywhere on the page.
     pub fn scroll(&mut self, cx: &Cx, w: &What, by: f32) -> Result<bool> {
-        let spring = cx.motion.follow().map(|s| Spring::new(s.omega, 1.0));
+        let library = matches!(w, What::Start) && cx.st.start_library && !cx.st.start_index && cx.st.draft(Field::Search).is_empty();
+        let spring = cx.motion.follow().map(|s| Spring::new(if library { s.omega * 1.3 } else { s.omega }, 1.0));
         match self.body.as_mut().filter(|b| b.limit() > 0.0) {
             Some(b) => b.go(cx, w, b.scroll + by, spring).map(|_| true),
             None => Ok(false),
@@ -828,6 +832,14 @@ impl Surface {
     }
     /// Show `what` at `r`. Paints only when `dirty` touches what is shown.
     pub fn update(&mut self, cx: &Cx, what: &What, r: Rect, dirty: u32, spring: Option<Spring>) -> Result<()> {
+        // New pictures do not change keyboard order, focus, or geometry.
+        if *what == What::Start && self.what == *what && self.rect == r
+            && dirty != 0 && dirty & !(views::topic::LIBRARY | views::topic::ICONS) == 0
+            && cx.st.start_library && !cx.st.start_index && cx.st.draft(Field::Search).trim().is_empty() {
+            if let Some(body) = &mut self.page.body {
+                return body.paint_strips(cx, what, true, true);
+            }
+        }
         let mut dirty = dirty;
         // Activation and unrelated icon completions can both fire during the pop.
         // Keep the compositor's existing pixels when nothing on this page changed.

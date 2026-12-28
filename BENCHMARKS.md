@@ -1,3 +1,37 @@
+# Smooth Enhanced 0.7.3 on three displays
+
+## Idle with the icon cache populated
+
+On Windows 11, the main 1920 × 1080 and left 1680 × 1050 displays used Auto. The portrait 900 × 1600 display on the right used Show. Live glass, Calm motion at Snappy speed, native resizing and the 16 MB idle option stayed on. The installed app and recovery process both count toward CPU and memory.
+
+| Build and interval | Duration | Mean CPU | Mean working set | Mean private bytes | Page faults |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Local icon-cache build · at rest | 146.2 s | 0.0160% | 14.78 MiB | 35.19 MiB | 99,284 |
+| 0.7.3 · at rest | 153.4 s | 0.0096% | 14.79 MiB | 37.86 MiB | 32,377 |
+| Local icon-cache build · full run | 153.6 s | 0.0280% | 15.10 MiB | 35.38 MiB | 187,717 |
+| 0.7.3 · full run | 153.4 s | 0.0096% | 14.79 MiB | 37.86 MiB | 32,377 |
+
+We sampled roughly once per second. At rest means the two hidden bars exposed only their 2 px edges and the visible bar exposed 45 px at both ends of the sample interval. Full runs include any changes to the bars or panels. The first build already had the icon cache. We restarted Smooth to install 0.7.3 and allowed it to settle before sampling. These short observations vary with uptime, background activity and Windows CPU time accounting. They do not isolate the cost of the cache or establish a fixed saving. No media playback was detected by the meter during these runs.
+
+CPU is the sum of user and kernel process time divided by elapsed time and 16 logical processors. The idle budget covers resident pages, while private bytes include committed memory outside the working set. Active panels can exceed the idle budget. Page faults include soft faults.
+
+## Start, search and icons
+
+On the release executable, opening Start took **1.49 ms** median and the first key to the warm search layout took **2.45 ms** median across 24 trials, eight per screen. The previous local icon-cache build measured 1.50 ms and 2.52 ms respectively. These tests measure input region changes and exclude display scanout, indexing and the arrival of later file or web results.
+
+We exercised All apps twice per screen, including an A–Z jump, scrolling and returning to Start. The installed cache held 262 icons in 1,063,684 bytes. A first launch without the cache took about seven seconds to populate it in the background on this PC.
+
+| Instrumented list test | Before caching | Populated cache |
+| --- | ---: | ---: |
+| First opening with all ten visible icons painted | 275.07 ms | 4.45 ms |
+| Icons ready at first paint | 1 of 10 | 10 of 10 |
+| Scrolled views with all ten icons at first paint | 52 of 54 | 54 of 54 |
+| 95th percentile time to paint a scrolled strip | 8.60 ms | 1.80 ms |
+
+The list timings come from instrumented development builds before final tuning. The first opening was one observation per build. The scroll test used six openings and 54 scrolls across three screens. The updated list scrolls farther for the same input. The public binary contains no timing probes.
+
+---
+
 # Smooth Enhanced 0.7.2 on three displays
 
 A Windows 11 PC with 16 logical processors ran the installed shell and its recovery process. The 1920 × 1080 main display and 1680 × 1050 left display used Auto. The 900 × 1600 portrait display on the right used Show. Live glass, Calm motion at Snappy speed, native resizing and the 16 MB idle option were enabled throughout.

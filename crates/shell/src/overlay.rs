@@ -360,7 +360,7 @@ impl Overlay {
         let closing_start = panel.is_none() && self.pop.as_ref().is_some_and(|s| s.what == What::Start);
         let editing_start = panel.as_ref().is_some_and(|p| p.what == What::Start)
             && self.pop.as_ref().is_some_and(|s| s.what == What::Start);
-        let only_start = dirty & !(topic::VIEW | topic::EDIT | topic::SEARCH | topic::VISIBILITY) == 0 && self.side == Side::Here
+        let only_start = dirty & !(topic::VIEW | topic::EDIT | topic::SEARCH | topic::LIBRARY | topic::VISIBILITY) == 0 && self.side == Side::Here
             && (opening_start || closing_start || editing_start) && st.cfg.bar.floating_panels
             && grown.is_none() && !self.bar.is_empty() && !self.unseen && shown.held.is_none()
             && self.bar.iter().all(|(_, s)| matches!(s.what, What::Island(_)));
@@ -763,7 +763,7 @@ impl Overlay {
         let _ = self.lens.follow((x - left) * self.scale);
     }
 
-    pub fn levels(&self, v: &[f32; 5], time: Duration) {
+    pub fn levels(&self, v: &smooth_platform::audio::Levels, time: Duration) {
         for (_, s) in &self.bar {
             s.page.levels(v, time);
         }
@@ -1076,7 +1076,7 @@ mod tests {
 
         let wave = smooth_compose::parts::Wave::new(&gfx, rect(0., 0., 26., 18.), smooth_core::color::rgb(0xffffff))?;
         for levels in [[0.1, 0.3, 0.5, 0.7, 0.8], [0.2; 5], [0.2; 5], [0.; 5]] {
-            wave.set(&levels, std::time::Duration::from_millis(60))?;
+            wave.set(&[levels, [0.4; 5]], Duration::from_millis(60), Duration::from_millis(smooth_platform::audio::STEP_MS))?;
         }
         win::register()?;
         let monitors = smooth_platform::util::monitors();

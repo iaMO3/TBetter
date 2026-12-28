@@ -53,7 +53,10 @@ impl Query {
         if self.0.is_empty() { return None; }
         let mut total = 0;
         for q in &self.0 {
-            total += word_score(q, &name.low, &|i| name.starts[i])?;
+            total += match q.as_slice() {
+                [c] => letter_score(*c, name)?,
+                _ => word_score(q, &name.low, &|i| name.starts[i])?,
+            };
         }
         Some(total - name.low.len() as i32 / 4)
     }
@@ -66,6 +69,18 @@ impl Query {
 /// Higher is better; every query word must match somewhere.
 pub fn score(query: &str, name: &str) -> Option<i32> {
     Query::new(query).text(name)
+}
+
+// The first key only needs the earliest match, unless a later word starts with it.
+fn letter_score(c: char, name: &Name) -> Option<i32> {
+    let mut first = None;
+    for (i, &ch) in name.low.iter().enumerate() {
+        if ch != c { continue; }
+        if i == 0 { return Some(if name.low.len() == 1 { 1004 } else { 804 }); }
+        if name.starts[i] { return Some(604); }
+        first.get_or_insert(i);
+    }
+    first.map(|i| 304 - i.min(40) as i32)
 }
 
 fn word_score(q: &[char], low: &[char], start: impl Fn(usize) -> bool) -> Option<i32> {
@@ -170,6 +185,15 @@ mod tests {
         assert_eq!(best("qqq", &apps), None);
         assert_eq!(best("", &apps), None);
         assert!(score("steam", "Steam") > score("steam", "Steam Support Center"));
+    }
+    #[test]
+    fn first_letter_matches_general_ranking() {
+        for text in ["", "a", "Media App", "App2", "OneDrive", "Źródło", "ß", "中文", "1234567890".repeat(5).as_str()] {
+            let name = Name::new(text);
+            for c in text.chars().map(fold).chain(['x', '!', 'a']) {
+                assert_eq!(letter_score(c, &name), word_score(&[c], &name.low, |i| name.starts[i]));
+            }
+        }
     }
     #[test]
     fn urls_and_shortcuts() {

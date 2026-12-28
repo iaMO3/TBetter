@@ -376,6 +376,7 @@ pub struct State {
     /// The same pins as Windows keeps them.
     pub shortcuts: Vec<smooth_core::tasks::Shortcut>,
     pub icons: RefCell<HashMap<String, Option<Rc<Bitmap>>>>,
+    pub library_icons: HashMap<String, Rc<Bitmap>>,
     pub wanted: RefCell<HashSet<String>>,
 
     pub track: Option<os::media::Track>,
@@ -508,6 +509,7 @@ impl State {
             taskbar_pins: vec![],
             shortcuts: vec![],
             icons: Default::default(),
+            library_icons: Default::default(),
             wanted: Default::default(),
             track: None,
             players: vec![],

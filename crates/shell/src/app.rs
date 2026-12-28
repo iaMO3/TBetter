@@ -52,6 +52,7 @@ pub enum Tick {
     ReleaseMenus,
     TileFrame,
     IconsReady,
+    LibraryReady,
     StartRefresh,
     StartAssets,
     WarmStart,
@@ -511,6 +512,9 @@ impl App {
     }
 
     fn refresh(&mut self, dirty: u32) {
+        if self.panel() != Some(&What::Start) {
+            self.gfx.shared.clear_labels();
+        }
         let mut failed = false;
         for s in &mut self.screens {
             failed |= s.refresh(&self.st, self.motion, &self.shown, dirty, &mut self.start_cache).is_err();
@@ -534,12 +538,25 @@ impl App {
         self.request_icons();
         self.check_focus();
         self.demand();
-        crate::uia::publish(self);
+        if dirty != topic::LIBRARY { crate::uia::publish(self); }
     }
 
     pub fn request_icons(&mut self) {
         if self.st.wanted.borrow().is_empty() { return; }
-        let wanted: Vec<String> = self.st.wanted.borrow_mut().drain().collect();
+        let wanted = {
+            let mut pending = self.st.wanted.borrow_mut();
+            let mut ordered = Vec::with_capacity(pending.len());
+            // On a cold cache, load visible rows before the strip below them.
+            if self.st.start_library && self.st.draft(Field::Search).is_empty() {
+                for app in &self.st.apps {
+                    let key = self.st.cfg.bar.icons.get(&app.id).unwrap_or(&app.id);
+                    if let Some(k) = pending.take(key) { ordered.push(k); }
+                    if pending.is_empty() { break; }
+                }
+            }
+            ordered.extend(pending.drain());
+            ordered
+        };
         self.thin_out();
         for k in wanted {
             // Remember that it is on its way, or it would be asked for with every repaint.
@@ -611,7 +628,7 @@ impl App {
             } else {
                 audio::stop_listening();
                 for s in &self.screens {
-                    s.levels(&[0.0; 5], Duration::from_millis(250));
+                    s.levels(&[[0.0; 5]; 2], Duration::from_millis(250));
                 }
             }
         }
@@ -678,6 +695,12 @@ impl App {
             Tick::Land => self.land(),
             Tick::Level => self.level(),
             Tick::IconsReady => self.dirty |= topic::ICONS,
+            Tick::LibraryReady => {
+                if self.st.start_library && !self.st.start_index && self.st.draft(Field::Search).is_empty()
+                    && self.panel() == Some(&What::Start) {
+                    self.dirty |= topic::LIBRARY;
+                }
+            }
             Tick::StartAssets => {
                 if self.start_cache.enabled && self.panel().is_none() && self.st.cfg.bar.floating_panels {
                     if self.st.cfg.search.recent && self.recent_at.is_none() {
@@ -707,6 +730,9 @@ impl App {
             }
             Tick::StartRefresh => {
                 if self.panel() == Some(&What::Start) {
+                    if self.st.draft(Field::Search).is_empty() {
+                        crate::views::start::prepare_labels(&self.gfx);
+                    }
                     self.refresh_apps();
                     if self.st.cfg.search.recent && self.recent_at.is_none_or(|t| t.elapsed().as_secs() >= 15) {
                         self.recent_at = Some(Instant::now());
@@ -879,6 +905,9 @@ impl App {
                                 || !st.apps.iter().any(|app| app.id == *k)
                         });
                     }
+                    // Keep small CPU previews ready without retaining the GPU
+                    // textures of every page the user has scrolled through.
+                    for icon in self.st.library_icons.values() { icon.release_texture(); }
                     self.gfx.trim();
                     util::give_back();
                     if !self.run.hands_off && !self.run.trial && self.start_cache.page.is_some() {
@@ -1133,7 +1162,7 @@ impl App {
                 self.dirty |= topic::MEDIA;
             }
             Msg::Levels(v) => {
-                st.levels = v;
+                st.levels = v[1];
                 for s in self.screens.iter().filter(|s| s.has_wave()) {
                     s.levels(&v, Duration::from_millis(60));
                 }
@@ -1262,6 +1291,13 @@ impl App {
             Msg::Copied(c) => self.copied(c),
             Msg::Dragged => self.drag_on(),
             Msg::Taken(yes) => self.taken(yes),
+            Msg::LibraryIcons(turn, pictures) => {
+                if !crate::icons::library::current(turn) { return; }
+                for (id, p) in pictures {
+                    st.library_icons.insert(id, Bitmap::new(p.w, p.h, p.bgra));
+                }
+                if st.start_library { self.after(Tick::LibraryReady, 12); }
+            }
             Msg::Icon(k, p) => {
                 // Whatever is still in use will be asked for again.
                 if st.icons.borrow().len() > 500 {
@@ -1282,6 +1318,10 @@ impl App {
                         icons.remove(id);
                     }
                     self.dirty |= topic::ICONS;
+                }
+                st.library_icons.clear();
+                if st.cfg.search.all_apps {
+                    crate::icons::library::prepare(&self.link, &v, self.screens.iter().map(|s| s.scale).fold(1., f32::max));
                 }
                 st.apps = v;
                 st.search_names = names;
@@ -2123,7 +2163,12 @@ impl App {
         // Small flyouts reuse their compositor resources. A process-wide heap
         // compaction after each volume click makes the next click cold.
         if !self.st.cfg.general.limit_ram || !matches!(p.what, What::Quick(_) | What::Settings(_) | What::Widget(_)) {
-            self.later(Tick::Trim, 5000);
+            // In low-CPU mode, compact the search heap while the interaction
+            // budget is still active. The existing 240 ms page revalidation
+            // then runs before SearchRest (1200 ms), so neither has to page
+            // the heap back in just after Windows reclaimed it.
+            let search = p.what == What::Start && self.st.cfg.general.limit_ram && self.st.cfg.general.low_cpu;
+            self.later(Tick::Trim, if search { 900 } else { 5000 });
         }
         let mine = wins::foreground();
         if back && self.before != 0 && self.screens.iter().any(|s| s.input == mine) && wins::exists(self.before) {
@@ -2466,6 +2511,11 @@ impl App {
         f(&mut self.st.cfg);
         self.st.cfg.repair();
         let now = self.st.cfg.clone();
+        if was.search.all_apps != now.search.all_apps {
+            self.st.library_icons.clear();
+            let apps = if now.search.all_apps { self.st.apps.as_slice() } else { &[] };
+            crate::icons::library::prepare(&self.link, apps, self.screens.iter().map(|s| s.scale).fold(1., f32::max));
+        }
         if was == now {
             return;
         }

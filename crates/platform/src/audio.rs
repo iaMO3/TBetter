@@ -326,7 +326,10 @@ pub fn start(post: Post<Sound>) -> Sender<Cmd> {
     tx
 }
 pub const BANDS: usize = 5;
-type LevelSink = Post<[f32; BANDS]>;
+/// Two consecutive analysis windows, oldest first. Deliver both in one UI wake.
+pub type Levels = [[f32; BANDS]; 2];
+pub const STEP_MS: u64 = 33;
+type LevelSink = Post<Levels>;
 static LEVELS: OnceLock<Sender<Option<LevelSink>>> = OnceLock::new();
 
 /// Use one worker across dock reveals. It stops capturing immediately on
@@ -381,15 +384,21 @@ fn capture(rx: &std::sync::mpsc::Receiver<Option<LevelSink>>, post: &mut LevelSi
         }
         let cap: IAudioCaptureClient = c.GetService()?;
         c.Start()?;
-        let mut ring = vec![0f32; N];
+        let lag = (rate * STEP_MS as f32 / 1000.).round() as usize;
+        let mut ring = vec![0f32; N + lag];
+        let mut first = true;
         let mut spectrum = Spectrum::new();
         let mut at = 0;
         let mut out = [0f32; BANDS];
         let mut quiet = 0;
         loop {
-            match rx.recv_timeout(Duration::from_millis(33)) {
+            // Deliver the first level immediately on the usual 33 ms tick.
+            // Thereafter read the previous and current windows from one capture.
+            let wait = if first { STEP_MS } else { STEP_MS * 2 };
+            match rx.recv_timeout(Duration::from_millis(wait)) {
                 Ok(None) => {
                     if c.Stop().is_err() || c.Reset().is_err() { return Ok(None); }
+                    first = true;
                     ring.fill(0.);
                     out.fill(0.);
                     quiet = 0;
@@ -418,22 +427,39 @@ fn capture(rx: &std::sync::mpsc::Receiver<Option<LevelSink>>, post: &mut LevelSi
                 let (mut p, mut n, mut flags) = (std::ptr::null_mut(), 0u32, 0u32);
                 cap.GetBuffer(&mut p, &mut n, &mut flags, None, None)?;
                 let silent = flags & AUDCLNT_BUFFERFLAGS_SILENT.0 as u32 != 0 || p.is_null();
-                for i in 0..n as usize {
-                    let s = if silent { 0.0 } else { (0..channels).map(|k| *(p as *const f32).add(i * channels + k)).sum::<f32>() / channels as f32 };
-                    ring[at] = s;
-                    at = (at + 1) % N;
+                // Preserve enough history for both full FFTs, even with large packets.
+                let begin = (n as usize).saturating_sub(ring.len());
+                let data = p as *const f32;
+                for i in begin..n as usize {
+                    ring[at] = if silent {
+                        0.0
+                    } else if channels == 2 {
+                        (*data.add(i * 2) + *data.add(i * 2 + 1)) * 0.5
+                    } else {
+                        (0..channels).map(|k| *data.add(i * channels + k)).sum::<f32>() / channels as f32
+                    };
+                    at += 1;
+                    if at == ring.len() { at = 0; }
                 }
                 any |= n > 0 && !silent;
                 cap.ReleaseBuffer(n)?;
             }
-            let now = if any { spectrum.bands(&ring, at, rate) } else { [0.0; BANDS] };
-            for (o, n) in out.iter_mut().zip(now) {
-                // Up at once, down gently.
-                *o = if n > *o { *o + (n - *o) * 0.65 } else { *o * 0.80 + n * 0.20 };
+            let mut pair = [out; 2];
+            let current = (at + lag) % ring.len();
+            for (i, start) in [at, current].into_iter().enumerate() {
+                if first && i == 0 { continue; }
+                let now = if any { spectrum.bands(&ring, start, rate) } else { [0.0; BANDS] };
+                for (o, n) in out.iter_mut().zip(now) {
+                    // Up at once, down gently.
+                    *o = if n > *o { *o + (n - *o) * 0.65 } else { *o * 0.80 + n * 0.20 };
+                }
+                pair[i] = out;
             }
-            quiet = if out.iter().all(|v| *v < 0.01) { quiet + 1 } else { 0 };
-            if quiet < 4 {
-                post(out);
+            if first { pair[0] = out; }
+            first = false;
+            quiet = if pair.iter().flatten().all(|v| *v < 0.01) { quiet + 1 } else { 0 };
+            if quiet < 3 {
+                post(pair);
             }
         }
     }
@@ -442,20 +468,35 @@ fn capture(rx: &std::sync::mpsc::Receiver<Option<LevelSink>>, post: &mut LevelSi
 /// Reuse the FFT buffers and compute the Hann window just once per stream.
 struct Spectrum {
     window: [f32; N],
+    // One set of roots for each butterfly width, laid out in traversal order.
+    roots: [(f32, f32); N],
     re: [f32; N],
     im: [f32; N],
 }
 impl Spectrum {
     fn new() -> Self {
         let window = std::array::from_fn(|i| 0.5 - 0.5 * (std::f32::consts::TAU * i as f32 / N as f32).cos());
-        Self { window, re: [0.; N], im: [0.; N] }
+        let mut roots = [(0., 0.); N];
+        let mut half = 1;
+        while half < N {
+            let (ws, wc) = (-std::f32::consts::PI / half as f32).sin_cos();
+            let (mut cr, mut ci) = (1.0, 0.0);
+            for root in &mut roots[half..half * 2] {
+                *root = (cr, ci);
+                (cr, ci) = (cr * wc - ci * ws, cr * ws + ci * wc);
+            }
+            half *= 2;
+        }
+        Self { window, roots, re: [0.; N], im: [0.; N] }
     }
     fn bands(&mut self, ring: &[f32], at: usize, rate: f32) -> [f32; BANDS] {
-        for (i, sample) in self.re.iter_mut().enumerate() {
-            *sample = ring[(at+i) % N] * self.window[i];
+        // Window straight into FFT order instead of shuffling two buffers.
+        for (i, &sample) in ring[at..].iter().chain(&ring[..at]).take(N).enumerate() {
+            let j = i.reverse_bits() >> (usize::BITS - N.ilog2());
+            self.re[j] = sample * self.window[i];
         }
         self.im.fill(0.);
-        fft(&mut self.re, &mut self.im);
+        fft(&mut self.re, &mut self.im, &self.roots);
         peaks(&self.re, &self.im, rate)
     }
 }
@@ -465,42 +506,29 @@ fn peaks(re: &[f32], im: &[f32], rate: f32) -> [f32; BANDS] {
     std::array::from_fn(|b| {
         let i = |hz: f32| ((hz * N as f32 / rate) as usize).clamp(1, N / 2 - 1);
         let (lo, hi) = (i(EDGES[b]), i(EDGES[b + 1]).max(i(EDGES[b]) + 1));
-        let peak = (lo..hi).map(|k| re[k].hypot(im[k])).fold(0.0, f32::max) / (N as f32 / 4.0);
+        let power = (lo..hi).map(|k| re[k] * re[k] + im[k] * im[k]).fold(0.0, f32::max);
+        let peak = power.sqrt() / (N as f32 / 4.0);
         // Music gets quieter towards the treble; lift it so that all bars dance.
         let db = 20.0 * (peak * (1.0 + b as f32 * 0.9)).max(1e-6).log10();
         ((db + 52.0) / 46.0).clamp(0.0, 1.0)
     })
 }
-fn fft(re: &mut [f32], im: &mut [f32]) {
-    let n = re.len();
-    let mut j = 0;
-    for i in 1..n {
-        let mut bit = n >> 1;
-        while j & bit != 0 {
-            j ^= bit;
-            bit >>= 1;
-        }
-        j |= bit;
-        if i < j {
-            re.swap(i, j);
-            im.swap(i, j);
-        }
-    }
-    let mut len = 2;
-    while len <= n {
-        let (ws, wc) = (-std::f32::consts::TAU / len as f32).sin_cos();
-        for s in (0..n).step_by(len) {
-            let (mut cr, mut ci) = (1.0f32, 0.0f32);
-            for k in s..s + len / 2 {
-                let m = k + len / 2;
-                let (tr, ti) = (re[m] * cr - im[m] * ci, re[m] * ci + im[m] * cr);
-                (re[m], im[m]) = (re[k] - tr, im[k] - ti);
-                re[k] += tr;
-                im[k] += ti;
-                (cr, ci) = (cr * wc - ci * ws, cr * ws + ci * wc);
+fn fft(re: &mut [f32; N], im: &mut [f32; N], roots: &[(f32, f32); N]) {
+    let mut half = 1;
+    while half < N {
+        for (real, imag) in re.chunks_exact_mut(2 * half).zip(im.chunks_exact_mut(2 * half)) {
+            let (a, b) = real.split_at_mut(half);
+            let (c, d) = imag.split_at_mut(half);
+            for k in 0..half {
+                let (cr, ci) = roots[half + k];
+                let (tr, ti) = (b[k] * cr - d[k] * ci, b[k] * ci + d[k] * cr);
+                b[k] = a[k] - tr;
+                d[k] = c[k] - ti;
+                a[k] += tr;
+                c[k] += ti;
             }
         }
-        len <<= 1;
+        half *= 2;
     }
 }
 
@@ -530,8 +558,26 @@ mod tests {
             listen(std::sync::Arc::new(move |v| { let _ = tx.send(v); }));
             let sample = rx.recv_timeout(Duration::from_secs(3));
             stop_listening();
-            assert!(sample.unwrap().iter().all(|v| v.is_finite()));
+            assert!(sample.unwrap().iter().flatten().all(|v| v.is_finite()));
             std::thread::sleep(Duration::from_millis(delay));
+        }
+    }
+
+    #[test]
+    fn consecutive_spectrum_windows_wrap_without_mixing() {
+        let lag = (48 * STEP_MS) as usize;
+        let mut ring = vec![0.; N + lag];
+        let mut spectrum = Spectrum::new();
+        for start in [0, 512, lag + N - 1] {
+            let len = ring.len();
+            for i in 0..N {
+                let x = std::f32::consts::TAU * i as f32 / 48000.;
+                ring[(start + i) % len] = (90. * x).sin() * 0.5;
+                ring[(start + lag + i) % len] = (6000. * x).sin() * 0.5;
+            }
+            let low = spectrum.bands(&ring, start, 48000.);
+            let high = spectrum.bands(&ring, (start + lag) % len, 48000.);
+            assert!(low[0] > 0.8 && low[4] < 0.01 && high[4] > 0.8 && high[0] < 0.01);
         }
     }
 

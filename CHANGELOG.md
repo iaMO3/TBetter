@@ -1,5 +1,15 @@
 # Enhanced releases
 
+## Smooth Enhanced 0.7.3
+
+- Cache small app pictures locally and load them in batches so the All apps list opens with fewer placeholders. Search and alphabet jumps can bypass background loading.
+- Scroll three rows per wheel notch in All apps and keep the transition back to Start smooth.
+- Speed up short searches and reuse text layouts while Start is open.
+- Batch audio meter samples for compositor animation and reuse session data when checking usage limits.
+- Keep the existing 16 MB idle option and per-display controls.
+
+See [Benchmarks](BENCHMARKS.md) for measurements and test conditions.
+
 ## Smooth Enhanced 0.7.2
 
 - Choose a position and visibility mode per display under Settings → Bar. Smooth remembers individual screens and falls back to the primary if the only enabled screen disconnects.

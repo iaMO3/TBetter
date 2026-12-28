@@ -45,6 +45,18 @@ pub struct Shared {
     /// Figures of equal width, so clocks and percentages do not wobble.
     tabular: IDWriteTypography,
     widths: RefCell<Widths>,
+    labels: RefCell<Vec<Label>>,
+}
+
+// Only explicitly prepared, static UI strings. Never retain user input or search hits.
+struct Label {
+    text: &'static str,
+    size: f32,
+    weight: u16,
+    align: Align,
+    w: f32,
+    h: f32,
+    layout: IDWriteTextLayout,
 }
 
 /// The size of a line of text, by its text, size and weight.
@@ -61,6 +73,7 @@ impl Shared {
                 dwrite,
                 tabular,
                 widths: Default::default(),
+                labels: Default::default(),
                 formats: Default::default(),
                 family: RefCell::new(("Segoe UI Variable Text".into(), "Segoe UI Variable Display".into())),
                 round: factory.cast::<ID2D1Factory>()?.CreateStrokeStyle(&cap, None)?,
@@ -73,6 +86,7 @@ impl Shared {
         *self.family.borrow_mut() = if sys { ("Segoe UI Variable Text".into(), "Segoe UI Variable Display".into()) } else { (name.into(), name.into()) };
         self.formats.borrow_mut().clear();
         self.widths.borrow_mut().clear();
+        self.clear_labels();
     }
     pub fn has_family(&self, name: &str) -> bool {
         unsafe {
@@ -119,6 +133,36 @@ impl Shared {
             Ok(l)
         }
     }
+    fn line(&self, text: &str, size: f32, weight: u16, align: Align, wrap: bool, bounds: (f32, f32)) -> Result<IDWriteTextLayout> {
+        if !wrap {
+            let labels = self.labels.borrow();
+            if let Some(l) = labels.iter().find(|l| (l.w, l.h) == bounds && l.size == size && l.weight == weight && l.align == align && l.text == text) {
+                return Ok(l.layout.clone());
+            }
+        }
+        unsafe {
+            let f = self.format(size, weight, align, wrap, false)?;
+            let utf: Vec<u16> = text.encode_utf16().collect();
+            let layout = self.dwrite.CreateTextLayout(&utf, &f, bounds.0, bounds.1)?;
+            let _ = layout.SetTypography(&self.tabular, DWRITE_TEXT_RANGE { startPosition: 0, length: utf.len() as u32 });
+            Ok(layout)
+        }
+    }
+
+    /// Shape a fixed label ahead of input. Position, scale and brush remain draw-time choices.
+    pub fn prepare_label(&self, text: &'static str, size: f32, weight: u16, align: Align, w: f32, h: f32) {
+        if self.labels.borrow().len() >= 24 { return; }
+        if let Ok(layout) = self.line(text, size, weight, align, false, (w, h)) {
+            if unsafe { layout.GetMetrics(&mut DWRITE_TEXT_METRICS::default()) }.is_ok() {
+                self.labels.borrow_mut().push(Label { text, size, weight, align, w, h, layout });
+            }
+        }
+    }
+
+    pub fn clear_labels(&self) {
+        *self.labels.borrow_mut() = Vec::new();
+    }
+
     /// Width and height of one line, or of a wrapped paragraph.
     pub fn measure(&self, text: &str, size: f32, weight: u16, wrap: Option<f32>) -> (f32, f32) {
         let key = ((size * 100.0) as u32, weight);
@@ -185,6 +229,9 @@ pub struct Bitmap {
 }
 
 impl Bitmap {
+    pub fn release_texture(&self) {
+        self.gpu.borrow_mut().take();
+    }
     pub fn new(w: u32, h: u32, bgra: Vec<u8>) -> Rc<Bitmap> {
         assert_eq!(bgra.len(), (w * h * 4) as usize);
         Rc::new(Bitmap { w, h, bgra: Backing::Owned(bgra), gpu: RefCell::new(None), icon: RefCell::new(None) })
@@ -231,6 +278,8 @@ impl<'a> Painter<'a> {
     pub fn area(&self) -> Rect {
         rect(0.0, 0.0, self.size.0, self.size.1)
     }
+    /// Visible bounds in local coordinates, including the offset of a scroll strip.
+    pub fn visible_area(&self) -> Rect { self.seen }
     /// Whether any of `a` shows.
     pub fn sees(&self, a: Rect) -> bool {
         a.x < self.seen.right() && a.right() > self.seen.x && a.y < self.seen.bottom() && a.bottom() > self.seen.y
@@ -390,11 +439,7 @@ impl<'a> Painter<'a> {
         }
         let Some(b) = self.brush(t.color) else { return };
         unsafe {
-            let sh = &self.gfx.shared;
-            let Ok(f) = sh.format(t.size, t.weight, t.align, t.wrap, false) else { return };
-            let utf: Vec<u16> = s.encode_utf16().collect();
-            let Ok(l) = sh.dwrite.CreateTextLayout(&utf, &f, a.w, a.h) else { return };
-            let _ = l.SetTypography(&sh.tabular, DWRITE_TEXT_RANGE { startPosition: 0, length: utf.len() as u32 });
+            let Ok(l) = self.gfx.shared.line(s, t.size, t.weight, t.align, t.wrap, (a.w, a.h)) else { return };
             self.dc.DrawTextLayout(v2(a.x, a.y), &l, &b, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT | D2D1_DRAW_TEXT_OPTIONS_CLIP);
         }
     }

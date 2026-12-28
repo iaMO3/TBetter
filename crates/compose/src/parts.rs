@@ -11,7 +11,7 @@ use std::rc::Rc;
 use std::time::Duration;
 use windows::core::*;
 use windows::UI::Composition::*;
-use windows_numerics::{Vector2, Vector3, Vector4};
+use windows_numerics::{Matrix4x4, Vector2, Vector3, Vector4};
 
 fn v2(x: f32, y: f32) -> Vector2 {
     Vector2 { X: x, Y: y }
@@ -123,12 +123,12 @@ pub struct Wave {
     pub visual: ShapeVisual,
     props: CompositionPropertySet,
     shapes: Vec<CompositionSpriteShape>,
-    low: Vector4KeyFrameAnimation,
-    high: ScalarKeyFrameAnimation,
-    duration: Cell<Duration>,
+    clock: ScalarKeyFrameAnimation,
+    started: Cell<Option<std::time::Instant>>,
     last: Cell<Option<[f32; 5]>>,
+    serial: Cell<u16>,
 }
-const BAR: [&str; 5] = ["low.X", "low.Y", "low.Z", "low.W", "high"];
+const BAR: [(&str, &str); 5] = [("_11", "_21"), ("_12", "_22"), ("_13", "_23"), ("_14", "_24"), ("_31", "_32")];
 
 impl Wave {
     pub fn new(gfx: &Gfx, r: Rect, col: Color) -> Result<Wave> {
@@ -140,20 +140,34 @@ impl Wave {
         let step = r.w / BAR.len() as f32;
         let w = (step * 0.62).round().max(2.0);
         let mut shapes = vec![];
-        // One vector and one scalar carry all five independent bars. Reuse the
-        // animation templates and keep interpolation on the system compositor.
-        props.InsertVector4(h!("low"), Vector4::default())?;
-        props.InsertScalar(h!("high"), 0.)?;
+        // A finite compositor clock interpolates between samples at display
+        // refresh rate. It expires on its own when playback stops or we hide.
+        props.InsertMatrix4x4(h!("sample"), Matrix4x4 { M33: 1., ..Default::default() })?;
+        props.InsertScalar(h!("clock"), 0.)?;
         let easing = c.CreateLinearEasingFunction()?;
-        let low = c.CreateVector4KeyFrameAnimation()?;
-        let high = c.CreateScalarKeyFrameAnimation()?;
-        low.InsertExpressionKeyFrameWithEasingFunction(1., h!("level"), &easing)?;
-        high.InsertExpressionKeyFrameWithEasingFunction(1., h!("level"), &easing)?;
-        for (i, n) in BAR.iter().enumerate() {
+        let clock = c.CreateScalarKeyFrameAnimation()?;
+        clock.InsertKeyFrameWithEasingFunction(0., 0., &easing)?;
+        clock.InsertKeyFrameWithEasingFunction(1., 2., &easing)?;
+        clock.SetDuration(span(Duration::from_secs(2)))?;
+        for (i, (early, late)) in BAR.iter().enumerate() {
+            // Remember the starting height (W) and time (Y) when a new pair
+            // arrives. X is the displayed height and Z identifies the pair.
+            let key = HSTRING::from(format!("band{i}"));
+            props.InsertVector4(&key, Vector4::default())?;
+            let fresh = "(this.CurrentValue.Z != p.sample._34)";
+            let from = format!("({fresh} ? this.CurrentValue.X : this.CurrentValue.W)");
+            let start = format!("({fresh} ? p.clock : this.CurrentValue.Y)");
+            let age = format!("Max(0.0, p.clock - {start})");
+            let first = format!("Lerp({from}, p.sample.{early}, Min({age}, p.sample._41) / p.sample._33)");
+            let height = format!("Lerp({first}, p.sample.{late}, Clamp(({age} - p.sample._41) / p.sample._33, 0.0, 1.0))");
+            let formula = format!("Vector4({height}, {start}, p.sample._34, {from})");
+            let smooth = c.CreateExpressionAnimationWithExpression(&HSTRING::from(formula))?;
+            smooth.SetReferenceParameter(h!("p"), &props)?;
+            props.StartAnimation(&key, &smooth)?;
             let geo = c.CreateRoundedRectangleGeometry()?;
             geo.SetCornerRadius(v2(w / 2.0, w / 2.0))?;
             let x = (i as f32 * step + (step - w) / 2.0).round();
-            let tall = format!("({w} + ({} - {w}) * p.{n})", r.h);
+            let tall = format!("({w} + ({} - {w}) * p.band{i}.X)", r.h);
             for (name, e) in [(h!("Size"), format!("Vector2({w}, {tall})")), (h!("Offset"), format!("Vector2({x}, ({} - {tall}) / 2)", r.h))] {
                 let e = c.CreateExpressionAnimationWithExpression(&HSTRING::from(e))?;
                 e.SetReferenceParameter(h!("p"), &props)?;
@@ -163,7 +177,7 @@ impl Wave {
             visual.Shapes()?.Append(&s)?;
             shapes.push(s);
         }
-        let w = Wave { visual, props, shapes, low, high, duration: Cell::new(Duration::MAX), last: Cell::new(None) };
+        let w = Wave { visual, props, shapes, clock, started: Cell::new(None), last: Cell::new(None), serial: Cell::new(0) };
         w.color(gfx, col)?;
         Ok(w)
     }
@@ -172,24 +186,23 @@ impl Wave {
         self.shapes.iter().try_for_each(|s| s.SetFillBrush(&b))
     }
     /// Loudness of each bar, 0–1; it is reached in `time`.
-    pub fn set(&self, levels: &[f32; 5], time: Duration) -> Result<()> {
-        let v = levels.map(|x| x.clamp(0., 1.));
-        let prev = self.last.get();
-        if prev == Some(v) { return Ok(()); }
-        if self.duration.get() != time {
-            self.low.SetDuration(span(time))?;
-            self.high.SetDuration(span(time))?;
-            self.duration.set(time);
+    pub fn set(&self, levels: &[[f32; 5]; 2], time: Duration, step: Duration) -> Result<()> {
+        let [a, b] = levels.map(|row| row.map(|x| x.clamp(0., 1.)));
+        if a == b && self.last.get() == Some(b) { return Ok(()); }
+        if self.started.get().is_none_or(|t| t.elapsed() >= Duration::from_millis(1600)) {
+            self.props.StartAnimation(h!("clock"), &self.clock)?;
+            self.started.set(Some(std::time::Instant::now()));
         }
-        if prev.is_none_or(|old| old[..4] != v[..4]) {
-            self.low.SetVector4Parameter(h!("level"), Vector4 { X: v[0], Y: v[1], Z: v[2], W: v[3] })?;
-            self.props.StartAnimation(h!("low"), &self.low)?;
-        }
-        if prev.is_none_or(|old| old[4] != v[4]) {
-            self.high.SetScalarParameter(h!("level"), v[4])?;
-            self.props.StartAnimation(h!("high"), &self.high)?;
-        }
-        self.last.set(Some(v));
+        let serial = self.serial.get().wrapping_add(1);
+        let duration = time.as_secs_f32().max(0.001);
+        self.props.InsertMatrix4x4(h!("sample"), Matrix4x4 {
+            M11: a[0], M12: a[1], M13: a[2], M14: a[3],
+            M21: b[0], M22: b[1], M23: b[2], M24: b[3],
+            M31: a[4], M32: b[4], M33: duration, M34: f32::from(serial),
+            M41: if a == b { 0. } else { step.as_secs_f32().min(duration) }, ..Default::default()
+        })?;
+        self.serial.set(serial);
+        self.last.set(Some(b));
         Ok(())
     }
 }

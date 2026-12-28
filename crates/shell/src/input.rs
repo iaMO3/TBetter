@@ -702,7 +702,11 @@ impl App {
         }
         let _ = self.screens[n].with(&self.st, self.motion, slot, |cx, s| {
             let what = s.what.clone();
-            s.page.scroll(cx, &what, -delta as f32 / 120.0 * NOTCH)
+            // Move three full app rows per notch. Fractional deltas from
+            // precision touchpads still follow the original continuous spring.
+            let step = if what == What::Start && cx.st.start_library && !cx.st.start_index
+                && cx.st.draft(Field::Search).is_empty() { crate::views::start::APP_ROW * 3. } else { NOTCH };
+            s.page.scroll(cx, &what, -delta as f32 / 120.0 * step)
         });
         self.request_icons();
         self.hover = None;
