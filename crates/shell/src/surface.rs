@@ -260,9 +260,12 @@ pub struct Page {
 
 impl Page {
     fn new(cx: &Cx, glass: &Glass) -> Result<Page> {
+        Self::with_layer(cx, glass, cx.gfx.layer()?)
+    }
+
+    fn with_layer(cx: &Cx, glass: &Glass, chrome: Layer) -> Result<Page> {
         let c = &cx.gfx.compositor;
         let (root, above) = (c.CreateContainerVisual()?, c.CreateContainerVisual()?);
-        let chrome = cx.gfx.layer()?;
         root.Children()?.InsertAtTop(&chrome.visual)?;
         glass.content.Children()?.InsertAtTop(&root)?;
         glass.above.Children()?.InsertAtTop(&above)?;
@@ -799,6 +802,8 @@ pub struct Surface {
     pub glass: Glass,
     pub page: Page,
     old: Vec<(Page, Instant)>,
+    // Only while Start is open. Never reuse a visual still fading out.
+    spare: Option<Box<Layer>>,
     /// Where it is or is heading, in units of the interface.
     pub rect: Rect,
 }
@@ -813,7 +818,7 @@ impl Surface {
         glass.style(style, &crate::desk::palette(cx.st,what))?;
         glass.set_anchor(anchor.0, anchor.1)?;
         let home_key = if *what == What::Start { views::start::home_key(cx.st, cx.scale) } else { None };
-        let mut s = Surface { home_key, what: what.clone(), key: views::key(cx.st, what, cx.ctx.monitor), swapped: false, page: Page::new(cx, &glass)?, glass, old: vec![], rect: r };
+        let mut s = Surface { home_key, what: what.clone(), key: views::key(cx.st, what, cx.ctx.monitor), swapped: false, page: Page::new(cx, &glass)?, glass, old: vec![], spare: None, rect: r };
         s.glass.move_to(s.shape(cx, r), None)?;
         s.page.paint(cx, &s.glass, what, r, false)?;
         Ok(s)
@@ -823,7 +828,8 @@ impl Surface {
         self.rect = r;
         self.glass.move_to(self.shape(cx, r), None)
     }
-    pub(crate) fn clean_start(&self) -> bool {
+    pub(crate) fn clean_start(&mut self) -> bool {
+        self.spare = None;
         self.home_key.is_some() && self.old.is_empty() && self.page.gone.is_empty()
             && self.page.body.as_ref().is_none_or(|b| b.scroll == 0.)
     }
@@ -871,7 +877,10 @@ impl Surface {
         } else if change == views::Change::Page {
             self.key = key;
             let ring = self.page.ring.as_ref().and_then(|f| f.at());
-            let mut next = Page::new(cx, &self.glass)?;
+            let mut next = match self.spare.take() {
+                Some(layer) if *what == What::Start => Page::with_layer(cx, &self.glass, *layer)?,
+                _ => Page::new(cx, &self.glass)?,
+            };
             // The selection frame crosses over from the old page.
             if let Some(at) = ring {
                 let f = Frame::new(cx.gfx, (px(r, cx.scale).w, px(r, cx.scale).h), (2.0 * cx.scale).round(), cx.st.pal.accent)?;
@@ -905,6 +914,7 @@ impl Surface {
     /// Colours or sizes changed: start over, without a transition.
     pub fn redo(&mut self, cx: &Cx, style: &GlassStyle) -> Result<()> {
         self.home_key = None;
+        self.spare = None;
         self.glass.style(style, &crate::desk::palette(cx.st,&self.what))?;
         for (p, _) in self.old.drain(..) {
             p.remove(&self.glass);
@@ -923,12 +933,15 @@ impl Surface {
     }
     pub fn tick(&mut self, now: Instant) -> Option<Instant> {
         let glass = &self.glass;
-        self.old.retain(|(p, t)| {
-            if now >= *t {
-                p.remove(glass);
+        for (p, _) in self.old.extract_if(.., |(_, t)| now >= *t) {
+            p.remove(glass);
+            // Retain just one drawing surface, never the old page or its actions.
+            // Layer::paint clears and redraws it on the next switch.
+            if self.what == What::Start && self.spare.is_none()
+                && p.root.Children().and_then(|c| c.Remove(&p.chrome.visual)).is_ok() {
+                self.spare = Some(Box::new(p.chrome));
             }
-            now < *t
-        });
+        }
         let a = self.glass.tick(now).ok().flatten();
         let b = self.page.tick(now);
         self.old.iter().map(|o| o.1).chain(a).chain(b).min()

@@ -1,4 +1,30 @@
-# Smooth Enhanced 0.7.4 · Idle memory options
+# Smooth Enhanced benchmarks
+
+## 0.7.6 · Start search
+
+Two passes of eight queries on each of three Windows displays gave 48 timed searches per build. The comparison build was the locally installed 0.7.5 with idle improvements, before the new search changes. The two baseline runs had medians of 4.45 and 3.56 ms. The two 0.7.6 runs had medians of 2.40 and 2.35 ms.
+
+| Measurement | Local 0.7.5 | 0.7.6 |
+|---|---:|---:|
+| First character, median | 4.03 ms | 2.37 ms |
+| First character, 95th percentile | 6.29 ms | 3.05 ms |
+| Main, 1920 × 1080, median | 4.11 ms | 2.28 ms |
+| Left, 1680 × 1050, median | 3.65 ms | 2.31 ms |
+| Right, 900 × 1600, median | 4.17 ms | 2.51 ms |
+| Windows page faults during both search passes | 304,310 | 15,567 |
+| Mean working set during search | 39.9 MiB | 74.7 MiB |
+| Idle CPU, first run | 0.01466% | 0.00813% |
+| Mean idle working set, first run | 14.685 MiB | 14.640 MiB |
+
+Each pass used a separate trial profile with the same settings and populated icon cache. After one warm-up per screen, the harness timed the first character posted to the open Start panel until the results panel accepted clicks across its new width. The measurement includes layout, drawing commands and the Windows input region update. Physical display latency, opening Start and later file results are outside this interval. Windows page faults include soft faults. System load varied across runs.
+
+The 80 MiB ceiling applies temporarily during Start interaction when memory limiting is on. It replaces a 40 MiB active ceiling. Start also reuses a drawing surface after the fade completes and prepares fixed search glyphs with the labels. The selected idle budget returns after inactivity.
+
+Idle figures include the installed shell and recovery process, with the 16 MB setting, two auto-hidden bars and the right portrait bar visible. CPU is process time divided by elapsed time and 16 logical processors. Each window lasted 156–160 seconds. Three samples during the first 0.7.6 run exceeded 16 MiB, peaking at 25.04 MiB, versus a baseline peak of 15.22 MiB. A second 0.7.6 run averaged 0.00560% CPU and 11.66 MiB, peaking at 15.23 MiB. Median idle memory was about 15.16 MiB in all three windows. These are observations on one desktop.
+
+---
+
+## Smooth Enhanced 0.7.4 · Idle memory options
 
 The release adds a 12 MB choice to Settings → General → Limit idle memory. The following measurements come from the 12 MB prototype before the budget became selectable. Existing 10 MB and 16 MB settings retain their previous behavior. The limit covers the resident working sets of the shell and its recovery process at rest. Private committed memory can be higher.
 

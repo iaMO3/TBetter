@@ -547,6 +547,7 @@ pub fn watch_limits(link: Link) {
 pub fn limits_worker(link: &Link) -> Sender<smooth_core::config::Ai> {
     let link = link.clone();
     let (tx, rx) = channel::<smooth_core::config::Ai>();
+    let mut recent = Vec::new();
     thread("limits", move || while let Ok(mut cfg) = rx.recv() {
         while let Ok(newer) = rx.try_recv() { cfg = newer; }
         let f = claude_file();
@@ -560,7 +561,7 @@ pub fn limits_worker(link: &Link) -> Sender<smooth_core::config::Ai> {
             }
         }
         if cfg.codex {
-            all.extend(codex());
+            all.extend(recent_codex(&mut recent));
         }
         let files = t3_files();
         let mut t3: Vec<Plan> = files.iter().flatten().filter_map(|f| usage::t3(&std::fs::read_to_string(f).ok()?)).collect();
@@ -624,6 +625,21 @@ fn local_ai_sources() {
     unsafe { CoUninitialize(); }
 }
 pub(crate) fn codex() -> Option<Plan> {
+    recent_codex(&mut Vec::new())
+}
+
+// Keep only the parsed usage and file identity for the last five candidates.
+// A notification from another session should not re-read half a megabyte
+// of unchanged history. Never retain chat contents or cache an I/O failure.
+struct UsageSnapshot {
+    path: PathBuf,
+    modified: std::time::SystemTime,
+    length: u64,
+    seen: i64,
+    plan: Option<Plan>,
+}
+
+fn recent_codex(recent: &mut Vec<UsageSnapshot>) -> Option<Plan> {
     let root = PathBuf::from(std::env::var_os("USERPROFILE")?).join(r".codex\sessions");
     // Year, month, day: the newest folders are the last ones by name.
     let newest = |p: &PathBuf| {
@@ -643,32 +659,77 @@ pub(crate) fn codex() -> Option<Plan> {
             Some((modified.as_secs() as i64, entry.path()))
         })
         .collect();
+    if files.len() > 5 {
+        files.select_nth_unstable_by(5, |a, b| b.cmp(a));
+        files.truncate(5);
+    }
     files.sort_unstable_by(|a, b| b.cmp(a));
+    recent.retain(|s| files.iter().any(|(_, path)| path == &s.path));
     let mut tail = Vec::new();
-    files.iter().take(5).find_map(|(at, path)| {
-        let mut file = std::fs::File::open(path).ok()?;
-        let len = file.metadata().ok()?.len();
-        codex_tail(&mut file, len, *at, &mut tail)
-    })
+    files.iter().find_map(|(at, path)| cached_usage(recent, path, *at, &mut tail))
+}
+
+fn cached_usage(recent: &mut Vec<UsageSnapshot>, path: &std::path::Path, seen: i64, tail: &mut Vec<u8>) -> Option<Plan> {
+    let mut file = std::fs::File::open(path).ok()?;
+    let info = file.metadata().ok()?;
+    let length = info.len();
+    let Ok(modified) = info.modified() else { return codex_tail(&mut file, length, seen, tail) };
+    if let Some(i) = recent.iter().position(|s| s.path == path) {
+        let old = &recent[i];
+        if old.modified == modified && old.length == length && old.seen == seen {
+            return old.plan.clone();
+        }
+        recent.swap_remove(i);
+    }
+    let plan = read_usage(&mut file, length, seen, tail).ok()?;
+    recent.push(UsageSnapshot { path: path.into(), modified, length, seen, plan: plan.clone() });
+    plan
 }
 
 /// Extend a single snapshot backwards. Keep the previous suffix intact so
 /// even a record crossing a read boundary is parsed without a second read.
 fn codex_tail(file: &mut (impl std::io::Read + std::io::Seek), len: u64, at: i64, tail: &mut Vec<u8>) -> Option<Plan> {
+    read_usage(file, len, at, tail).ok().flatten()
+}
+
+fn read_usage(file: &mut (impl std::io::Read + std::io::Seek), len: u64, at: i64, tail: &mut Vec<u8>) -> std::io::Result<Option<Plan>> {
     tail.clear();
     for cap in [32 << 10, 128 << 10, 512 << 10] {
         let n = len.min(cap) as usize;
         let extra = n - tail.len();
-        file.seek(std::io::SeekFrom::Start(len - n as u64)).ok()?;
+        file.seek(std::io::SeekFrom::Start(len - n as u64))?;
         tail.resize(n, 0);
         tail.copy_within(..n - extra, extra);
-        file.read_exact(&mut tail[..extra]).ok()?;
+        file.read_exact(&mut tail[..extra])?;
         if let Some(plan) = usage::codex(&String::from_utf8_lossy(tail), at) {
-            return Some(plan);
+            return Ok(Some(plan));
         }
         if len <= cap { break; }
     }
-    None
+    Ok(None)
+}
+
+#[test]
+fn usage_cache_invalidates_on_append_and_replacement() {
+    let path = std::env::temp_dir().join(format!("smooth-test-usage-{}-{}.jsonl", std::process::id(), os::util::now()));
+    let mut recent = vec![];
+    let mut buf = vec![];
+    let record = r#"{"rate_limits":{"primary":{"used_percent":46,"resets_at":99}}}"#;
+    std::fs::write(&path, "{}").unwrap();
+    assert!(cached_usage(&mut recent, &path, 1, &mut buf).is_none());
+    buf.clear();
+    assert!(cached_usage(&mut recent, &path, 1, &mut buf).is_none());
+    assert!(buf.is_empty());
+    std::fs::write(&path, format!("{{}}\n{record}")).unwrap();
+    let p = cached_usage(&mut recent, &path, 1, &mut buf).unwrap();
+    assert_eq!(p.windows[0].used, 46.);
+    buf.clear();
+    assert_eq!(cached_usage(&mut recent, &path, 1, &mut buf), Some(p));
+    assert!(buf.is_empty());
+    std::fs::write(&path, "[]").unwrap();
+    assert!(cached_usage(&mut recent, &path, 2, &mut buf).is_none());
+    assert_eq!(recent.len(), 1);
+    std::fs::remove_file(path).unwrap();
 }
 
 #[test]

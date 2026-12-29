@@ -110,7 +110,7 @@ fn run(trial: bool, sign_in: bool) {
     if general.limit_ram {
         // Avoid evicting graphics and font pages while building all displays.
         // App::new schedules the ordinary idle ceiling once startup settles.
-        guard::typing_limit();
+        guard::typing_limit(false);
     }
     let since = Instant::now();
     while !guard::alone() {

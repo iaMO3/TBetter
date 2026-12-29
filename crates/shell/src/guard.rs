@@ -57,23 +57,26 @@ pub struct IdlePressure {
 }
 
 impl IdlePressure {
-    // The minute refresh touches text rendering, reminder and power pages
-    // together. When little headroom remains, make room before they compete
-    // under the hard limit. Require a recent quiet desktop observation.
-    pub fn before_clock(&mut self) {
+    // Clock and icon refreshes pull in multiple subsystems together.
+    // Require a recent idle observation and very little headroom.
+    pub fn before_burst(&mut self, budget: IdleBudget) {
+        if budget == IdleBudget::Small { return; }
         use windows::Win32::System::ProcessStatus::*;
         let mut info = PROCESS_MEMORY_COUNTERS::default();
         let size = size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
         if unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut info, size) }.as_bool()
-            && self.clock_pressure(std::time::Instant::now(), info.WorkingSetSize) {
+            && self.burst_pressure(std::time::Instant::now(), info.WorkingSetSize, budget) {
             unsafe { let _ = SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX); }
         }
     }
 
-    fn clock_pressure(&mut self, now: std::time::Instant, resident: usize) -> bool {
-        if resident < IDLE_BYTES - 512 * 1024
+    fn burst_pressure(&mut self, now: std::time::Instant, resident: usize, budget: IdleBudget) -> bool {
+        // Leave room for a large incoming image and its decoder. Keep
+        // the existing clock policy for the smaller memory setting.
+        let (headroom, cooldown) = if budget == IdleBudget::Roomy { (3 * 1024 * 1024, 8) } else { (512 * 1024, 20) };
+        if resident < idle_bytes(budget) - headroom
             || !self.previous.is_some_and(|(t, _)| now.duration_since(t) <= Duration::from_secs(4))
-            || self.recovered.is_some_and(|t| now.duration_since(t) < Duration::from_secs(20)) {
+            || self.recovered.is_some_and(|t| now.duration_since(t) < Duration::from_secs(cooldown)) {
             return false;
         }
         self.previous = None;
@@ -100,9 +103,12 @@ impl IdlePressure {
 
     fn pressure(&mut self, now: std::time::Instant, faults: u32, resident: usize, budget: IdleBudget) -> bool {
         let Some((when, old)) = self.previous.replace((now, faults)) else { return false };
+        // At the 16 MB setting a full working set can fault thousands of
+        // times per second before the previous threshold catches it.
+        let (threshold, cooldown) = if budget == IdleBudget::Roomy { (2048, 10) } else { (8192, 20) };
         if resident < idle_bytes(budget) - 1024 * 1024 || now.duration_since(when) > Duration::from_secs(6)
-            || faults.wrapping_sub(old) < 8192
-            || self.recovered.is_some_and(|t| now.duration_since(t) < Duration::from_secs(20)) {
+            || faults.wrapping_sub(old) < threshold
+            || self.recovered.is_some_and(|t| now.duration_since(t) < Duration::from_secs(cooldown)) {
             return false;
         }
         self.recovered = Some(now);
@@ -123,16 +129,34 @@ fn total_idle_budgets_include_the_guard() {
 fn clock_recovery_requires_recent_idle_and_a_full_working_set() {
     let mut p = IdlePressure::default();
     let t = std::time::Instant::now();
-    assert!(!p.clock_pressure(t, IDLE_BYTES));
+    assert!(!p.burst_pressure(t, IDLE_BYTES, IdleBudget::Compact));
     p.pressure(t, 0, IDLE_BYTES, IdleBudget::Compact);
-    assert!(!p.clock_pressure(t, IDLE_BYTES - 1024 * 1024));
-    assert!(!p.clock_pressure(t + Duration::from_secs(5), IDLE_BYTES));
+    assert!(!p.burst_pressure(t, IDLE_BYTES - 1024 * 1024, IdleBudget::Compact));
+    assert!(!p.burst_pressure(t + Duration::from_secs(5), IDLE_BYTES, IdleBudget::Compact));
     p.pressure(t + Duration::from_secs(7), 1, IDLE_BYTES, IdleBudget::Compact);
-    assert!(p.clock_pressure(t + Duration::from_secs(8), IDLE_BYTES));
+    assert!(p.burst_pressure(t + Duration::from_secs(8), IDLE_BYTES, IdleBudget::Compact));
     p.pressure(t + Duration::from_secs(10), 2, IDLE_BYTES, IdleBudget::Compact);
-    assert!(!p.clock_pressure(t + Duration::from_secs(11), IDLE_BYTES));
+    assert!(!p.burst_pressure(t + Duration::from_secs(11), IDLE_BYTES, IdleBudget::Compact));
     p.observe(false, IdleBudget::Compact);
-    assert!(!p.clock_pressure(t + Duration::from_secs(35), IDLE_BYTES));
+    assert!(!p.burst_pressure(t + Duration::from_secs(35), IDLE_BYTES, IdleBudget::Compact));
+}
+
+#[test]
+fn roomy_recovery_needs_a_full_idle_set_and_respects_cooldown() {
+    let budget = IdleBudget::Roomy;
+    let full = idle_bytes(budget);
+    let t = std::time::Instant::now();
+    let mut p = IdlePressure::default();
+    assert!(!p.pressure(t, 0, full, budget));
+    assert!(!p.burst_pressure(t, IDLE_BYTES, budget));
+    assert!(!p.pressure(t + Duration::from_secs(2), 1024, full, budget));
+    assert!(p.pressure(t + Duration::from_secs(4), 4096, full, budget));
+    assert!(!p.pressure(t + Duration::from_secs(6), 8100, full, budget));
+    assert!(!p.pressure(t + Duration::from_secs(8), 16000, full, budget));
+    p.observe(false, budget);
+    assert!(!p.burst_pressure(t + Duration::from_secs(9), full, budget));
+    assert!(!p.pressure(t + Duration::from_secs(14), 21000, full, budget));
+    assert!(p.burst_pressure(t + Duration::from_secs(15), full - 1024 * 1024, budget));
 }
 
 #[test]
@@ -152,8 +176,11 @@ fn pressure_ignores_growth_input_and_repeated_trims() {
 
 /// Let text rendering and Windows Search run together without evicting each
 /// other's pages. This is a ceiling, not an allocation. SearchRest restores it.
-pub fn typing_limit() {
-    set_limit(true, 40 * 1024 * 1024);
+pub fn typing_limit(start: bool) {
+    // Start holds both sides of the animated page switch plus the search
+    // index and icon textures. No effect on the idle or startup budgets.
+    let mib = if start { 80 } else { 40 };
+    set_limit(true, mib * 1024 * 1024);
 }
 
 fn set_limit(on: bool, max: usize) {

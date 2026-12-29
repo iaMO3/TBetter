@@ -46,6 +46,8 @@ pub struct Shared {
     tabular: IDWriteTypography,
     widths: RefCell<Widths>,
     labels: RefCell<Vec<Label>>,
+    // Static action glyphs use a separate system font.
+    symbols: RefCell<Vec<(char, f32, f32, f32, IDWriteTextLayout)>>,
 }
 
 // Only explicitly prepared, static UI strings. Never retain user input or search hits.
@@ -74,6 +76,7 @@ impl Shared {
                 tabular,
                 widths: Default::default(),
                 labels: Default::default(),
+                symbols: Default::default(),
                 formats: Default::default(),
                 family: RefCell::new(("Segoe UI Variable Text".into(), "Segoe UI Variable Display".into())),
                 round: factory.cast::<ID2D1Factory>()?.CreateStrokeStyle(&cap, None)?,
@@ -159,7 +162,22 @@ impl Shared {
         }
     }
 
+    pub fn prepare_symbol(&self, glyph: char, size: f32, w: f32, h: f32) {
+        if self.symbols.borrow().len() >= 12 { return; }
+        let Ok(f) = self.format(size, 400, Align::Center, false, true) else { return };
+        let mut buf = [0u16; 2];
+        let (w, h) = (w + 2.0 * size, h + 2.0 * size);
+        unsafe {
+            if let Ok(layout) = self.dwrite.CreateTextLayout(glyph.encode_utf16(&mut buf), &f, w, h) {
+                if layout.GetMetrics(&mut DWRITE_TEXT_METRICS::default()).is_ok() {
+                    self.symbols.borrow_mut().push((glyph, size, w, h, layout));
+                }
+            }
+        }
+    }
+
     pub fn clear_labels(&self) {
+        *self.symbols.borrow_mut() = Vec::new();
         *self.labels.borrow_mut() = Vec::new();
     }
 
@@ -457,9 +475,14 @@ impl<'a> Painter<'a> {
         }
         let Some(b) = self.brush(col) else { return };
         unsafe {
+            let grow = a.inset(-size, -size);
+            if let Some((_, _, _, _, layout)) = self.gfx.shared.symbols.borrow().iter()
+                .find(|(g, s, w, h, _)| (*g, *s, *w, *h) == (glyph, size, grow.w, grow.h)) {
+                self.dc.DrawTextLayout(v2(grow.x, grow.y), layout, &b, D2D1_DRAW_TEXT_OPTIONS_NONE);
+                return;
+            }
             let Ok(f) = self.gfx.shared.format(size, 400, Align::Center, false, true) else { return };
             let mut buf = [0u16; 2];
-            let grow = a.inset(-size, -size);
             self.dc.DrawText(glyph.encode_utf16(&mut buf), &f, &r(grow), &b, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
         }
     }

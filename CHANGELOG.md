@@ -1,5 +1,12 @@
 # Enhanced releases
 
+## Smooth Enhanced 0.7.6
+
+- Reuse a drawing surface after the Start transition finishes. Release it before caching the closed panel.
+- Prepare the search and action glyphs with the fixed labels while Start is open.
+- With memory limiting enabled, temporarily allow 80 MiB of resident memory during Start interaction to reduce page faults. Keep the existing idle budgets and restore them after inactivity.
+- Check for memory pressure before large idle redraws. Reuse unchanged usage summaries and batch background updates while the AI limits panel is closed.
+
 ## Smooth Enhanced 0.7.5
 
 - Match the hover highlight to the glass corner radius on Now Playing and other single-button islands. Update the corners even when the panel size stays the same.

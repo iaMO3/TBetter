@@ -518,6 +518,11 @@ impl App {
         if self.dirty != 0 {
             self.aside();
             let dirty = std::mem::take(&mut self.dirty);
+            // The first toast or change of cover can bring text layout,
+            // image decoding and all three glass surfaces back together.
+            if dirty != topic::ALL && dirty & (topic::NOTES | topic::MEDIA) != 0 {
+                self.prepare_idle_paint();
+            }
             self.refresh(dirty);
         }
     }
@@ -572,8 +577,16 @@ impl App {
         if dirty != topic::LIBRARY { crate::uia::publish(self); }
     }
 
+    fn prepare_idle_paint(&mut self) {
+        let budget = self.st.cfg.general.idle_budget();
+        if budget == smooth_core::config::IdleBudget::Roomy && self.at_rest() {
+            self.idle_pressure.before_burst(budget);
+        }
+    }
+
     pub fn request_icons(&mut self) {
         if self.st.wanted.borrow().is_empty() { return; }
+        self.prepare_idle_paint();
         let wanted = {
             let mut pending = self.st.wanted.borrow_mut();
             let mut ordered = Vec::with_capacity(pending.len());
@@ -686,8 +699,8 @@ impl App {
             Tick::CheckTransfers=>self.check_transfers(),
             Tick::NoteSave => self.auto_note(),
             Tick::Minute => {
-                if self.st.cfg.general.idle_budget() == smooth_core::config::IdleBudget::Compact && self.at_rest() {
-                    self.idle_pressure.before_clock();
+                if self.at_rest() {
+                    self.idle_pressure.before_burst(self.st.cfg.general.idle_budget());
                 }
                 self.st.now = util::local_now();
                 self.check_keyboard();
@@ -792,6 +805,9 @@ impl App {
                 }
             }
             Tick::Windows => {
+                // A stream of shell events can keep postponing Tick::Look.
+                // Reuse this wakeup for the same rate-limited pressure check.
+                self.idle_pressure.observe(self.at_rest(), self.st.cfg.general.idle_budget());
                 self.update_windows(false);
                 self.cancel(Tick::Look);
                 self.look_around();
@@ -1441,7 +1457,15 @@ impl App {
                     if self.limits_pending && !self.st.cfg.ai.warn { return; }
                     // Hidden usage warnings need bounded freshness, but loading
                     // session history repeatedly during a stream churns the idle set.
-                    let interval: u64 = if self.limits_pending { 15_000 } else { 1200 };
+                    // An idle meter shows rounded usage. Coalesce writes during
+                    // a busy stream. Opening the widget still refreshes immediately.
+                    let interval: u64 = if self.limits_pending {
+                        15_000
+                    } else if self.at_rest() {
+                        5_000
+                    } else {
+                        1_200
+                    };
                     let elapsed = self.limits_checked.map_or(interval, |t| t.elapsed().as_millis() as u64);
                     self.after(Tick::Limits, interval.saturating_sub(elapsed).max(180));
                 }
@@ -2021,9 +2045,8 @@ impl App {
             let button = bar.page.out.spots.iter().find(|b| matches!(&b.act, Act::Toggle(w) if w == target));
             Some(button.map_or(bar.rect, |b| b.r.offset(bar.rect.x, bar.rect.y)))
         });
-        // Warm the same bounded working set as Start before measuring or painting a panel.
-        // Use it on tab changes too, even when the previous panel has been idle.
-        self.search_active();
+        // Set the interaction budget before measuring or painting the new panel.
+        self.panel_active(what == What::Start);
         let fresh = self.panel() != Some(&what);
         if fresh && matches!(self.panel(),Some(What::Desk(_))) { self.exit_tools(); }
         let was = std::mem::take(&mut self.soft);
@@ -2070,10 +2093,16 @@ impl App {
     /// Give text, lists and transitions short-lived headroom under the RAM limiter.
     /// No allocation on entry. Do not reset the kernel quota on each mouse event.
     pub fn search_active(&mut self) {
+        self.panel_active(self.panel() == Some(&What::Start));
+    }
+
+    fn panel_active(&mut self, start: bool) {
         if self.st.cfg.general.limit_ram {
-            if !self.waiting(Tick::SearchRest) {
+            // A mouse press can already have set the ordinary panel budget.
+            // Upgrade once for Start, never on each keystroke.
+            if !self.waiting(Tick::SearchRest) || (start && self.panel() != Some(&What::Start)) {
                 self.idle_pressure.observe(false, self.st.cfg.general.idle_budget());
-                crate::guard::typing_limit();
+                crate::guard::typing_limit(start);
             }
             let now = Instant::now();
             let expires = now + Duration::from_millis(2200);

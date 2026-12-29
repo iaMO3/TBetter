@@ -332,6 +332,10 @@ pub fn prepare_labels(gfx: &smooth_compose::Gfx) {
     use smooth_compose::Align;
     let sh = &gfx.shared;
     sh.clear_labels();
+    sh.prepare_symbol(g::SEARCH, 15.0, 18.0, 48.0);
+    for glyph in [g::SHIELD, g::FOLDER, g::SETTINGS, g::PIN, g::UNPIN, g::DELETE] {
+        sh.prepare_symbol(glyph, 14.0, 18.0, 32.0);
+    }
     for (key, what) in shortcuts() {
         sh.prepare_label(key, 11.0, 600, Align::Center, sh.measure(key, 11.0, 600, None).0 + 12.0, 20.0);
         sh.prepare_label(what, 11.5, 400, Align::Left, sh.measure(what, 11.5, 400, None).0 + 18.0, 20.0);

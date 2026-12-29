@@ -984,7 +984,7 @@ impl Overlay {
         for s in self.bar.iter_mut().map(|b| &mut b.1).chain([&mut self.pop, &mut self.sheet, &mut self.menu, &mut self.tip, &mut self.cargo].into_iter().flatten()) {
             soon(s.tick(now));
         }
-        for (s, c) in self.leaving.extract_if(.., |(s, _)| {
+        for (mut s, c) in self.leaving.extract_if(.., |(s, _)| {
             soon(s.tick(now));
             !s.glass.leaving()
         }) {
