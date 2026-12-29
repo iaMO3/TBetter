@@ -671,8 +671,9 @@ impl Overlay {
             v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, (views::radius(&s.what, s.rect.h, st.cfg.bar.corner_radius) * k) as i32));
         }
         if v != self.region {
-            win::region(self.input, &v);
-            self.region = v;
+            if win::region(self.input, &v) || win::region(self.input, &v) {
+                self.region = v;
+            }
         }
     }
 
@@ -1090,6 +1091,41 @@ mod tests {
             let style = GlassStyle::new(&gfx, Backdrop::Live, m.scale, 1.)?;
             let palette = smooth_core::color::Palette::new(true, smooth_core::color::rgb(0x5080ff), 0.72);
             glass.style(&style, &palette)?;
+            // The hover over a whole island follows the glass, even if
+            // changing the slider leaves the rectangle exactly the same.
+            let look = smooth_platform::util::SystemLook {
+                dark: true, transparency: true, animations: true, h24: true, polish: false, accent: None,
+            };
+            let mut st = State::new(Default::default(), look);
+            st.track = Some(smooth_platform::media::Track {
+                app: "Player".into(), title: "Now playing".into(), artist: "Artist".into(), cover: None,
+                playing: true, position: 0., duration: 120., at: Instant::now(),
+                can_next: true, can_prev: true, can_seek: true, sources: 1,
+            });
+            let ctx = Ctx { apps: 0, monitor: m.id, w: m.w as f32 / m.scale, h: m.h as f32 / m.scale };
+            let layer = gfx.layer()?;
+            for island in [Island::Pill, Island::Cpu] {
+                let (w, h) = views::bar::size(&st, &gfx.shared, ctx, island);
+                let area = px(rect(0., 0., w, h), m.scale);
+                let frame = Frame::new(&gfx, (area.w, area.h), 0., palette.glow)?;
+                let sprite: CompositionSpriteShape = frame.visual.Shapes()?.GetAt(0)?.cast()?;
+                let geo: CompositionRoundedRectangleGeometry = sprite.Geometry()?.cast()?;
+                for radius in [9., 0., 14., 23., 9.] {
+                    st.cfg.bar.corner_radius = radius;
+                    let mut hover = None;
+                    layer.paint(w, h, m.scale, |p| {
+                        let mut ui = crate::ui::Ui::new(p, &st, ctx);
+                        views::bar::draw(&mut ui, island);
+                        hover = ui.out.spots[0].glow;
+                    })?;
+                    let expected = views::radius(&What::Island(island), h, radius);
+                    assert_eq!(hover, Some(expected));
+                    frame.go(area, hover.unwrap() * m.scale, None, Duration::ZERO)?;
+                    let q = geo.CornerRadius()?;
+                    let physical = (expected * m.scale).min(area.w / 2.).min(area.h / 2.);
+                    assert_eq!((q.X, q.Y), (physical, physical));
+                }
+            }
             let carrier = Carrier::new(&gfx, &glass)?;
             let (slide, fade) = Motion::default().dock_reveal();
             carrier.stow()?;

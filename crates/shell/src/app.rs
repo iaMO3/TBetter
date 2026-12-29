@@ -475,7 +475,14 @@ impl App {
                     let _ = TranslateMessage(&m);
                     DispatchMessageW(&m);
                 }
-                while PeekMessageW(&mut m, None, 0, 0, PM_REMOVE).as_bool() {
+                // Let the first search character reach the UI before later
+                // notifications. Keep subsequent input and IME bursts batched.
+                let first = self.panel() == Some(&What::Start) && self.st.draft(Field::Search).is_empty();
+                // Give input a turn even if window notifications keep arriving.
+                let mut remaining = if first { 64 } else { usize::MAX };
+                while remaining > 0 && !(first && m.message == WM_CHAR)
+                    && PeekMessageW(&mut m, None, 0, 0, PM_REMOVE).as_bool() {
+                    remaining -= 1;
                     if m.message == WM_QUIT {
                         self.quit = true;
                     }
@@ -485,6 +492,11 @@ impl App {
             }
             while let Some(e) = win::next() {
                 self.event(e);
+            }
+            // Publish interactive edits before processing the background queue.
+            // Keep draining that queue below so a paste cannot starve it.
+            if self.dirty & topic::SEARCH != 0 && self.panel() == Some(&What::Start) {
+                self.repaint_dirty();
             }
             self.link.awake();
             while let Ok(m) = self.rx.try_recv() {
@@ -502,13 +514,17 @@ impl App {
         self.leave();
     }
 
-    /// Repaint what changed and find out when something happens next.
-    fn settle(&mut self) -> Option<Instant> {
+    fn repaint_dirty(&mut self) {
         if self.dirty != 0 {
             self.aside();
             let dirty = std::mem::take(&mut self.dirty);
             self.refresh(dirty);
         }
+    }
+
+    /// Repaint what changed and find out when something happens next.
+    fn settle(&mut self) -> Option<Instant> {
+        self.repaint_dirty();
         let now = Instant::now();
         let mut next = None::<Instant>;
         for s in &mut self.screens {
@@ -524,7 +540,14 @@ impl App {
             self.gfx.shared.clear_labels();
         }
         let mut failed = false;
+        // A search-only edit has no effect on the bars on other monitors.
+        // Keep the normal path for visibility, icons and layout changes.
+        let target = self.shown.panel.as_ref().filter(|p| p.what == What::Start
+            && dirty & topic::SEARCH != 0 && dirty & !(topic::SEARCH | topic::EDIT) == 0
+            && self.shown.menu.is_none() && self.shown.tip.is_none() && self.shown.picker.is_none()
+            && self.shown.held.is_none() && self.shown.cargo.is_none()).map(|p| p.monitor);
         for s in &mut self.screens {
+            if target.is_some_and(|m| m != s.m.id) { continue; }
             failed |= s.refresh(&self.st, self.motion, &self.shown, dirty, &mut self.start_cache).is_err();
         }
         // The graphics device can be taken away at any time: a driver update, a crash, sleep.

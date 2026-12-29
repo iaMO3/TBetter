@@ -282,15 +282,28 @@ pub fn pair(x: i32, y: i32, w: i32, h: i32) -> Result<(isize, isize)> {
     }
 }
 /// Let the window take clicks in these rounded boxes (`left, top, right, bottom, radius`) only.
-pub fn region(input: isize, boxes: &[(i32, i32, i32, i32, i32)]) {
+pub fn region(input: isize, boxes: &[(i32, i32, i32, i32, i32)]) -> bool {
     unsafe {
         let all = CreateRectRgn(0, 0, 0, 0);
+        if all.0.is_null() { return false; }
         for (l, t, r, b, q) in boxes {
             let one = CreateRoundRectRgn(*l, *t, *r + 1, *b + 1, *q * 2, *q * 2);
-            CombineRgn(Some(all), Some(all), Some(one), RGN_OR);
+            if one.0.is_null() {
+                let _ = DeleteObject(all.into());
+                return false;
+            }
+            let combined = CombineRgn(Some(all), Some(all), Some(one), RGN_OR);
             let _ = DeleteObject(one.into());
+            if combined.0 == 0 {
+                let _ = DeleteObject(all.into());
+                return false;
+            }
         }
-        SetWindowRgn(hwnd(input), Some(all), false);
+        // Windows owns the region only on success. A rejected update must
+        // not make the next redraw think the new hit area is installed.
+        if SetWindowRgn(hwnd(input), Some(all), false) != 0 { return true; }
+        let _ = DeleteObject(all.into());
+        false
     }
 }
 pub fn visible(h: isize, on: bool) {

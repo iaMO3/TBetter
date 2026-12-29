@@ -1,5 +1,11 @@
 # Enhanced releases
 
+## Smooth Enhanced 0.7.5
+
+- Match the hover highlight to the glass corner radius on Now Playing and other single-button islands. Update the corners even when the panel size stays the same.
+- Prioritize the first typed character in Start and avoid refreshing other taskbars for search-only edits.
+- Reuse cached app icons during loading and retry failed Windows input-region updates.
+
 ## Smooth Enhanced 0.7.4
 
 - Choose a 10, 12 or 16 MB idle memory budget in Settings → General. Updates keep existing budgets and leave the limiter off if it was off.

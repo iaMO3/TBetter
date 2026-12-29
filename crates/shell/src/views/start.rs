@@ -336,7 +336,14 @@ pub fn prepare_labels(gfx: &smooth_compose::Gfx) {
         sh.prepare_label(key, 11.0, 600, Align::Center, sh.measure(key, 11.0, 600, None).0 + 12.0, 20.0);
         sh.prepare_label(what, 11.5, 400, Align::Left, sh.measure(what, 11.5, 400, None).0 + 18.0, 20.0);
     }
-    for kind in [tr("App"), tr("Game"), tr("Command"), tr("Web")] {
+    // Pre-shape the fixed action column only while Start is open.
+    let column = (800.0 - PAD * 2.0) * 0.4 - 28.0;
+    sh.prepare_label(tr("Open"), 13.0, 600, Align::Center, column - 16.0, 36.0);
+    for label in [tr("Run as administrator"), tr("Open file location"), tr("App settings"), tr("Pin to Start"),
+        tr("Unpin from Start"), tr("Pin to the bar"), tr("Unpin from the bar"), tr("Uninstall…")] {
+        sh.prepare_label(label, 13.0, 400, Align::Left, column - 38.0, 32.0);
+    }
+    for kind in [tr("App"), tr("Game"), tr("Command"), tr("Web"), tr("Settings")] {
         sh.prepare_label(kind, 11.5, 400, Align::Right, sh.measure(kind, 11.5, 400, None).0 + 4.0, ROW - 3.0);
     }
 }

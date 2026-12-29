@@ -351,7 +351,7 @@ impl<'a, 'p> Ui<'a, 'p> {
             self.out.caret = Some(rect(a.x + caret - shift, a.cy() - size * 0.7, 1.6, size * 1.4));
         }
     }
-    /// Draw an app or file picture, or its first letter until it arrives.
+    /// Draw an app or file picture, or a fallback glyph until it arrives.
     pub fn picture(&self, i: &IconRef, r: Rect) {
         // Out of sight there is no need to load anything either.
         if !self.p.sees(r) {
@@ -359,7 +359,16 @@ impl<'a, 'p> Ui<'a, 'p> {
         }
         match i {
             IconRef::Glyph(gl) => self.p.icon(*gl, r, r.h * 0.56, self.c.text),
-            IconRef::App(k) | IconRef::File(k) => match self.st.icon(k) {
+            // Use the ready library size for list rows. Retain the preview
+            // while the full-resolution icon loads for the details pane.
+            IconRef::App(k) | IconRef::File(k) => match {
+                let cached = self.st.library_icons.get(k);
+                if r.h <= 32.0 && cached.is_some() {
+                    cached.cloned()
+                } else {
+                    self.st.icon(k).or_else(|| cached.cloned())
+                }
+            } {
                 Some(b) => self.p.image_fit(&b, r, 1.0),
                 None => letter(self.p, &self.c, &self.st.app_name(k), r),
             },
@@ -389,8 +398,12 @@ impl<'a, 'p> Ui<'a, 'p> {
 
 pub fn letter(p: &Painter, c: &Palette, name: &str, r: Rect) {
     p.fill(r, r.h * 0.26, c.track);
-    let l: String = name.chars().next().unwrap_or('?').to_uppercase().collect();
-    p.text(&l, r, Ui::style(r.h * 0.5, 600, c.dim, Align::Center));
+    let glyph = match name {
+        "Notes" => g::EDIT,
+        "MSEdge" | "Microsoft Edge" => g::GLOBE,
+        _ => g::APPS,
+    };
+    p.icon(glyph, r, r.h * 0.63, c.text);
 }
 
 pub fn draw_sprite(p: &Painter, c: &Palette, d: &Drawn, r: Rect) {

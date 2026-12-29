@@ -42,7 +42,7 @@ pub struct Frame {
     geo: CompositionRoundedRectangleGeometry,
     shape: CompositionSpriteShape,
     line: f32,
-    at: Cell<Option<Rect>>,
+    at: Cell<Option<(Rect, f32)>>,
 }
 
 impl Frame {
@@ -71,18 +71,23 @@ impl Frame {
         }
     }
     pub fn at(&self) -> Option<Rect> {
-        self.at.get()
+        self.at.get().map(|(r, _)| r)
     }
     /// Glides when it is already showing, otherwise appears in place.
     pub fn go(&self, r: Rect, radius: f32, on: Option<Spring>, time: Duration) -> Result<()> {
-        let was = self.at.replace(Some(r));
-        if was == Some(r) {
+        let was = self.at.get();
+        if was == Some((r, radius)) {
             return Ok(());
         }
         let i = self.line / 2.0;
         let a = r.inset(i, i);
         let q = (radius - i).max(0.0).min(a.w / 2.0).min(a.h / 2.0);
         self.geo.SetCornerRadius(v2(q, q))?;
+        self.at.set(Some((r, radius)));
+        // Changing just the radius must not restart a slide or press.
+        if was.is_some_and(|(old, _)| old == r) {
+            return Ok(());
+        }
         match on.filter(|_| was.is_some()) {
             Some(k) => self.shape_to(a, k)?,
             None => {
@@ -105,7 +110,7 @@ impl Frame {
     /// Draw in by `by` under a finger, and out again with 0.
     pub fn squeeze(&self, by: f32, on: Option<Spring>) -> Result<()> {
         let i = self.line / 2.0 + by;
-        match (self.at.get(), on) {
+        match (self.at(), on) {
             (Some(r), Some(s)) => self.shape_to(r.inset(i, i), s),
             _ => Ok(()),
         }
