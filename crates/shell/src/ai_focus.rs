@@ -1,6 +1,6 @@
 //! Match a foreground app or a branded tab title locally. Keep one shared selection for all screens.
 use crate::state::State;
-use smooth_core::config::Seat;
+use smooth_core::config::Showing;
 use smooth_core::usage::Plan;
 
 const BRANDS: &[(&str, &str)] = &[
@@ -54,7 +54,7 @@ pub fn selected(st: &State) -> Option<&Plan> {
     let active = st.focus_ai.as_ref()?;
     let matches = |s: &str| brand(s).unwrap_or(s).eq_ignore_ascii_case(&active.name);
     Some(st.accounts.iter()
-        .filter(|p| st.cfg.ai.accounts.get(&p.id) != Some(&Seat::Hidden))
+        .filter(|p| st.cfg.ai.accounts.get(&p.id) != Some(&Showing::Hidden))
         .filter(|p| p.id == active.id || matches(&p.maker) || matches(&p.name))
         .max_by_key(|p| (p.id == active.id, p.seen))
         .unwrap_or(active))

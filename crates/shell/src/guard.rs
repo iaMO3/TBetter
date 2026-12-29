@@ -3,7 +3,7 @@
 use smooth_platform::{taskbar, util};
 use std::os::windows::process::CommandExt;
 use std::process::Command;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use windows::core::HSTRING;
 use windows::Win32::Foundation::*;
 use windows::Win32::System::Threading::*;
@@ -45,6 +45,14 @@ pub fn idle_limit(on: bool, budget: IdleBudget, panels_closed: bool) {
     } else {
         ram_limit(on, false);
     }
+}
+
+// Publish only a reading already collected by the idle pressure check.
+// Settings reads it once when painting. Never wake the process for telemetry.
+static LAST_IDLE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+pub(crate) fn last_idle_mib() -> Option<f64> {
+    let bytes = LAST_IDLE.load(std::sync::atomic::Ordering::Relaxed);
+    (bytes != 0).then_some(bytes as f64 / (1024. * 1024.))
 }
 
 /// Reuse the existing desktop check. After long sessions a full working set
@@ -94,8 +102,9 @@ impl IdlePressure {
         if self.previous.is_some_and(|(t, _)| now.duration_since(t) < Duration::from_secs(1)) { return; }
         let mut info = PROCESS_MEMORY_COUNTERS::default();
         let size = size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
-        if unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut info, size) }.as_bool()
-            && self.pressure(now, info.PageFaultCount, info.WorkingSetSize, budget) {
+        if !unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut info, size) }.as_bool() { return; }
+        LAST_IDLE.store(info.WorkingSetSize, std::sync::atomic::Ordering::Relaxed);
+        if self.pressure(now, info.PageFaultCount, info.WorkingSetSize, budget) {
             // Leave space for the active pages to settle under the same cap.
             unsafe { let _ = SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX); }
         }
@@ -193,69 +202,95 @@ fn set_limit(on: bool, max: usize) {
     }
 }
 
-fn spawn(how: &str, pid: u32) {
+/// Tells a copy that is started after a crash how many there were in a row.
+const CRASHES: &str = "SMOOTH_CRASHES";
+
+fn spawn(how: &str, pid: u32, crashes: u32) {
     if let Ok(exe) = std::env::current_exe() {
         // Its own process group, so closing a console does not take it along.
-        let _ = Command::new(exe).args([how, &pid.to_string()]).creation_flags(CREATE_NEW_PROCESS_GROUP.0 | DETACHED_PROCESS.0).spawn();
+        let _ = Command::new(exe).args([how, &pid.to_string()]).env(CRASHES, crashes.to_string()).creation_flags(CREATE_NEW_PROCESS_GROUP.0 | DETACHED_PROCESS.0).spawn();
     }
 }
+fn crashes() -> u32 {
+    let n = std::env::var(CRASHES).ok().and_then(|n| n.parse().ok()).unwrap_or(0);
+    // Nothing that is started from here has to know.
+    std::env::remove_var(CRASHES);
+    n
+}
 pub fn start() {
-    spawn("--guard", std::process::id());
+    spawn("--guard", std::process::id(), crashes());
 }
 /// The guard is started by a process that ends at once. That way it belongs to nobody, and
 /// "End process tree" in Task Manager does not reach it.
 pub fn detach(pid: u32) {
-    spawn("--watch", pid);
+    spawn("--watch", pid, crashes());
+}
+
+/// Come back after a crash, but not in circles, and not when somebody ended it on purpose. Says how many crashes in a row
+/// that makes. After the third the taskbar stays with Windows.
+fn again(code: u32, lived: Duration, before: u32) -> Option<u32> {
+    let crashed = code == PANIC || code >= 0xC000_0000;
+    let row = if lived < Duration::from_secs(60 * 60) { before + 1 } else { 1 };
+    (crashed && lived > Duration::from_secs(60) && row < 3).then_some(row)
+}
+
+/// Everything we have changed about Explorer.
+pub fn give_back() {
+    smooth_platform::indicator::restore();
+    let rooms = taskbar::hidden().then(taskbar::Rooms::now);
+    taskbar::restore();
+    if let Some(rooms) = rooms {
+        rooms.follow_soon();
+    }
 }
 
 /// The guard itself.
 pub fn watch(pid: u32) {
-    let code = unsafe {
-        let Ok(p) = OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else {
-            return taskbar::restore();
-        };
-        let limited = smooth_core::config::Config::load(&util::data_dir().join("config.toml")).general.limit_ram;
-        // Holds almost nothing in memory while it waits.
-        let _ = SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX);
-        let started = util::now();
-        if limited { ram_limit(true, true); }
-        WaitForSingleObject(p, INFINITE);
-        if limited { ram_limit(false, true); }
-        let mut code = 0;
-        let _ = GetExitCodeProcess(p, &mut code);
-        let _ = CloseHandle(p);
-        (code, util::now() - started)
+    let before = crashes();
+    // It may have ended before we could look. Then nobody knows how, but the taskbar is still to be put back.
+    let end = unsafe {
+        OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok().map(|p| {
+            let limited = smooth_core::config::Config::load(&util::data_dir().join("config.toml")).general.limit_ram;
+            // Holds almost nothing in memory while it waits.
+            let _ = SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX);
+            let since = Instant::now();
+            if limited { ram_limit(true, true); }
+            WaitForSingleObject(p, INFINITE);
+            if limited { ram_limit(false, true); }
+            let mut code = 0;
+            let _ = GetExitCodeProcess(p, &mut code);
+            let _ = CloseHandle(p);
+            (code, since.elapsed())
+        })
     };
-    // The next copy may be there already. It looks after the taskbar itself.
+    // The next copy may be there already, or come at any time. It looks after the taskbar itself.
+    let put_back = || {
+        if !running() {
+            give_back();
+        }
+        std::thread::sleep(Duration::from_secs(2));
+        if !running() {
+            taskbar::settle();
+        }
+    };
     if !running() {
-        if code.0 != 0 && util::data_dir().join("Pointers").exists() {
+        if end.is_some_and(|(code, _)| code != 0) && util::data_dir().join("Pointers").exists() {
             crate::cursors::restore();
         }
-        taskbar::restore();
+        smooth_platform::wins::peek(None);
     }
-    let second = Duration::from_secs(1);
-    std::thread::sleep(second * 2);
-    taskbar::settle();
-    // Come back after a crash, but not in circles, and not when somebody ended it on purpose.
-    let (code, lived) = code;
-    if (code == PANIC || code >= 0xC000_0000) && lived > 60 {
-        if let Ok(exe) = std::env::current_exe() {
-            let _ = Command::new(exe).spawn();
-        }
+    put_back();
+    let row = end.and_then(|(code, lived)| again(code, lived, before));
+    if let (Some(row), false, Ok(exe)) = (row, running(), std::env::current_exe()) {
+        let _ = Command::new(exe).env(CRASHES, row.to_string()).spawn();
         return;
     }
-    // Explorer itself may be down, or just starting. Wait until there is a taskbar to give back,
-    // unless another copy has taken over.
-    for _ in 0..600 {
+    // Explorer itself may be down, or just starting. Wait until there is a taskbar to give back.
+    for _ in 0..300 {
         if !taskbar::hidden() || running() {
             break;
         }
-        std::thread::sleep(second);
-        taskbar::restore();
-        if !taskbar::hidden() {
-            std::thread::sleep(second * 2);
-            taskbar::settle();
-        }
+        put_back();
     }
 }
 
@@ -286,5 +321,24 @@ pub fn ended(pid: u32, time: Duration) -> bool {
         let gone = WaitForSingleObject(p, time.as_millis() as u32) == WAIT_OBJECT_0;
         let _ = CloseHandle(p);
         gone
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_crash_that_did_not_come_at_once_is_followed_by_a_new_start() {
+        let (soon, late) = (Duration::from_secs(5), Duration::from_secs(300));
+        assert!(again(PANIC, late, 0).is_some() && again(0xC000_0005, late, 0).is_some());
+        assert!(again(PANIC, soon, 0).is_none() && again(0xC000_0005, soon, 0).is_none());
+        assert!(again(0, late, 0).is_none() && again(1, late, 0).is_none(), "ended by somebody");
+    }
+    #[test]
+    fn whoever_keeps_crashing_leaves_the_taskbar_to_windows() {
+        let (late, day) = (Duration::from_secs(300), Duration::from_secs(86_400));
+        assert_eq!([0, 1, 2].map(|n| again(PANIC, late, n)), [Some(1), Some(2), None]);
+        assert_eq!(again(PANIC, day, 2), Some(1), "it went well for long");
     }
 }

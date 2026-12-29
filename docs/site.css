@@ -443,3 +443,46 @@ footer{padding:36px 5vw}
 #tour .stage{max-height:none}
 .showcase .pill-music:before{content:"";position:absolute;right:1.15cqw;top:1.51cqw;width:2.05cqw;height:1.18cqw;background:repeating-linear-gradient(90deg,#ffc790 0 .25cqw,transparent .25cqw .45cqw);border-radius:.6cqw;animation:waveform .68s ease-in-out infinite alternate}
 @keyframes waveform{to{scale:1 .44}}
+
+/* Interactive release tour and measured results */
+.versionTabs,.versionLinks{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.versionTabs{margin-bottom:20px}
+.versionTabs button{color:var(--sub);padding:10px clamp(12px,1.6vw,24px);border-radius:30px;font-size:clamp(14px,1.3vw,18px);font-weight:580}
+.versionTabs button[aria-selected=true]{color:#090912;background:#f6f7ff}
+.versionPanel{display:grid;grid-template-columns:1fr 1.75fr;align-items:center;background:radial-gradient(ellipse at 92% 80%,#42304a,transparent 64%),linear-gradient(105deg,#111523,#1e2340);border:1px solid #ffffff1c;border-radius:clamp(20px,2.6vw,42px);overflow:hidden}
+.versionPanel[hidden]{display:none}
+.versionPanel>div:first-child{padding:clamp(28px,4.1vw,66px) 0 clamp(28px,4.1vw,66px) clamp(28px,4.1vw,66px)}
+.versionPanel h3{font-size:clamp(30px,3.6vw,54px);line-height:1.06;letter-spacing:-.052em;font-weight:560;text-wrap:balance}
+.versionPanel p{margin-top:1em;color:#c0c3d6}
+.versionPanel .renderFrame{display:grid;place-items:center;height:clamp(360px,41vw,574px);padding:clamp(25px,3.8vw,58px);min-width:0;grid-template: minmax(0,1fr) / minmax(0,1fr)}
+.versionPanel img{display:block;width:auto;height:auto;max-width:100%;max-height:100%;border-radius:clamp(12px,1.4vw,24px);box-shadow:0 18px 34px #0003}
+.versionLinks{gap:12px 26px;margin-top:26px;font-size:clamp(14px,1.15vw,17px);color:#a8ceff}
+#facts .measurements{margin-top:clamp(32px,4vw,64px);border-bottom:1px solid var(--line)}
+#facts .measurements p,#features details p{max-width:76ch;margin:0 0 22px;font-size:clamp(15px,1.14vw,18px)}
+.measurements table{width:100%;border-collapse:collapse;font-size:clamp(12px,1.2vw,18px);font-variant-numeric:tabular-nums;margin-bottom:24px}
+.measurements th,.measurements td{padding:12px 0;border-bottom:1px solid var(--line);text-align:right}
+.measurements th:first-child{text-align:left;padding-right:6px}
+.measurements td{white-space:nowrap;padding-left:8px}
+.measurements td:last-child{color:#9ce7df}
+.measurements tbody th{font-weight:500;color:#b8bacb}
+.featureIndex{display:grid;grid-template-columns:1fr 1fr;gap:0 5%;align-items:start}
+.featureIndex summary,.measurements summary{font-size:clamp(17px,1.55vw,23px);padding:18px 0}
+@media(prefers-reduced-motion:no-preference){
+ .versionPanel:not([hidden])>*{animation:versionIn .4s cubic-bezier(.18,.72,.24,1) both}
+ @keyframes versionIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+}
+@media(max-width:760px){
+ .featureIndex,.versionPanel{grid-template-columns:1fr}
+ .versionPanel>div:first-child{padding:24px 22px 0}
+ .versionPanel .renderFrame{height:71vw;padding:20px}
+ .versionTabs{display:grid;grid-template-columns:repeat(3,1fr);background:#ffffff08;border-radius:22px;padding:4px;gap:3px}
+ .versionTabs button{padding:10px 1px;font-size:clamp(12px,3.5vw,16px)}
+ #facts .numbers .stat{font-size:8.6vw}
+ .measurements th:first-child{max-width:32vw}
+}
+
+.featureIndex summary:after,.measurements summary:after{width:1.4em;flex:none;text-align:center;line-height:1.4}
+#main #new,#main #facts,#main #features{scroll-margin-top:65px}
+@media(max-width:405px){.mini nav a[href="#workspaces"]{display:none}}
+@media(max-width:350px){.mini nav a[href="#questions"]{display:none}}
+.featureIndex details[open] summary:after,details.measurements[open] summary:after{content:"−";rotate:none}

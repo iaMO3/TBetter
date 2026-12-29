@@ -1,5 +1,41 @@
 # Smooth Enhanced benchmarks
 
+## 0.7.7 · Three displays on Windows 11 x64
+
+### Idle working set
+
+| Installed version | Elapsed | CPU | Mean MiB | Peak MiB | Page faults |
+|---|---:|---:|---:|---:|---:|
+| 0.7.6 | 158.95 s | 0.00922% | 15.03 | 15.223 | 26,908 |
+| 0.7.7 | 154.02 s | 0.00380% | 15.15 | 15.223 | 12,761 |
+
+The test used the 16 MB idle setting with live glass enabled. Both measurements include the shell and recovery process across all 16 logical processors. The 146 snapshots per run are about a second apart. Each peak was 15,962,112 bytes. Working set measures resident pages, including shared pages. It is different from committed memory. Fault counts include soft faults. Desktop activity and timer resolution affect these short observations. Playback was left alone.
+
+The earlier 25.035 MiB observation had no record of the working-set allowance. In a separate reproduction, revealing the edge and sending a Shift key event without a panel raised the old shell limit from 15 to 40 MiB for 103 of 140 samples taken 50 ms apart. The same sequence on 0.7.7 kept the limit at 15 MiB. This reproduced the policy error. The earlier allocation remains unexplained. The recovery allowance is 0.25 MiB. Startup, panels, active search and the return to idle can exceed 16 MB. Start still gets up to 80 MiB for shell interaction and other active panels get 40 MiB.
+
+### Search
+
+Time in milliseconds from sending the first character to the expanded result pane accepting input. This measures a window region change. Display scanout and background file search can take longer. Each pass used an isolated trial of the release executable, a copy of the local profile and icon cache, three warm-ups and eight timed queries per monitor. The last comparison ran both versions back to back after installation.
+
+| Build and run | Samples | Median | P95 | Slowest |
+|---|---:|---:|---:|---:|
+| 0.7.6 baseline | 24 | 2.525 | 3.222 | 3.26 |
+| 0.7.7 before installation, first pass | 24 | 2.325 | 3.151 | 3.48 |
+| 0.7.7 before installation, second pass | 24 | 2.620 | 3.353 | 5.64 |
+| 0.7.6 matched retest | 24 | 2.270 | 2.978 | 3.93 |
+| 0.7.7 matched retest | 24 | 2.235 | 2.954 | 3.08 |
+| 0.7.6 all | 48 | 2.415 | 3.198 | 3.93 |
+| 0.7.7 all | 72 | 2.390 | 3.148 | 5.64 |
+
+The historical median was 2.37 ms. Across all 72 queries in 0.7.7 the median was 2.39 ms. The last matched comparison was 2.27 ms on the older build and 2.235 ms on the new one. These differences are small relative to run-to-run variation. The combined pre-installation median was 2.490 ms. No timed query failed. Changes include reusing prepared titles, avoiding locale reads on ordinary single-letter input and indexing duplicate Windows tools when the app catalog changes.
+
+### Verification
+
+- 836 standard Rust tests passed. Nine additional tests passed for real settings migration, DWM animation, keyboard receiver, audio, GPU, system metrics and game recognition. We skipped three tests that require a running T3 session in WSL or would change the desktop or foreground window.
+- Live compositor checks covered 1920×1080, 1680×1050 and 900×1600. Windows recorded 2-pixel reveal strips on main and left and a 45-pixel right bar throughout both idle runs. No fullscreen game was launched.
+- Checked cached icons at 200 ms, jumping by initial and scrolling on each screen. Rendered Start folders, app list, General settings and an Arabic calendar. These checks do not exercise every optional integration or ARM hardware.
+- SHA-256 of the tested executable is `6891e6224761efa92c48f9e17ed5acd5495e83d57903278ea6cc8c60e3206725`.
+
 ## 0.7.6 · Start search
 
 Two passes of eight queries on each of three Windows displays gave 48 timed searches per build. The comparison build was the locally installed 0.7.5 with idle improvements, before the new search changes. The two baseline runs had medians of 4.45 and 3.56 ms. The two 0.7.6 runs had medians of 2.40 and 2.35 ms.

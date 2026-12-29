@@ -165,7 +165,8 @@ pub fn palette(st: &State, w: &What) -> Palette {
         let top = Color::from_hsl(hue, sat, light);
         let bottom = Color::from_hsl(hue + 14. + strength as f32 * 13., sat, light * 0.84);
         p.tint = (top.alpha(p.tint.0.a), bottom.alpha(p.tint.1.a));
-        p.rim = Color::from_hsl(hue, 0.9, 0.84).alpha(0.8);
+        let rim = Color::from_hsl(hue, 0.9, 0.84);
+        p.rim = (rim.alpha(0.8), rim.alpha(0.3));
         p.solid = top;
     }
     p
@@ -230,7 +231,7 @@ fn agenda(ui: &mut Ui, mut a: Rect) {
         ui.button(r.inset(2., 2.), None, label, Kind::Normal, Act::Day(day.add_months(step)));
     }
     ui.center(&format!("{} {}", month(day.m), day.y), nav, 16., 600, c.text);
-    let first = Date::new(day.y, day.m, 1).week_start(st.cfg.general.week_starts_monday);
+    let first = Date::new(day.y, day.m, 1).week_start(st.week);
     let w = cal.w / 7.;
     let mut labels = cal.cut_top(32.);
     for k in 0..7 {
@@ -266,9 +267,9 @@ fn agenda(ui: &mut Ui, mut a: Rect) {
     a.cut_left(12.);
     ui.text(&format!("{} {} {}", weekday_short(day.weekday()), day.d, month(day.m)), a.cut_top(43.).inset(6., 0.), 17., 600, c.text);
     let events = st.agenda(day);
-    let windows = events.iter().map(|(start, end, _, _, id)| (*start, if id.is_some() { *start + 1800 } else { *end })).collect();
+    let windows = events.iter().map(|(start, end, _, _, id, _)| (*start, if id.is_some() { *start + 1800 } else { *end })).collect();
     let gaps = free(windows, base);
-    let mut rows: Vec<_> = events.into_iter().map(|(at, _, name, _, id)| (at, format!("{}   {name}", clock(at)), id, false)).collect();
+    let mut rows: Vec<_> = events.into_iter().map(|(at, _, name, _, id, _)| (at, format!("{}   {name}", clock(at)), id, false)).collect();
     for line in gaps {
         let m = line.get(..5).and_then(|s| s.split_once(':')).and_then(|(h, m)| Some(h.parse::<i64>().ok()? * 60 + m.parse::<i64>().ok()?)).unwrap_or(0);
         rows.push((day.at(m), format!("Free   {line}"), None, true));
@@ -450,7 +451,8 @@ pub fn draw(ui: &mut Ui, t: Tool) {
                     button(ui, row.cut_left(w), k, Key(k.into()));
                 }
             }
-            let v = calc::eval(st.draft(Field::Desk(1))).map(calc::show).unwrap_or_default();
+            let comma = smooth_platform::util::decimal_comma();
+            let v = calc::eval(st.draft(Field::Desk(1)), comma, smooth_platform::util::thousand_points()).map(|v| calc::show(v, comma)).unwrap_or_default();
             ui.right(&v, pad.cut_top(48.).inset(10., 0.), 22., 600, c.accent);
             text(ui, body.cut_top(26.), "Recent results · select to reuse");
             let per = ((body.h - 47.) / 46.).floor().max(1.) as usize;
@@ -713,7 +715,6 @@ impl App {
             Transfers => self.desk_action(Fetch(Request::Downloads)),
             Mail => net::prefill(&mut self.st),
             Phone => self.desk_action(Fetch(Request::Phones)),
-            Calls => self.watch_audio(true),
             _ => {}
         }
     }
@@ -819,7 +820,7 @@ impl App {
             Photo => {
                 let link = self.link.clone();
                 util::thread("Pick a photo", move || {
-                    if let Some(path) = crate::pick::file() {
+                    if let Some(path) = crate::pick::picture() {
                         link.send(crate::jobs::Msg::LoadPhoto(path));
                     }
                 });
@@ -958,8 +959,9 @@ impl App {
                 if k == "⌫" {
                     t.pop();
                 } else if k == "=" {
-                    if let Some(v) = calc::eval(&t) {
-                        let val = calc::show(v);
+                    let comma = smooth_platform::util::decimal_comma();
+                if let Some(v) = calc::eval(&t, comma, smooth_platform::util::thousand_points()) {
+                        let val = calc::show(v, comma);
                         let tape = &mut self.st.desk.tape;
                         tape.insert(0, (t, val.clone()));
                         tape.truncate(40);

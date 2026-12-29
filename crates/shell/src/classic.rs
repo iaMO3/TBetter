@@ -158,7 +158,7 @@ impl Menu {
 
             let tint = 0.08;
             pal.tint = (pal.tint.0.alpha(tint), pal.tint.1.alpha(tint + 0.09));
-            let style = GlassStyle::new(gfx, Backdrop::Live, scale, 0.6)?;
+            let style = GlassStyle::new(gfx, Backdrop::Live, scale, (0.6, 1.0), (0., 1.))?;
             glass.style(&style, &pal)?;
             glass.show()?;
             target.SetRoot(&glass.root)?;

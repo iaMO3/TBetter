@@ -1,7 +1,7 @@
 <p align="center"><a href="https://iamo3.github.io/Smooth-Enhanced/"><img src="docs/assets/overview.jpg" width="100%" alt="Smooth Enhanced. A floating glass dock with media, apps and quick settings on Windows 11."></a></p>
 
 <p align="center">
-  <a href="https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.6/smooth.exe"><b>Download for Windows x64</b></a>　·　
+  <a href="https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.7/smooth.exe"><b>Download for Windows x64</b></a>　·　
   <a href="https://iamo3.github.io/Smooth-Enhanced/">Explore the website</a>　·　
   <a href="https://iamo3.github.io/Smooth-Enhanced/assets/launch.mp4">Watch the launch film</a>　·　
   <a href="https://iamo3.github.io/Smooth-Enhanced/#studio">Try the design gallery</a>
@@ -11,13 +11,59 @@
 
 A Windows 11 shell written in Rust. Keep Start, media, quick settings and your running apps on a floating dock, with live glass that follows what’s behind it. Use it across landscape and portrait screens while Windows handles resizing and snapping.
 
-**v0.7.6** is an experimental, unsigned x64 release. This independent fork builds on [Smooth by fursonek and contributors](https://github.com/fursonek/smooth). It shares Smooth’s settings directory and installation path. Back up `%LOCALAPPDATA%\Smooth` and quit any other copy before switching.
+**v0.7.7** is an experimental, unsigned x64 release. This independent fork builds on [Smooth by fursonek and contributors](https://github.com/fursonek/smooth). It shares Smooth’s settings directory and installation path. Back up `%LOCALAPPDATA%\Smooth` and quit any other copy before switching.
+
+## New in 0.7.7
+
+Keep a clock on the portrait screen, put a vertical bar beside your editor and let the gaming display hide its bar. Open **Settings → Bar → Settings for** to choose a screen, then set **Place on the screen** and **Hide by itself**.
+
+| [Start folders](https://iamo3.github.io/Smooth-Enhanced/#new) | [Per-screen bars](https://iamo3.github.io/Smooth-Enhanced/#new) | [Clipboard history](https://iamo3.github.io/Smooth-Enhanced/#new) |
+|:---:|:---:|:---:|
+| ![Apps grouped in Start](docs/assets/v077/start-folder.png) | ![Bar position and auto-hide controls](docs/assets/v077/settings-bar.png) | ![Screenshot and text history](docs/assets/v077/clips-picture.png) |
+
+[Explore six app previews](https://iamo3.github.io/Smooth-Enhanced/#new) · [Release notes](https://github.com/iaMO3/Smooth-Enhanced/releases/tag/v0.7.7) · [Installation guide](https://iamo3.github.io/Smooth-Enhanced/guide.html)
+
+### Performance on three displays
+
+| Measured on one Windows 11 PC | 0.7.6 | 0.7.7 |
+|---|---:|---:|
+| Idle CPU, whole machine basis | 0.00922% | **0.00380%** |
+| Mean idle working set | 15.03 MiB | 15.15 MiB |
+| Peak sampled idle working set | 15.96 MB | 15.96 MB |
+| Median warm first-key response, all runs | 2.415 ms (48) | **2.390 ms (72)** |
+| Median warm first-key response, matched retest | 2.270 ms | **2.235 ms** |
+
+Idle measurements include the shell and recovery process with live glass and the 16 MB idle budget. The 0.7.7 run lasted 154 seconds. Revealing a hidden bar or pressing a modifier alone now keeps the idle allowance in place. Active panels can use more. Warm search measures time to an interactive results pane in isolated trials. The small timing differences fall within normal variation.
+
+**845 tests passed** and three were skipped. [Read the method, individual runs and limitations](BENCHMARKS.md).
+
+### Feature guide
+
+This build incorporates the [upstream changes through Smooth 0.7.1](https://github.com/fursonek/smooth/blob/0b93af734ee2cc3ff02f89d10e24eb874bd22107/CHANGELOG.md) alongside Enhanced’s glass menus, workspace tools, icon cache and per-screen controls. Many additions are optional. Use **Find a setting** to locate them.
+
+| Area | What you can do |
+|---|---|
+| **Bars and displays** | Put the bar on any edge of each screen. Arrange islands at the ends or in the middle, adjust the gap, reserve space for maximized windows or add a full-width glass strip. Set a different auto-hide rule per display. |
+| **Start and search** | Group pins in folders, import Windows pins, browse All apps by letter and choose from three Start sizes and positions. Search desktop programs, Windows tools and files, use Everything if installed, set a custom web engine or type “today + 90”. Keep Windows Start if you prefer. |
+| **Apps and windows** | See unread badges, copy progress and separate browser profiles. Drop a file on an app, pin shortcuts, open recent files, preview windows and switch virtual desktops. Filter Alt + Tab by screen, close windows from the switcher or use touch gestures. Leave tiling off for native resizing. |
+| **Quick settings** | Choose tiles for projection, dark mode, airplane mode and night light. Connect paired speakers, forget a Wi-Fi network, manage removable drives and adjust brightness across supported monitors. Show percentages on sliders or enable volume feedback. |
+| **Clock and activity** | Choose seconds, date format, keyboard language and battery indicators. The pill can show lock keys, audio output changes, download completion, reminders and song progress. Control playback on hover, follow synced lyrics or hide individual players. |
+| **Notifications** | Choose a corner card or the pill, silence an app and control banners over fullscreen apps. The update fixes delayed notifications and routes supported Discord and Electron alerts to the relevant conversation. |
+| **Clipboard and images** | Search saved text, pictures and files. Extract text from screenshots, show links as QR codes and preview colors. Smooth encrypts saved clipboard history on disk. Set retention and item limits in Privacy. |
+| **Time and weather** | Open a month view from the clock, add a second calendar, set reminders 5–60 minutes ahead, run a stopwatch or extend a timer. See hourly weather, rain chances and the seven-day forecast. |
+| **Hardware and usage** | Add GPU load, video memory or supported temperature readings. Choose a drive and network adapter, inspect resource use by process and check supported Bluetooth battery levels or the AK820 Pro receiver. See the latest shell-only idle memory sample in General. |
+| **AI accounts** | View session and weekly limits together, switch between rings and numbers, and track multiple accounts. Supported integrations include Claude Code, Codex and T3 Code in WSL. Availability depends on local tools and account access. |
+| **Appearance and access** | Tune shadow, radius, icon magnification, font and motion. Customize tray visibility, classic menu opacity and dock glow. Smooth follows Windows contrast themes and reduces effects in energy saver mode. |
+| **Settings and languages** | Search settings, export or import them and reset a page or the whole configuration. Choose from 40 languages, with right-to-left layouts for Arabic and Persian, regional digits and additional calendar systems. |
 
 ## In motion
 
 [![Preview of dock magnification and Start with demo content](docs/assets/tour.webp)](https://iamo3.github.io/Smooth-Enhanced/assets/launch.mp4)
 
 The one-minute film combines app-rendered panels, example data and animated illustrations with an original score. [Download the 1080p60 master](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.0/Smooth-Enhanced.mp4). See [Benchmarks](BENCHMARKS.md) for measured timings.
+
+<details>
+<summary>Earlier Enhanced releases, 0.7.0–0.7.6</summary>
 
 ## Faster Start search in 0.7.6
 
@@ -43,14 +89,7 @@ The cache uses up to 6 MiB of disk space. To rebuild it, quit Smooth, delete `%L
 
 ## One taskbar per display in 0.7.2
 
-Open **Settings → Bar → Connected displays**. Pick **Auto** on your gaming monitor and **Show** on a second screen to keep the clock in view. Choose the top or bottom edge independently on each screen.
-
-| Mode | What happens |
-| --- | --- |
-| **Show** | The bar stays visible during normal use. A fullscreen app can take over its own screen. |
-| **Auto** | Move to the chosen edge to reveal the bar. |
-| **Smart** | The bar hides when a window overlaps it. |
-| **Off** | The bar is removed from this screen. Keep at least one bar enabled. |
+Per-display taskbars arrived in 0.7.2. In 0.7.7, select the display in **Settings → Bar → Settings for**. Choose **Always** under **Hide by itself** for auto-hide, **When in the way** for overlap or **Never** to keep the bar visible during normal use.
 
 This update also aligns the clock and date, skips unnecessary tray redraws and handles memory pressure in **Prefer low CPU** mode. [Performance measurements](BENCHMARKS.md)
 
@@ -73,6 +112,8 @@ Open **Desktop tools → Features** to hide unused tools or turn on download pro
 | [Calendar](https://iamo3.github.io/Smooth-Enhanced/#everyday) | [Window switching](https://iamo3.github.io/Smooth-Enhanced/#switch) | [Glass finishes](https://iamo3.github.io/Smooth-Enhanced/#looks) |
 | --- | --- | --- |
 | ![Month and selected day](docs/assets/demos/6.jpg) | ![Window list](docs/assets/demos/13.jpg) | ![Design gallery](docs/assets/demos/21.jpg) |
+
+</details>
 
 ## What’s inside
 
@@ -119,7 +160,7 @@ The gallery offers 61 glass finishes and eight accent presets. Apply a finish gl
 
 ## Try it first
 
-1. Download [smooth.exe](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.6/smooth.exe) and the [SHA-256 checksum](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.6/SHA256SUMS.txt).
+1. Download [smooth.exe](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.7/smooth.exe) and the [SHA-256 checksum](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.7/SHA256SUMS.txt).
 2. In the download folder, open PowerShell. Compare the hash to the release checksum, then run the preview.
 
 ```powershell
@@ -174,4 +215,4 @@ The GitHub Pages site lives in [docs](docs). Its demo controls work locally and 
 
 ## Credits and license
 
-Based on [fursonek/smooth at 54532c4](https://github.com/fursonek/smooth/tree/54532c464760170e32c128003fa35e560bff170e). Original credits belong to the Smooth contributors. The Enhanced changes are maintained by [iaMO3](https://github.com/iaMO3). See [changes](CHANGELOG.md) and the [GNU GPL v3.0 license](LICENSE). Windows and product icons shown in the interface belong to their respective owners.
+Based on [fursonek/smooth at 0b93af7](https://github.com/fursonek/smooth/tree/0b93af734ee2cc3ff02f89d10e24eb874bd22107). Original credits belong to the Smooth contributors. The Enhanced changes are maintained by [iaMO3](https://github.com/iaMO3). See [changes](CHANGELOG.md) and the [GNU GPL v3.0 license](LICENSE). Windows and product icons shown in the interface belong to their respective owners.

@@ -1,5 +1,13 @@
 # Enhanced releases
 
+## Smooth Enhanced 0.7.7
+
+- Merged [Smooth 0.7.1](https://github.com/fursonek/smooth/blob/0b93af734ee2cc3ff02f89d10e24eb874bd22107/CHANGELOG.md), including its notification timing and Electron click fixes. New options include vertical bars, Start folders, virtual desktops, app badges, drag and drop, text recognition, QR codes, encrypted clipboard history and a searchable Settings panel.
+- Preserved Enhanced's per-display visibility rules, live glass, icon cache and classic menu controls. Arabic and Persian use right-to-left layouts.
+- Revealing an auto-hidden edge or pressing a modifier alone keeps the idle working-set limit in place. Opening a panel still allows extra room for interaction. General settings now show the shell's latest idle memory sample.
+- Reuse text layouts during Start interaction, skip calculator locale lookups for ordinary letters and check for duplicate Windows tools when the installed app list changes.
+- [See the full feature guide](README.md#feature-guide) and [three-monitor measurements](BENCHMARKS.md). On one PC the installed shell and guard averaged 0.00380% idle CPU and 15.15 MiB of resident memory. Median warm response was 2.39 ms over 72 searches.
+
 ## Smooth Enhanced 0.7.6
 
 - Reuse a drawing surface after the Start transition finishes. Release it before caching the closed panel.

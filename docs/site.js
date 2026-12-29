@@ -212,3 +212,27 @@ for(const part of document.querySelectorAll('[data-open]')){
     if(e.key==='Enter'||e.key===' '){e.preventDefault();part.click()}
   }
 }
+
+// The release previews are native app renders with example data.
+{
+  const tabs = [...document.querySelectorAll('.versionTabs [role="tab"]')]
+  function showPreview(active) {
+    for (const tab of tabs) {
+      const current = active === tab
+      tab.setAttribute('aria-selected', String(current))
+      tab.tabIndex = current ? 0 : -1
+      document.getElementById(tab.getAttribute('aria-controls')).hidden = !current
+    }
+  }
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => showPreview(tab))
+    tab.addEventListener('keydown', e => {
+      const last = tabs.length - 1
+      const next = {ArrowRight: (index + 1) % tabs.length, ArrowLeft: (index + last) % tabs.length, Home: 0, End: last}[e.key]
+      if (next === undefined) return
+      e.preventDefault()
+      showPreview(tabs[next])
+      tabs[next].focus()
+    })
+  })
+}
