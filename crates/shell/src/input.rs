@@ -177,7 +177,7 @@ impl App {
     fn at_the_edge(&mut self, n: usize) {
         // What is full screen has the edge to itself: a video has buttons there, and in a game the
         // pointer goes anywhere without being seen.
-        if self.screens[n].side == Side::Here || self.waiting(Tick::Reveal) || self.covered.contains(&self.screens[n].m.id) {
+        if self.screens[n].side == Side::Here || self.waiting(Tick::Reveal) || (self.covered.contains(&self.screens[n].m.id) && self.st.hide_in_fullscreen(self.screens[n].m.id)) {
             return;
         }
         // While the bar is away, a panel in the middle of the screen hears the pointer too.

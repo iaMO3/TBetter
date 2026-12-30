@@ -742,28 +742,48 @@ pub fn lies_over(h: isize, ours: isize) -> bool {
     let top = WINDOW_EX_STYLE(unsafe { GetWindowLongW(hwnd(h), GWL_EXSTYLE) } as u32).contains(WS_EX_TOPMOST);
     top && !stays(h) && above(h, ours) && !game_running()
 }
-fn above(h: isize, other: isize) -> bool {
+pub fn above(h: isize, other: isize) -> bool {
     let next = |w: &HWND| unsafe { GetWindow(*w, GW_HWNDNEXT).ok() };
     // The order can change while we walk through it.
     std::iter::successors(Some(hwnd(h)), next).skip(1).take(1000).any(|w| id(w) == other)
 }
-/// The monitors filled with the picture of a smaller game. Lossless Scaling shows it in a window like those of the overlays that
-/// `fullscreen` leaves out, and nothing but the name of the program tells them apart.
-pub fn scaled() -> Vec<isize> {
-    let on = |w: HWND| unsafe {
-        let ex = WINDOW_EX_STYLE(GetWindowLongW(w, GWL_EXSTYLE) as u32);
-        // What takes longer comes last. Few windows are above all others, and hardly one of them is as large as this.
-        if !ex.contains(WS_EX_TOPMOST) || !IsWindowVisible(w).as_bool() || cloaked(w) {
-            return None;
+/// Inspect the live stacking order in the same pass used for Lossless Scaling.
+/// A task list can be stale while a window moves, or omit a borderless player.
+/// Floating controls above a video do not replace the app underneath them.
+pub fn screen_layers(behind: &[isize], screens: usize) -> (Vec<isize>, Vec<(isize, isize)>) {
+    let mut scaled = Vec::new();
+    let mut fronts = Vec::with_capacity(screens);
+    let ours = unsafe { GetCurrentProcessId() };
+    for w in all() {
+        unsafe {
+            if !IsWindowVisible(w).as_bool() { continue; }
+            let ex = WINDOW_EX_STYLE(GetWindowLongW(w, GWL_EXSTYLE) as u32);
+            let floating = ex.contains(WS_EX_TOPMOST);
+            if !floating && fronts.len() == screens { continue; }
+            let h = id(w);
+            if behind.contains(&h) || pid(w) == ours || IsIconic(w).as_bool() { continue; }
+            let m = MonitorFromWindow(w, MONITOR_DEFAULTTONULL);
+            let monitor = m.0 as isize;
+            if monitor == 0 { continue; }
+            if floating {
+                let mut r = RECT::default();
+                let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+                if GetWindowRect(w, &mut r).is_err() || !GetMonitorInfoW(m, &mut info).as_bool()
+                    || !covers(r, info.rcMonitor) || cloaked(w) { continue; }
+                if is_fullscreen_window(&class(w), WINDOW_STYLE(GetWindowLongW(w, GWL_STYLE) as u32),
+                    IsZoomed(w).as_bool(), r, info.rcMonitor, || false)
+                    && process_path(pid(w)).is_some_and(|exe| is_scaler(&exe)) {
+                    scaled.push(monitor);
+                    continue;
+                }
+            }
+            if fronts.iter().any(|&(screen, _)| screen == monitor) || overlay_style(ex) { continue; }
+            if stays(h) || fullscreen(h) == Some(monitor) {
+                fronts.push((monitor, h));
+            }
         }
-        let mut r = RECT::default();
-        GetWindowRect(w, &mut r).ok()?;
-        let m = MonitorFromWindow(w, MONITOR_DEFAULTTONULL);
-        let mut i = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
-        let there = GetMonitorInfoW(m, &mut i).as_bool() && is_fullscreen_window(&class(w), WINDOW_STYLE(GetWindowLongW(w, GWL_STYLE) as u32), IsZoomed(w).as_bool(), r, i.rcMonitor, || false);
-        (there && process_path(pid(w)).is_some_and(|exe| is_scaler(&exe))).then_some(m.0 as isize)
-    };
-    all().into_iter().filter_map(on).collect()
+    }
+    (scaled, fronts)
 }
 fn is_scaler(exe: &str) -> bool {
     file_stem(exe).eq_ignore_ascii_case("LosslessScaling")
@@ -930,6 +950,8 @@ pub fn hide_bubble(h: isize) {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Change {
+    /// A window entered or left the bounds of a display, even without focus.
+    Coverage(isize),
     MenuOpened(isize),
     MenuClosed(isize),
     Minimizing(isize),
@@ -997,6 +1019,24 @@ pub fn let_banner() -> bool {
     true
 }
 
+// Reject transient controls before querying DWM or looking up the process.
+fn spans_display(h: HWND) -> bool {
+    unsafe {
+        let ex = WINDOW_EX_STYLE(GetWindowLongW(h, GWL_EXSTYLE) as u32);
+        if overlay_style(ex) { return false; }
+        let mut r = RECT::default();
+        let mut m = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        GetWindowRect(h, &mut r).is_ok() && GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONULL), &mut m).as_bool()
+            && covers(r, m.rcMonitor)
+    }
+}
+
+/// Windows may raise a player without changing WS_EX_TOPMOST or emitting
+/// an accessibility event. Its immediate neighbour is a cheap change signal.
+pub fn predecessor(window: isize) -> isize {
+    unsafe { GetWindow(hwnd(window), GW_HWNDPREV).map(id).unwrap_or(0) }
+}
+
 /// Report `Change::Moved` as well.
 pub static FOLLOW: AtomicBool = AtomicBool::new(false);
 pub static TITLE_EVENTS: AtomicBool = AtomicBool::new(false);
@@ -1058,6 +1098,7 @@ pub fn watch(post: Post<Change>) {
                     "Shell_TrayWnd" | "Shell_SecondaryTrayWnd" => {}
                     "#32768" => return tell(Change::MenuOpened(id(h))),
                     ISLAND if is_bubble(h) => return tell(Change::Bubble(id(h))),
+                    _ if spans_display(h) && fullscreen(id(h)).is_some() => return tell(Change::Coverage(id(h))),
                     _ => return,
                 }
                 // Explorer may show it as often as we hide it. Whoever hears of it looks again a little later.

@@ -825,8 +825,12 @@ pub struct State {
 }
 
 /// A screen, as the settings list it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Display {
+    /// Physical desktop coordinates, including negative offsets and rotation.
+    pub area: [i32; 4],
+    pub number: usize,
+    pub primary: bool,
     pub monitor: isize,
     /// Stays the same when the computer or the screen starts again.
     pub key: String,
@@ -858,6 +862,9 @@ impl Display {
             let before = same().filter(|o| (o.x, o.y) < (m.x, m.y)).count();
             Display {
                 monitor: m.id,
+                area: [m.x, m.y, m.w, m.h],
+                number: m.name.trim_start_matches(|c: char| !c.is_ascii_digit()).parse().unwrap_or(0),
+                primary: m.primary,
                 // Some virtual screens share one path. Their names in Windows are different.
                 key: path(m).filter(|p| all.iter().filter(|o| path(o) == Some(*p)).count() == 1).unwrap_or(&m.name).clone(),
                 name: if same().count() > 1 { format!("{label} ({})", before + 1) } else { label },
@@ -879,6 +886,10 @@ pub struct NoteRow {
     pub open: bool,
 }
 impl State {
+    pub fn idle_budget(&self) -> smooth_core::config::IdleBudget {
+        self.cfg.general.idle_budget_for(self.track.as_ref().is_some_and(|t| t.playing))
+    }
+
     pub fn bar_on(&self, id: isize) -> smooth_core::config::DisplayBar {
         let mut bar = self.cfg.bar.display(self.key(id), id == self.main);
         if !self.bars.is_empty() {
@@ -1263,6 +1274,9 @@ impl State {
     fn key(&self, monitor: isize) -> &str {
         self.choice().iter().find(|d| d.monitor == monitor).map_or("", |d| &d.key)
     }
+    pub fn hide_in_fullscreen(&self, monitor: isize) -> bool {
+        self.cfg.bar.hide_in_fullscreen(self.key(monitor))
+    }
     pub fn hide_on(&self, monitor: isize) -> Hide {
         self.cfg.bar.hide_on(self.key(monitor))
     }
@@ -1639,7 +1653,7 @@ pub mod tests {
         st.cfg.bar.hide = Hide::Always;
         st.displays = (1..=3).map(|id| Display {
             key: format!("key{id}"), name: String::new(),
-            monitor: id,
+            monitor: id, ..Default::default()
         }).collect();
         let side = DisplayBar { show: true, edge: Edge::Top, hide: Hide::Never };
         st.cfg.bar.displays.insert("key3".into(), side);
@@ -1653,6 +1667,21 @@ pub mod tests {
         assert_eq!(st.bar_on(3), side);
     }
 
+    #[test]
+    fn fullscreen_overrides_survive_reordering_and_keep_the_normal_hide_mode() {
+        use smooth_core::config::{DisplayBar, Edge, Hide};
+        let mut st = crate::ui::tests::state();
+        st.cfg.bar.all_screens = true;
+        st.displays = (1..=3).map(|id| Display { key: format!("d{id}"), name: String::new(), monitor: id, ..Default::default() }).collect();
+        st.cfg.bar.displays.insert("d3".into(), DisplayBar { show: true, edge: Edge::Right, hide: Hide::Never });
+        assert!([1,2,3].into_iter().all(|m| st.hide_in_fullscreen(m)));
+        st.cfg.bar.on_screen("d3", |s| s.keep_fullscreen = true);
+        st.displays.swap(0, 2);
+        assert_eq!([1,2,3].map(|m| st.hide_in_fullscreen(m)), [true, true, false]);
+        assert_eq!((st.bar_on(3).edge, st.hide_on(3)), (Edge::Right, Hide::Never));
+        st.cfg.bar.on_screen("d3", |s| s.keep_fullscreen = false);
+        assert!(st.hide_in_fullscreen(3));
+    }
     #[test]
     fn screenshot_is_local_to_each_capture_monitor() {
         let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None });
@@ -1708,7 +1737,7 @@ pub mod tests {
     #[test]
     fn what_is_said_of_one_screen_counts_beside_others() {
         let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None });
-        let display = |monitor, key: &str| Display { monitor, key: key.into(), name: key.into() };
+        let display = |monitor, key: &str| Display { monitor, key: key.into(), name: key.into(), ..Default::default() };
         st.displays = vec![display(1, "desk"), display(2, "tv")];
         st.cfg.bar.on_screen("tv", |s| (s.hide, s.without) = (Some(Hide::Always), vec![Island::Status]));
         st.only = Some("tv".into());

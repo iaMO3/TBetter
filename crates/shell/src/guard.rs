@@ -112,9 +112,9 @@ impl IdlePressure {
 
     fn pressure(&mut self, now: std::time::Instant, faults: u32, resident: usize, budget: IdleBudget) -> bool {
         let Some((when, old)) = self.previous.replace((now, faults)) else { return false };
-        // At the 16 MB setting a full working set can fault thousands of
-        // times per second before the previous threshold catches it.
-        let (threshold, cooldown) = if budget == IdleBudget::Roomy { (2048, 10) } else { (8192, 20) };
+        // Both low-CPU modes can fault thousands of times per second
+        // during a media burst. Reuse the existing rate-limited observation.
+        let (threshold, cooldown) = if budget == IdleBudget::Small { (8192, 20) } else { (2048, 10) };
         if resident < idle_bytes(budget) - 1024 * 1024 || now.duration_since(when) > Duration::from_secs(6)
             || faults.wrapping_sub(old) < threshold
             || self.recovered.is_some_and(|t| now.duration_since(t) < Duration::from_secs(cooldown)) {
@@ -181,6 +181,8 @@ fn pressure_ignores_growth_input_and_repeated_trims() {
     assert!(p.pressure(t + Duration::from_secs(8), 120000, full, IdleBudget::Compact));
     assert!(!p.pressure(t + Duration::from_secs(10), 135000, full, IdleBudget::Compact));
     assert!(!p.pressure(t + Duration::from_secs(12), 158000, full, IdleBudget::Compact));
+    assert!(!p.pressure(t + Duration::from_secs(18), 158010, full, IdleBudget::Compact));
+    assert!(p.pressure(t + Duration::from_secs(20), 161010, full, IdleBudget::Compact));
 }
 
 /// Let text rendering and Windows Search run together without evicting each

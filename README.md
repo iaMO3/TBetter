@@ -1,7 +1,7 @@
 <p align="center"><a href="https://iamo3.github.io/Smooth-Enhanced/"><img src="docs/assets/overview.jpg" width="100%" alt="Smooth Enhanced. A floating glass dock with media, apps and quick settings on Windows 11."></a></p>
 
 <p align="center">
-  <a href="https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.7/smooth.exe"><b>Download for Windows x64</b></a>　·　
+  <a href="https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.9/smooth.exe"><b>Download for Windows x64</b></a>　·　
   <a href="https://iamo3.github.io/Smooth-Enhanced/">Explore the website</a>　·　
   <a href="https://iamo3.github.io/Smooth-Enhanced/assets/launch.mp4">Watch the launch film</a>　·　
   <a href="https://iamo3.github.io/Smooth-Enhanced/#studio">Try the design gallery</a>
@@ -11,19 +11,24 @@
 
 A Windows 11 shell written in Rust. Keep Start, media, quick settings and your running apps on a floating dock, with live glass that follows what’s behind it. Use it across landscape and portrait screens while Windows handles resizing and snapping.
 
-**v0.7.7** is an experimental, unsigned x64 release. This independent fork builds on [Smooth by fursonek and contributors](https://github.com/fursonek/smooth). It shares Smooth’s settings directory and installation path. Back up `%LOCALAPPDATA%\Smooth` and quit any other copy before switching.
+**v0.7.9** is an experimental, unsigned x64 release. This independent fork builds on [Smooth by fursonek and contributors](https://github.com/fursonek/smooth). It shares Smooth’s settings directory and installation path. Back up `%LOCALAPPDATA%\Smooth` and quit any other copy before switching.
 
-## New in 0.7.7
+## New in 0.7.9
 
-Keep a clock on the portrait screen, put a vertical bar beside your editor and let the gaming display hide its bar. Open **Settings → Bar → Settings for** to choose a screen, then set **Place on the screen** and **Hide by itself**.
+**Volume and brightness** now have a dedicated percentage beside each slider. If your PC already has a saved profile, turn on **Settings → Quick settings → Show percentages**. New profiles show them automatically.
+
+- Click a screen in **Bar** or **Islands** to set auto-hide and fullscreen hiding separately. Fullscreen players that come forward without focus now get a faster response.
+- Click the tray arrow for background app icons. Right-click to manage which ones stay visible.
+- Under **General**, the 12 MB idle budget can allow 16 MB during playback.
+- Use **General → Check for updates** or **About** to update manually. On 0.7.7, open **About → Look for a new one** or **Look again**, then **See what is new → Update now**.
 
 | [Start folders](https://iamo3.github.io/Smooth-Enhanced/#new) | [Per-screen bars](https://iamo3.github.io/Smooth-Enhanced/#new) | [Clipboard history](https://iamo3.github.io/Smooth-Enhanced/#new) |
 |:---:|:---:|:---:|
 | ![Apps grouped in Start](docs/assets/v077/start-folder.png) | ![Bar position and auto-hide controls](docs/assets/v077/settings-bar.png) | ![Screenshot and text history](docs/assets/v077/clips-picture.png) |
 
-[Explore six app previews](https://iamo3.github.io/Smooth-Enhanced/#new) · [Release notes](https://github.com/iaMO3/Smooth-Enhanced/releases/tag/v0.7.7) · [Installation guide](https://iamo3.github.io/Smooth-Enhanced/guide.html)
+[Explore seven app previews](https://iamo3.github.io/Smooth-Enhanced/#new) · [Release notes](https://github.com/iaMO3/Smooth-Enhanced/releases/tag/v0.7.9) · [Installation guide](https://iamo3.github.io/Smooth-Enhanced/guide.html)
 
-### Performance on three displays
+### Performance on three displays · 0.7.6 and 0.7.7
 
 | Measured on one Windows 11 PC | 0.7.6 | 0.7.7 |
 |---|---:|---:|
@@ -89,7 +94,7 @@ The cache uses up to 6 MiB of disk space. To rebuild it, quit Smooth, delete `%L
 
 ## One taskbar per display in 0.7.2
 
-Per-display taskbars arrived in 0.7.2. In 0.7.7, select the display in **Settings → Bar → Settings for**. Choose **Always** under **Hide by itself** for auto-hide, **When in the way** for overlap or **Never** to keep the bar visible during normal use.
+Per-display taskbars arrived in 0.7.2. Select the display in **Settings → Bar** or **Islands**. Choose **Always** under **Auto-hide taskbar** for auto-hide, **When in the way** for overlap or **Never** to keep the bar visible during normal use.
 
 This update also aligns the clock and date, skips unnecessary tray redraws and handles memory pressure in **Prefer low CPU** mode. [Performance measurements](BENCHMARKS.md)
 
@@ -160,7 +165,7 @@ The gallery offers 61 glass finishes and eight accent presets. Apply a finish gl
 
 ## Try it first
 
-1. Download [smooth.exe](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.7/smooth.exe) and the [SHA-256 checksum](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.7/SHA256SUMS.txt).
+1. Download [smooth.exe](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.9/smooth.exe) and the [SHA-256 checksum](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.9/SHA256SUMS.txt).
 2. In the download folder, open PowerShell. Compare the hash to the release checksum, then run the preview.
 
 ```powershell

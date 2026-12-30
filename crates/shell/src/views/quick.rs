@@ -234,7 +234,7 @@ fn foot_height(st: &State) -> f32 {
 pub fn size(st: &State, ctx: Ctx, q: Quick) -> (f32, f32) {
     let h = match q {
         Quick::Background => {
-            let count = tray(st).len().max(1);
+            let count = super::bar::overflow_icons(st, ctx).len().max(1);
             let width = count.clamp(3, GRID_COLS) as f32 * GRID_CELL;
             let height = count.div_ceil(GRID_COLS).min(6) as f32 * GRID_CELL;
             return (width + PAD * 2.0, height + PAD * 2.0);
@@ -260,7 +260,7 @@ pub fn draw(ui: &mut Ui, q: Quick) {
     match q {
         Quick::Main => main(ui, a),
         Quick::Background => {
-            let rows = tray(ui.st).len().div_ceil(GRID_COLS);
+            let rows = super::bar::overflow_icons(ui.st, ui.ctx).len().div_ceil(GRID_COLS);
             if rows == 0 {
                 ui.center(tr("No tray icons"), a, 12.0, 400, ui.c.dim);
             } else {
@@ -465,18 +465,13 @@ fn small_tiles(ui: &mut Ui, mut a: Rect) {
     }
 }
 
-/// What a slider is set to, at its end. The filled part may reach into the text, which changes its colour there.
-fn level(ui: &mut Ui, r: Rect, v: f32, text: &str) {
-    if !ui.st.cfg.quick.percent {
-        return;
+/// Keep the readout beyond the thumb, with a fixed track length while dragging.
+fn level<'a>(ui: &'a mut Ui, mut row: Rect, value: f32, glyph: char, label: &str, slide: Slide) -> &'a mut crate::ui::Spot {
+    if ui.st.cfg.quick.percent {
+        let readout = row.cut_right(46.0);
+        ui.right(&percent(value), readout, 12.5, 600, ui.c.text);
     }
-    let (mut rest, c) = (r, ui.c);
-    let full = rest.cut_left(r.h + (r.w - r.h) * v.clamp(0.0, 1.0));
-    for (part, ink) in [(full, c.on_accent), (rest, c.text)] {
-        ui.p.clip(part);
-        ui.right(text, r.inset(14.0, 0.0), 12.5, 600, ink);
-        ui.p.unclip();
-    }
+    ui.slider(row, value, Some(glyph), label, slide)
 }
 
 fn main(ui: &mut Ui, mut a: Rect) {
@@ -505,16 +500,14 @@ fn main(ui: &mut Ui, mut a: Rect) {
     }
     if let Some(s) = brightness(st, ui.ctx) {
         let r = a.cut_top(38.0);
-        ui.slider(r, s.level, Some(g::SUN), tr("Brightness"), Slide::Brightness(s.monitor));
-        level(ui, r, s.level, &percent(s.level));
+        level(ui, r, s.level, g::SUN, tr("Brightness"), Slide::Brightness(s.monitor));
         a.cut_top(10.0);
     }
     let mut volume = a.cut_top(38.0);
     let button = volume.cut_right(38.0);
     volume.cut_right(6.0);
     let loud = if st.sound.muted { 0.0 } else { st.sound.volume };
-    ui.slider(volume, loud, Some(volume_glyph(st)), tr("Volume"), Slide::Volume).alt = Act::Open(What::Quick(Quick::Sound));
-    level(ui, volume, loud, &if st.sound.muted { tr("Muted").to_string() } else { percent(loud) });
+    level(ui, volume, loud, volume_glyph(st), tr("Volume"), Slide::Volume).alt = Act::Open(What::Quick(Quick::Sound));
     a.cut_top(10.0);
 
     let label = tr("Volume mixer");
@@ -739,7 +732,7 @@ pub fn body(ui: &mut Ui, q: Quick) {
     let mut a = ui.p.area();
     match q {
         Quick::Background => {
-            for row in tray(st).chunks(GRID_COLS) {
+            for row in super::bar::overflow_icons(st, ui.ctx).chunks(GRID_COLS) {
                 let mut cells = a.cut_top(GRID_CELL);
                 for &index in row {
                     tray_icon(ui, index, cells.cut_left(GRID_CELL).center(38.0, 38.0));
@@ -973,6 +966,36 @@ mod tests {
         st.net.asked = asked(true);
         assert!(matches!(device(&st, &phones), Some(Act::Device(_, true))));
     }
+    #[test]
+    fn volume_percent_has_space_and_keeps_the_mixer_button_fixed() {
+        use crate::ui::tests::{screen, state, Easel};
+        let easel = Easel::new();
+        let mut st = state();
+        let ctx = screen(1080.0);
+        let draw_main = |st: &State| {
+            let out = easel.draw(st, ctx, size(st, ctx, Quick::Main), |ui| {
+                assert!(ui.p.measure(&percent(1.0), 12.5, 600) <= 46.0);
+                draw(ui, Quick::Main);
+            });
+            let slider = out.spots.iter().find(|s| matches!(s.act, Act::Slide(Slide::Volume))).unwrap();
+            assert!(matches!(slider.alt, Act::Open(What::Quick(Quick::Sound))));
+            let mixer = out.spots.iter().find(|s| matches!(s.act, Act::Mixer)).unwrap();
+            (slider.r, slider.value, mixer.r)
+        };
+        st.cfg.quick.percent = false;
+        let (original, _, button) = draw_main(&st);
+        st.cfg.quick.percent = true;
+        for (volume, muted) in [(0.0, false), (0.23, false), (0.99, false), (1.0, false), (0.7, true)] {
+            st.sound.volume = volume;
+            st.sound.muted = muted;
+            let (track, value, mixer) = draw_main(&st);
+            assert_eq!(value, if muted { 0.0 } else { volume });
+            assert_eq!((track.x, track.w), (original.x, original.w - 46.0));
+            assert_eq!((mixer.x, mixer.y, mixer.w), (button.x, button.y, button.w));
+            assert!(mixer.x - track.right() >= 46.0);
+        }
+    }
+
     #[test]
     fn mixer_keeps_volume_and_tray_in_place() {
         let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };

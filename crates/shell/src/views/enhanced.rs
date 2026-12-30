@@ -40,7 +40,9 @@ labels! {
     BarRadius => "Bar corner radius", "نصف قطر زوايا الشريط", "شعاع گوشه‌های نوار";
     Bluetooth => "Bluetooth", "بلوتوث", "بلوتوث";
     Camera => "Camera", "الكاميرا", "دوربین";
-    Paging => "Choose 16 MB to reduce paging during playback.", "اختر 16 ميغابايت لتقليل ترحيل صفحات الذاكرة أثناء التشغيل.", "برای کاهش جابه‌جایی صفحات حافظه هنگام پخش، ۱۶ مگابایت را انتخاب کنید.";
+    Paging => "Smaller limits can increase paging.", "قد تزيد الحدود المنخفضة من ترحيل الصفحات.", "محدودیت کمتر ممکن است جابه‌جایی صفحات حافظه را افزایش دهد.";
+    PlaybackRoom => "Extra room during playback", "ذاكرة إضافية أثناء التشغيل", "حافظهٔ بیشتر هنگام پخش";
+    PlaybackHelp => "Allow 16 MB while media plays. Return to 12 MB when paused.", "السماح بـ 16 ميغابايت أثناء التشغيل والعودة إلى 12 عند الإيقاف المؤقت.", "هنگام پخش ۱۶ مگابایت و هنگام توقف ۱۲ مگابایت.";
     Custom => "Custom…", "مخصّص…", "سفارشی…";
     Day => "Day of month", "اليوم من الشهر", "روز ماه";
     Glow => "Dock edge glow", "توهج حواف شريط التطبيقات", "درخشش لبهٔ داک";
@@ -61,6 +63,12 @@ labels! {
     NoOutline => "Set to 0% to remove the outline", "اضبط القيمة على 0٪ لإزالة الإطار", "برای حذف حاشیه روی ۰٪ تنظیم کنید";
     InlineApps => "Show apps under pins", "عرض التطبيقات أسفل العناصر المثبّتة", "نمایش برنامه‌ها زیر موارد سنجاق‌شده";
     AIHelp => "Switch the logo and usage on every screen when you change apps or tabs.", "بدّل الشعار وبيانات الاستخدام على كل الشاشات عند تغيير التطبيق أو علامة التبويب.", "هنگام تعویض برنامه یا زبانه، نشان و اطلاعات مصرف در همهٔ نمایشگرها تغییر کند.";
+    MainDisplay => "Main display", "الشاشة الرئيسية", "نمایشگر اصلی";
+    DisplayCount => "{} displays", "{} شاشات", "{} نمایشگر";
+    HideFull => "Hide bar in fullscreen", "إخفاء الشريط في وضع ملء الشاشة", "مخفی کردن نوار در حالت تمام‌صفحه";
+    HideFullHelp => "Off keeps the usual auto-hide setting for this screen", "عند الإيقاف، يُستخدم إعداد الإخفاء التلقائي المعتاد لهذه الشاشة", "در صورت خاموش بودن، تنظیم عادی پنهان‌سازی خودکار این نمایشگر اعمال می‌شود";
+    FullHint => "Select a screen above to change how its bar behaves in fullscreen.", "اختر شاشة أعلاه لتغيير سلوك شريطها في وضع ملء الشاشة.", "برای تغییر رفتار نوار در حالت تمام‌صفحه، یک نمایشگر انتخاب کنید.";
+    CheckUpdates => "Check for updates", "التحقق من وجود تحديثات", "بررسی به‌روزرسانی‌ها";
     TrayArrow => "Tray arrow", "سهم علبة النظام", "پیکان سینی سیستم";
     InlineHelp => "Turn off to open All apps in a separate list", "عطّل الخيار لفتح كل التطبيقات في قائمة منفصلة", "برای باز کردن همهٔ برنامه‌ها در فهرستی جداگانه، این گزینه را خاموش کنید";
     CursorHelp => "Use Smooth Enhanced pointers across the desktop", "استخدم مؤشرات Smooth Enhanced على سطح المكتب بأكمله", "استفاده از نشانگرهای Smooth Enhanced در سراسر دسکتاپ";

@@ -605,9 +605,17 @@ fn visible_tray(st: &State, ctx: Ctx) -> (Vec<usize>, usize) {
 }
 /// What is behind the arrow.
 pub fn other_tray(st: &State, ctx: Ctx) -> Vec<usize> {
-    let (pins, visible) = visible_tray(st, ctx);
-    let mut all = if st.cfg.bar.tray_arrow { st.tray_icons() } else { vec![] };
-    all.retain(|i| !pins[..visible].contains(i));
+    if st.cfg.bar.tray_arrow { overflow_icons(st, ctx) } else { vec![] }
+}
+
+/// The clock arrow and the separate tray island share the same overflow.
+/// Only subtract pins actually shown on this particular display.
+pub(super) fn overflow_icons(st: &State, ctx: Ctx) -> Vec<usize> {
+    let mut all = st.tray_icons();
+    if st.cfg.bar.zone(Island::Tray).is_some() {
+        let (pins, visible) = visible_tray(st, ctx);
+        all.retain(|i| !pins[..visible].contains(i));
+    }
     all
 }
 
@@ -786,8 +794,9 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 f.gap(side);
                 let r = f.since(from, 4.0);
                 if let Some(ui) = &mut f.ui {
+                    let overflow = matches!(act, Act::Toggle(What::Quick(Quick::Background)));
                     let s = ui.spot(r, label, 16.0, act);
-                    s.alt = Act::Open(What::Menu(Menu::Bar));
+                    s.alt = if overflow { Act::Open(What::Quick(Quick::Tray)) } else { Act::Open(What::Menu(Menu::Bar)) };
                     s.detail = detail;
                     s.tip = tip;
                 }
@@ -799,8 +808,9 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                     f.text(&degrees(st, w.temp), 13.0, 600, c.text);
                 });
             }
-            if show.background && st.tray.iter().any(|icon| icon.available() && !st.cfg.bar.tray_hidden.contains(&icon.pin_key)) {
-                chunk(f, tr("In the background"), String::new(), None, Act::Toggle(What::Quick(Quick::Tray)), &mut |f| {
+            if show.background && (!st.cfg.bar.tray_arrow || st.cfg.bar.zone(Island::Tray).is_none())
+                && st.tray.iter().any(|icon| icon.available() && !st.cfg.bar.tray_hidden.contains(&icon.pin_key)) {
+                chunk(f, tr("In the background"), String::new(), None, Act::Toggle(What::Quick(Quick::Background)), &mut |f| {
                     let arrow = match edge(st, ctx.monitor) {
                         Edge::Bottom => g::UP,
                         Edge::Top => g::DOWN,
@@ -1931,6 +1941,42 @@ mod tests {
     fn plain() -> smooth_platform::util::SystemLook {
         smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None }
     }
+    #[test]
+    fn clock_arrow_opens_icons_and_reserves_pin_management_for_right_click() {
+        use super::*;
+        use crate::ui::tests::{screen, Easel};
+        let easel = Easel::new();
+        let mut st = State::new(Default::default(), plain());
+        st.cfg.bar.status.background = true;
+        st.cfg.bar.tray_arrow = false;
+        for key in ["pinned", "hidden", "visible"] {
+            let mut icon = smooth_platform::tray::Icon::default();
+            icon.pin_key = key.into();
+            icon.tip = key.into();
+            icon.image = Some(std::sync::Arc::new(smooth_platform::image::Pixels { w: 1, h: 1, bgra: vec![0; 4] }));
+            st.tray.push(icon);
+        }
+        st.cfg.bar.tray_pins = vec!["pinned".into()];
+        st.cfg.bar.tray_hidden = vec!["hidden".into()];
+        st.cfg.bar.place_tray();
+        for (w,h) in [(1920.,1080.), (1680.,1050.), (900.,1600.)] {
+            let ctx = Ctx { w, ..screen(h) };
+            let out = easel.draw(&st, ctx, (720., H), |ui| draw(ui, Island::Status));
+            let arrow = out.spots.iter().find(|s| matches!(s.act, Act::Toggle(What::Quick(Quick::Background)))).unwrap();
+            assert!(matches!(arrow.alt, Act::Open(What::Quick(Quick::Tray))));
+            assert_eq!(overflow_icons(&st, ctx), [2]);
+            let body = easel.draw(&st, ctx, (126., 42.), |ui| crate::views::quick::body(ui, Quick::Background));
+            assert_eq!(body.spots.len(), 1);
+            assert!(matches!(body.spots[0].act, Act::Tray(2)));
+            assert!(matches!(body.spots[0].alt, Act::TrayMenu(2)));
+        }
+        st.cfg.bar.tray_arrow = true;
+        let ctx = screen(1080.);
+        assert_eq!(other_tray(&st, ctx), [2]);
+        let out = easel.draw(&st, ctx, (720., H), |ui| draw(ui, Island::Status));
+        assert!(!out.spots.iter().any(|s| matches!(s.act, Act::Toggle(What::Quick(Quick::Background)))));
+    }
+
     #[test]
     fn show_desktop_is_a_button_without_a_panel() {
         use super::*;

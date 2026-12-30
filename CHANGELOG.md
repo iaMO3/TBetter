@@ -1,5 +1,23 @@
 # Enhanced releases
 
+## Smooth Enhanced 0.7.9
+
+### Volume and brightness
+
+- Read the live percentage beside the slider, even at 100%. The mixer arrow stays in place. Muted output shows 0%.
+- New profiles show percentages by default. If an existing PC hides them, turn on Settings → Quick settings → Show percentages.
+
+### Taskbar and updates
+
+- Select a monitor in Settings → Bar or Islands to set auto-hide and fullscreen hiding independently. Smooth reacts faster when a fullscreen player moves in front without taking focus.
+- Click the tray arrow for background app icons. Right-click it to choose which icons stay on the bar.
+- Check for updates from General or About, even when background update checks are off.
+- With the 12 MB idle budget, you can allow 16 MB during playback under General.
+
+### Installation
+
+Windows 11 x64. This experimental build is unsigned. For a manual install, compare the SHA-256 of smooth.exe with SHA256SUMS.txt. Existing settings are preserved.
+
 ## Smooth Enhanced 0.7.7
 
 - Merged [Smooth 0.7.1](https://github.com/fursonek/smooth/blob/0b93af734ee2cc3ff02f89d10e24eb874bd22107/CHANGELOG.md), including its notification timing and Electron click fixes. New options include vertical bars, Start folders, virtual desktops, app badges, drag and drop, text recognition, QR codes, encrypted clipboard history and a searchable Settings panel.

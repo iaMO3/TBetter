@@ -419,6 +419,7 @@ pub struct General {
     pub limit_ram: bool,
     pub low_cpu: bool,
     pub compact_idle: bool,
+    pub playback_room: bool,
     pub accent_cursors: bool,
     pub win_key: bool,
     pub alt_tab: bool,
@@ -588,6 +589,8 @@ pub struct Bar {
     pub tray_arrow: bool,
 }
 
+fn is_false(value: &bool) -> bool { !*value }
+
 /// Where a screen differs from the others. What is not said here follows the settings for all of them.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -598,6 +601,9 @@ pub struct OnScreen {
     pub hide: Option<Hide>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub edge: Option<Edge>,
+    /// Keep the normal bar policy while a fullscreen window covers this screen.
+    #[serde(skip_serializing_if = "is_false")]
+    pub keep_fullscreen: bool,
     /// Islands that are left out there.
     pub without: Vec<Island>,
 }
@@ -685,6 +691,9 @@ impl Bar {
         if s != OnScreen::default() {
             self.screens.insert(screen.to_owned(), s);
         }
+    }
+    pub fn hide_in_fullscreen(&self, screen: &str) -> bool {
+        !self.screens.get(screen).is_some_and(|s| s.keep_fullscreen)
     }
     pub fn hide_on(&self, screen: &str) -> Hide {
         self.screens.get(screen).and_then(|s| s.hide)
@@ -1175,6 +1184,13 @@ impl General {
         }
     }
 
+    pub fn idle_budget_for(&self, playing: bool) -> IdleBudget {
+        match self.idle_budget() {
+            IdleBudget::Compact if self.playback_room && playing => IdleBudget::Roomy,
+            budget => budget,
+        }
+    }
+
     pub fn set_idle_budget(&mut self, budget: IdleBudget) {
         self.low_cpu = budget != IdleBudget::Small;
         self.compact_idle = budget == IdleBudget::Compact;
@@ -1202,6 +1218,7 @@ impl Default for General {
             limit_ram: false,
             low_cpu: false,
             compact_idle: false,
+            playback_room: false,
             accent_cursors: false,
             win_key: true,
             alt_tab: true,
@@ -1329,7 +1346,7 @@ impl Default for QuickCfg {
         use Tile::*;
         Self {
             tiles: vec![Network, Bluetooth, Sound, Power, Quiet, Focus, Theme, Screenshot, ColourPicker, NightLight, Cast, Accessibility],
-            percent: false,
+            percent: true,
             all_screens: false,
             chime: false,
             drives: true,
@@ -1839,6 +1856,24 @@ mod tests {
         let saved = Config::parse(&toml::to_string_pretty(&c).unwrap());
         assert!(saved.bar.middle_click_closes);
         assert!(!saved.bar.magnify);
+    }
+
+    #[test]
+    fn playback_room_is_optional_and_only_affects_compact_during_playback() {
+        use super::IdleBudget::*;
+        let mut cfg = Config::parse("[general]\nlimit_ram = true\n");
+        cfg.general.set_idle_budget(Compact);
+        assert_eq!(cfg.general.idle_budget_for(true), Compact);
+        cfg.general.playback_room = true;
+        cfg = Config::parse(&toml::to_string_pretty(&cfg).unwrap());
+        assert_eq!(cfg.general.idle_budget_for(false), Compact);
+        assert_eq!(cfg.general.idle_budget_for(true), Roomy);
+        assert_eq!(cfg.general.idle_budget_for(false), Compact);
+        for choice in [Small, Roomy] {
+            cfg.general.set_idle_budget(choice);
+            assert_eq!(cfg.general.idle_budget_for(true), choice);
+            assert_eq!(cfg.general.idle_budget_for(false), choice);
+        }
     }
 
     #[test]

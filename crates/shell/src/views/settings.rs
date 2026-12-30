@@ -335,7 +335,7 @@ pub fn island_name(i: Island) -> &'static str {
 /// The keys whose settings are on a page.
 fn keys_of(p: Page) -> &'static [&'static str] {
     match p {
-        Page::General => &["general.limit_ram", "general.low_cpu", "general.compact_idle", "general.tile_windows", "general.accent_cursors",
+        Page::General => &["general.limit_ram", "general.low_cpu", "general.compact_idle", "general.playback_room", "general.tile_windows", "general.accent_cursors",
             "general.language",
             "general.size",
             "general.clock",
@@ -529,6 +529,7 @@ fn page_rows(l: &mut List, p: Page) {
 fn general(l: &mut List) {
     let st = l.ui.st;
     let cfg = &st.cfg;
+    if l.find.is_none() { update_row(l); }
     l.section(tr("Basics"));
     let all = smooth_core::i18n::locales();
     let label = smooth_core::i18n::find(&cfg.general.language).map_or(tr("Auto"), |l| l.name());
@@ -560,6 +561,10 @@ fn general(l: &mut List) {
             ("12 MB", budget == Compact, Rc::new(|c| c.general.set_idle_budget(Compact))),
             ("16 MB", budget == Roomy, Rc::new(|c| c.general.set_idle_budget(Roomy))),
         ]);
+        if budget == Compact || l.find.is_some() {
+            l.toggle(super::enhanced::Label::PlaybackRoom.text(), super::enhanced::Label::PlaybackHelp.text(),
+                cfg.general.playback_room, |c| c.general.playback_room ^= true);
+        }
         // Read the existing guard sample without waking it or scheduling repaints.
         if l.find.is_none() {
             let start = super::enhanced::Label::StartMemory.text();
@@ -680,11 +685,95 @@ fn look(l: &mut List) {
 
 /// The choice of the screen that the rest of the page is about, if it is one alone. What is looked for is found among the
 /// settings for all of them.
+/// Fit the Windows virtual desktop in one scale, never stretching a portrait
+/// display. Geometry comes from the existing display-change handler.
+fn display_rects(screens: &[Display], area: Rect) -> Vec<Rect> {
+    let mut bounds = [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY];
+    for d in screens {
+        let [x, y, w, h] = d.area.map(|n| n as f32);
+        bounds[0] = bounds[0].min(x);
+        bounds[1] = bounds[1].min(y);
+        bounds[2] = bounds[2].max(x + w);
+        bounds[3] = bounds[3].max(y + h);
+    }
+    let [left, top, right, bottom] = bounds;
+    let scale = (area.w / (right - left).max(1.)).min(area.h / (bottom - top).max(1.));
+    let ox = area.cx() - (right + left) * scale * 0.5;
+    let oy = area.cy() - (bottom + top) * scale * 0.5;
+    screens.iter().map(|d| {
+        let [x, y, w, h] = d.area.map(|n| n as f32);
+        let r = rect(ox + x * scale, oy + y * scale, w * scale, h * scale);
+        let k = (1. - 6. / r.w.max(r.h).max(1.)).max(0.8);
+        r.center(r.w * k, r.h * k)
+    }).collect()
+}
+
+fn display_map(l: &mut List) {
+    use super::enhanced::Label;
+    let card = l.a.cut_top(182.).inset(0., 3.);
+    if l.dry { return; }
+    let ui = &mut l.ui;
+    let (st, c) = (ui.st, ui.c);
+    let displays = st.choice();
+    ui.plate(card, ROW_RADIUS, c.card);
+    let mut inside = card.inset(14., 9.);
+    let mut head = inside.cut_top(32.);
+    let selected = st.only();
+    let all = tr("All screens");
+    let width = (ui.p.measure(all, 12., 600) + 28.).min(inside.w * 0.4);
+    let button = head.cut_right(width).inset(0., 1.);
+    if selected.is_none() { ui.chosen(button, 10., 0.22); } else { ui.plate(button, 10., c.track); }
+    ui.center(all, button, 12., 600, if selected.is_none() { c.accent } else { c.text });
+    ui.spot(button, all, 10., Act::Only(None)).role = Role::Radio(selected.is_none());
+    head.cut_right(10.);
+    let title = selected.map_or_else(|| Label::DisplayCount.text().replace("{}", &displays.len().to_string()), |d| {
+        let main = if d.primary { format!(" · {}", Label::MainDisplay.text()) } else { String::new() };
+        format!("{} · {} × {}{main}", d.name, d.area[2], d.area[3])
+    });
+    ui.text(&title, head, 13., 600, c.text);
+    inside.cut_top(5.);
+    let bars = st.cfg.bar.bars(&displays.iter().map(|d| d.key.as_str()).collect::<Vec<_>>());
+    let tiles = display_rects(displays, inside);
+    for (index, (d, mut tile)) in displays.iter().zip(tiles).enumerate() {
+        // The surrounding UI mirrors for RTL, the physical desktop does not.
+        if st.rtl { tile = tile.mirror(ui.p.size.0); }
+        let on = selected.is_some_and(|s| s.monitor == d.monitor);
+        let radius = 9_f32.min(tile.w.min(tile.h) * 0.22);
+        ui.plate(tile, radius, c.track);
+        if on { ui.chosen(tile, radius, 0.32); }
+        ui.p.stroke(tile, radius, if on { 2. } else { 1. }, if on { c.accent } else { c.rim.0 });
+        let id = if d.number == 0 { index + 1 } else { d.number };
+        let size = format!("{} × {}", d.area[2], d.area[3]);
+        let label = format!("{} · {} · {}", tr("Screen {}").replace("{}", &id.to_string()), d.name, size);
+        let spot = ui.spot(tile, &label, radius, Act::Only(Some(d.key.clone())));
+        spot.tip = Some(label.clone());
+        spot.role = Role::Radio(on);
+        let show_size = tile.h >= 60. && tile.w > ui.p.measure(&size, 10.5, 500) + 14.;
+        let n = if show_size { tile.offset(0., -8.) } else { tile };
+        if tile.w.min(tile.h) >= 15. {
+            ui.center(&id.to_string(), n, 23_f32.min(tile.h * 0.45).min(tile.w * 0.55), 600, c.text);
+        }
+        if show_size { ui.center(&size, tile.offset(0., 12.), 10.5, 500, c.dim); }
+        if d.primary && tile.w.min(tile.h) >= 36. { ui.p.circle(tile.x + 10., tile.y + 10., 3., c.accent); }
+        if bars.contains(&index) && tile.w.min(tile.h) >= 30. {
+            let edge = st.cfg.bar.edge_on(&d.key);
+            let line = match edge {
+                Edge::Bottom => rect(tile.cx() - tile.w * 0.22, tile.bottom() - 6., tile.w * 0.44, 3.),
+                Edge::Top => rect(tile.cx() - tile.w * 0.22, tile.y + 3., tile.w * 0.44, 3.),
+                _ => {
+                    let left = (edge == Edge::Left) != st.rtl;
+                    rect(if left { tile.x + 3. } else { tile.right() - 6. }, tile.cy() - tile.h * 0.22, 3., tile.h * 0.44)
+                }
+            };
+            ui.p.fill(line, 1.5, c.accent);
+        }
+    }
+}
+
 fn only(l: &mut List) -> Option<String> {
     let st = l.ui.st;
-    if st.choice().is_empty() {
-        return None;
-    }
+    if st.choice().is_empty() { return None; }
+    if l.find.is_none() { display_map(l); }
     let widest = st.choice().iter().map(|d| d.name.as_str()).chain([tr("All screens")]).map(|n| l.ui.p.measure(n, 13.0, 600)).fold(0.0, f32::max);
     l.select(tr("Settings for"), "", st.only().map_or(tr("All screens"), |d| &d.name), widest, Menu::Screens);
     st.only().filter(|_| l.find.is_none()).map(|d| d.key.clone())
@@ -702,8 +791,31 @@ fn has_bar(l: &mut List, key: &str) -> bool {
 }
 fn hiding(l: &mut List, now: Hide, set: impl Fn(Hide) -> Change) {
     let items = [(tr("Never"), Hide::Never), (tr("When in the way"), Hide::Covered), (tr("Always"), Hide::Always)];
-    l.pick(tr("Hide by itself"), tr("Touch the screen edge to bring it back"), &items.map(|(name, h)| (name, now == h, set(h))));
+    let title = match smooth_core::i18n::language_code() {
+        "en" => "Auto-hide taskbar",
+        _ => tr("Hide by itself"),
+    };
+    l.pick(title, tr("Touch the screen edge to bring it back"), &items.map(|(name, h)| (name, now == h, set(h))));
 }
+/// Bar and Islands edit the same per-display overrides.
+fn screen_visibility(l: &mut List, key: String) {
+    use super::enhanced::Label;
+    let bar = &l.ui.st.cfg.bar;
+    let now = bar.hide_on(&key);
+    hiding(l, now, |h| {
+        let key = key.clone();
+        Rc::new(move |c: &mut Config| {
+            // Matching the shared preference restores inheritance.
+            let hide = (h != c.bar.hide).then_some(h);
+            c.bar.on_screen(&key, |s| s.hide = hide);
+        })
+    });
+    let hide_full = bar.hide_in_fullscreen(&key);
+    let toggle = Act::Set(Rc::new(move |c| c.bar.on_screen(&key, |s| s.keep_fullscreen = hide_full)));
+    l.switch(Label::HideFull.text(), Label::HideFullHelp.text(), hide_full, toggle);
+    hiding_note(l, now);
+}
+
 fn hiding_note(l: &mut List, now: Hide) {
     match now {
         Hide::Never => {}
@@ -749,13 +861,7 @@ fn bar(l: &mut List) {
                 (name, cfg.bar.edge_on(&key) == edge, change)
             });
             l.pick(tr("Place on the screen"), "", &options);
-            let (now, all) = (cfg.bar.hide_on(&key), cfg.bar.hide);
-            // What is like on the other screens goes on following them.
-            hiding(l, now, |h| {
-                let key = key.clone();
-                Rc::new(move |c: &mut Config| c.bar.on_screen(&key, |s| s.hide = (h != all).then_some(h)))
-            });
-            hiding_note(l, now);
+            screen_visibility(l, key);
         }
         return;
     }
@@ -780,6 +886,9 @@ fn bar(l: &mut List) {
         l.toggle(super::enhanced::Label::Portrait.text(), "", cfg.bar.reserve_portrait, |c| c.bar.reserve_portrait ^= true);
     }
     hiding_note(l, cfg.bar.hide);
+    if !st.choice().is_empty() {
+        l.note(super::enhanced::Label::FullHint.text());
+    }
     if cfg.bar.hide != Hide::Never || st.choice().iter().any(|d| cfg.bar.hide_on(&d.key) != Hide::Never) {
         l.toggle(tr("Glow at the screen edge"), "", cfg.bar.edge_glow, |c| c.bar.edge_glow ^= true);
         l.toggle(tr("Thin line while hidden"), tr("Shows where the bar comes out, and turns amber when a program wants you"), cfg.bar.line, |c| c.bar.line ^= true);
@@ -809,6 +918,7 @@ fn islands(l: &mut List) {
         if !has_bar(l, &key) {
             return;
         }
+        screen_visibility(l, key.clone());
         l.section(tr("On the bar of this screen"));
         for i in cfg.bar.islands().filter(|i| *i != Island::Pill && (*i != Island::Tray || cfg.bar.has_tray())) {
             let (on, key) = (cfg.bar.is_on(i, &key), key.clone());
@@ -1478,20 +1588,39 @@ fn privacy(l: &mut List) {
     l.button(tr("Settings from a file"), tr("Takes the place of what is set now"), tr("Load…"), Act::LoadSettings);
 }
 
+/// The same verified updater is available even with automatic checks off.
+fn update_row(l: &mut List) {
+    let st = l.ui.st;
+    let u = &st.update;
+    let title = format!("{} · {} {}", smooth_core::APP, tr("Version"), Version::own());
+    let check = super::enhanced::Label::CheckUpdates.text();
+    match (&u.stage, u.newer()) {
+        (Stage::Looking, _) => drop(l.row(&title, tr("Looking for a new version…"), 0.0)),
+        (Stage::Fetching(p), _) => drop(l.row(&title, &format!("{} · {:.0}%", tr("Fetching the new version"), p * 100.0), 0.0)),
+        (Stage::Ready, _) => drop(l.row(&title, tr("Starting it"), 0.0)),
+        (Stage::Failed(e), Some(_)) => l.button(&title, e, tr("Try again"), Act::Open(What::Update)),
+        (Stage::Failed(e), None) => l.button(&title, e, tr("Try again"), Act::LookForUpdate),
+        (Stage::Rest, Some(r)) => {
+            let sub = tr("Smooth {} is here").replace("Smooth", smooth_core::APP).replace("{}", &r.version.to_string());
+            l.button(&title, &sub, tr("Update now"), Act::Update);
+        }
+        (Stage::Rest, None) => {
+            let sub = u.looked.map_or(String::new(), |t| {
+                let last = tr("looked at {}").replace("{}", &st.clock(minutes(t)));
+                format!("{} · {}", tr("This is the newest version"), last)
+            });
+            l.button(&title, &sub, check, Act::LookForUpdate);
+        }
+    }
+}
+
 fn about(l: &mut List) {
     let st = l.ui.st;
     let cfg = &st.cfg;
     l.section(smooth_core::APP);
-    let u = &st.update;
-    let title = format!("{} {}", tr("Version"), Version::own());
-    let last = || u.looked.map_or(String::new(), |t| tr("looked at {}").replace("{}", &st.clock(minutes(t))));
-    match (&u.stage, u.newer()) {
-        (Stage::Fetching(_) | Stage::Ready, _) => drop(l.row(&title, tr("Fetching the new version"), 0.0)),
-        (_, Some(r)) => l.button(&title, &tr("Smooth {} is here").replace("Smooth", smooth_core::APP).replace("{}", &r.version.to_string()), tr("See what is new"), Act::Open(What::Update)),
-        (Stage::Looking, _) => drop(l.row(&title, tr("Looking for a new version…"), 0.0)),
-        (Stage::Failed(e), _) => l.button(&title, e, tr("Look again"), Act::LookForUpdate),
-        (Stage::Rest, None) if u.looked.is_some() => l.button(&title, &format!("{} · {}", tr("This is the newest version"), last()), tr("Look again"), Act::LookForUpdate),
-        (Stage::Rest, None) => l.button(&title, "", tr("Look for a new one"), Act::LookForUpdate),
+    update_row(l);
+    if st.update.newer().is_some() && !st.update.busy() {
+        l.button(tr("See what is new"), "", tr("See what is new"), Act::Open(What::Update));
     }
     l.toggle("Install updates when idle", "Check release size and checksum, then restart after 90 seconds idle",cfg.general.auto_install,|c|{c.general.auto_install^=true;if c.general.auto_install{c.general.updates=true;}});
     l.toggle(tr("Look for new versions"), tr("Asks GitHub a few times a day; nothing is installed by itself"), cfg.general.updates, |c| c.general.updates ^= true);
@@ -1551,6 +1680,86 @@ fn short_url(u: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn monitor_map_keeps_physical_order_and_selects_the_right_device() {
+        use crate::ui::tests::{screen, state, Easel};
+        let mut st = state();
+        st.cfg.bar.all_screens = true;
+        st.displays = [(1,[0,0,1920,1080]), (2,[-1680,30,1680,1050]), (3,[1920,-260,900,1600])].map(|(id,area)| Display {
+            monitor:id, number:id as usize, key:format!("d{id}"), primary:id==1, name:format!("Panel {id}"), area,
+        }).to_vec();
+        let rects = display_rects(&st.displays, rect(0.,0.,540.,125.));
+        assert!(rects[1].right() < rects[0].x && rects[0].right() < rects[2].x);
+        assert!(rects[2].y < rects[0].y && (rects[2].w / rects[2].h - 900./1600_f32).abs() < 0.001);
+        let easel = Easel::new();
+        for rtl in [false, true] {
+            st.rtl = rtl;
+            for page in [Page::Bar, Page::Islands] {
+                let out = easel.draw(&st, screen(1080.), (600., 1000.), |ui| body(ui, page));
+                let x = |id: &str| out.spots.iter().find(|s| matches!(&s.act, Act::Only(Some(key)) if key == id)).unwrap().r.x;
+                assert!(x("d2") < x("d1") && x("d1") < x("d3"));
+                assert!(out.spots.iter().any(|s| matches!(s.act, Act::Only(None))));
+            }
+        }
+    }
+    #[test]
+    fn islands_and_bar_share_independent_visibility_controls() {
+        use crate::ui::tests::{screen, state, Easel};
+        use super::super::enhanced::Label;
+        let mut st = state();
+        st.cfg.bar.all_screens = true;
+        st.cfg.bar.hide = Hide::Never;
+        st.displays = [(1, [0, 0, 1920, 1080]), (2, [1920, -260, 900, 1600])].map(|(id, area)| Display {
+            monitor: id, number: id as usize, key: format!("d{id}"), primary: id == 1, name: format!("Panel {id}"), area,
+        }).to_vec();
+        st.only = Some("d2".into());
+        let easel = Easel::new();
+        for (page, choice, expected) in [
+            (Page::Islands, tr("Always"), Hide::Always),
+            (Page::Bar, tr("When in the way"), Hide::Covered),
+            (Page::Islands, tr("Never"), Hide::Never),
+        ] {
+            let out = easel.draw(&st, screen(1080.), (600., 1000.), |ui| body(ui, page));
+            let action = |label: &str| out.spots.iter().find_map(|spot| match &spot.act {
+                Act::Set(f) if spot.label == label => Some(f.clone()),
+                _ => None,
+            }).unwrap_or_else(|| panic!("missing {label}"));
+            let before = st.cfg.bar.hide_in_fullscreen("d2");
+            action(choice)(&mut st.cfg);
+            assert_eq!(st.cfg.bar.hide_on("d2"), expected);
+            assert_eq!(st.cfg.bar.hide_in_fullscreen("d2"), before);
+            action(Label::HideFull.text())(&mut st.cfg);
+            assert_eq!(st.cfg.bar.hide_in_fullscreen("d2"), !before);
+            assert_eq!(st.cfg.bar.hide_on("d2"), expected);
+            assert!(st.cfg.bar.hide_in_fullscreen("d1"));
+            assert_eq!(st.cfg.bar.hide_on("d1"), Hide::Never);
+        }
+    }
+
+    #[test]
+    fn manual_update_is_available_without_background_checks() {
+        use crate::ui::tests::{screen, state, Easel};
+        use smooth_core::release::Release;
+        let mut st = state();
+        st.cfg.general.updates = false;
+        let easel = Easel::new();
+        let ctx = screen(1080.);
+        let render = |st: &State, page| easel.draw(st, ctx, (680., 1400.), |ui| body(ui, page));
+        for page in [Page::General, Page::About] {
+            st.update = Default::default();
+            assert!(render(&st, page).spots.iter().any(|s| matches!(s.act, Act::LookForUpdate)));
+            st.update.stage = Stage::Looking;
+            assert!(!render(&st, page).spots.iter().any(|s| matches!(s.act, Act::LookForUpdate | Act::Update)));
+            st.update.stage = Stage::Rest;
+            st.update.looked = Some(0);
+            st.update.release = Some(Release { version: Version::own(), notes: vec![], size: 1, sum: String::new(), url: String::new(), page: String::new() });
+            assert!(render(&st, page).spots.iter().any(|s| matches!(s.act, Act::LookForUpdate)));
+            st.update.release.as_mut().unwrap().version = Version(999,0,0);
+            assert!(render(&st, page).spots.iter().any(|s| matches!(s.act, Act::Update)));
+            st.update.stage = Stage::Fetching(0.5);
+            assert!(!render(&st, page).spots.iter().any(|s| matches!(s.act, Act::LookForUpdate | Act::Update)));
+        }
+    }
     #[test]
     fn every_setting_is_on_one_page_or_stays_when_all_start_over() {
         // What people have put together themselves, or what is not on a page at all.
