@@ -202,6 +202,10 @@ fn items(st: &State, ctx: Ctx, m: &Menu) -> Vec<Option<Item>> {
             }
             v
         }
+        Menu::PrayerMethod => smooth_core::prayer::Method::ALL.iter().map(|&method| {
+            let act = Act::Set(std::rc::Rc::new(move |c: &mut Config| c.prayer.method=method));
+            i(if st.cfg.prayer.method==method {g::CHECK}else{NONE},tr(method.title()),act)
+        }).collect(),
         Menu::Language => {
             let now = st.cfg.general.language.as_str();
             let line = |code: &str, label: &str| {
@@ -417,6 +421,7 @@ fn scrolls(m: &Menu) -> bool {
 /// The languages are read down one column after the other, so that all of them are seen at once.
 fn columns(m: &Menu) -> usize {
     match m {
+        Menu::PrayerMethod => 2,
         Menu::Language => 3,
         _ => 1,
     }

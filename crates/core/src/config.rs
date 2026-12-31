@@ -227,6 +227,7 @@ pub enum Island {
     Tray,
     Desktops,
     ShowDesktop,
+    Awqat,
 }
 
 impl Island {
@@ -246,6 +247,7 @@ impl Island {
         Island::Tray,
         Island::Desktops,
         Island::ShowDesktop,
+        Island::Awqat,
     ];
     /// Those that measure the computer.
     pub fn meter(self) -> bool {
@@ -327,6 +329,7 @@ pub struct Config {
     pub pill: PillCfg,
     pub home: Home,
     pub weather: WeatherCfg,
+    pub prayer: crate::prayer::Settings,
     pub search: SearchCfg,
     pub alerts: Alerts,
     pub games: Games,
@@ -1536,6 +1539,7 @@ impl Config {
             pill: section(&t, "pill"),
             home: section(&t, "home"),
             weather: section(&t, "weather"),
+            prayer: section(&t, "prayer"),
             search: section(&t, "search"),
             alerts: section(&t, "alerts"),
             games: section(&t, "games"),

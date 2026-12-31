@@ -1,5 +1,20 @@
 # Enhanced releases
 
+## Smooth Enhanced 0.7.10
+
+### Prayer times on your taskbar
+
+Open **Settings → Prayer times**. Choose your city and calculation method, then enable **Show on the taskbar**. Click the next prayer for the full schedule. Smooth calculates times locally in Rust in the selected city's time zone. No separate prayer app is required.
+
+- Choose from 12 presets or enter custom angles. Adjust Asr, high-latitude rules, individual times and reminders. Compare the results with your local mosque, especially when times are estimated.
+- City searches go to [Open-Meteo](https://open-meteo.com/en/docs/geocoding-api). To set a location offline, enter latitude, longitude and an IANA time zone in the City field, for example **3.14, 101.69, Asia/Kuala_Lumpur**.
+- Choose **Widget language → العربية** for Arabic prayer names and a right-to-left schedule. Eastern Arabic digits are optional. Choose Automatic to follow Smooth.
+
+### Language and calls
+
+- **Settings → General → Language** offers 40 interface languages. More display, glass, update, prayer and call controls now follow that choice. Some advanced descriptions still use English. English settings names remain searchable.
+- Use **Call controls** to mute, deafen or disconnect through Discord's desktop controls. These actions require Discord to expose the corresponding English accessibility labels. Windows audio controls are separate and affect other apps.
+
 ## Smooth Enhanced 0.7.9
 
 ### Volume and brightness

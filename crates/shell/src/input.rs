@@ -1514,6 +1514,12 @@ impl App {
             }
             Field::Desk(0) => self.st.desk.page=0,
             Field::Desk(2|4) => {self.st.desk.changed=!self.st.draft(Field::Desk(2)).trim().is_empty();self.later(Tick::NoteSave,900);}
+            Field::PrayerTown => {
+                crate::jobs::PRAYER_CITY.next();
+                self.st.awqat.sites.clear();
+                self.st.awqat.finding = self.st.draft(Field::PrayerTown).trim().chars().count()>=2;
+                self.later(Tick::PrayerTowns, 350);
+            }
             Field::Town => self.later(Tick::Towns, 350),
             Field::Filter => self.filter_switcher(),
             Field::Clips => self.first_clip(),

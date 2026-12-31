@@ -363,7 +363,6 @@ impl Locale {
     pub fn words(&self) -> &Words {
         &self.head().words
     }
-    #[cfg(test)]
     pub fn text(&self, en: &'static str) -> &'static str {
         self.texts().one.get(en).copied().unwrap_or(en)
     }

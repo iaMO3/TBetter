@@ -24,6 +24,10 @@ pub fn town_names(typed: &str) -> Vec<String> {
 /// Open-Meteo's geocoding answer: every town of that name, so the user can pick. Its order puts any county seat before
 /// a larger town, and dams and hills are in it as well. Here real places come first, those with just this name, by size.
 pub fn towns(json: &str, typed: &str) -> Vec<Town> {
+    located_towns(json, typed).into_iter().map(|(t,_)| t).collect()
+}
+
+pub fn located_towns(json: &str, typed: &str) -> Vec<(Town,String)> {
     use crate::search::plain;
     let v: Value = serde_json::from_str(json).unwrap_or_default();
     let s = |x: &Value, k: &str| x.get(k).and_then(Value::as_str).unwrap_or("").to_string();
@@ -37,7 +41,7 @@ pub fn towns(json: &str, typed: &str) -> Vec<Town> {
             let town = Town { name: s(t, "name"), region, lat: t["latitude"].as_f64()?, lon: t["longitude"].as_f64()? };
             let kind = s(t, "feature_code");
             let place = kind.is_empty() || kind.starts_with("PPL");
-            Some(((!place, plain(&town.name) != name, std::cmp::Reverse(t["population"].as_u64().unwrap_or(0))), town))
+            Some(((!place, plain(&town.name) != name, std::cmp::Reverse(t["population"].as_u64().unwrap_or(0))), (town,s(t,"timezone"))))
         })
         .collect();
     all.sort_by_key(|t| t.0);

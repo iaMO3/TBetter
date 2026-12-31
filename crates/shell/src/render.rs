@@ -99,6 +99,16 @@ pub fn run(args: &[String]) -> Result<()> {
             eprintln!("unknown view: {name}");
             std::process::exit(2);
         };
+        if name == "calls" {
+            if let Some(icon) = val("discord-icon") {
+                st.in_use.microphone = vec![icon.to_owned()];
+            }
+            if let Some(v) = st.desk.discord.voice.as_mut() {
+                v.muted = Some(has("muted") || has("deafened"));
+                v.deaf = Some(has("deafened"));
+                if has("offline") { *v = Default::default(); }
+            }
+        }
         let open = val("open").and_then(|name| pick(&mut st, name)).and_then(|v| v.into_iter().next()).filter(|w| !matches!(w, What::Island(_)));
         // The pill is as wide as before somebody pointed at it.
         if let Some(k) = st.keys.take() {
@@ -143,6 +153,17 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
     let page = |s: &str| Page::ALL.into_iter().find(|p| format!("{p:?}").to_lowercase() == s);
     let island = |s: &str| Island::ALL.iter().copied().find(|i| format!("{i:?}").to_lowercase() == s);
     Some(vec![match name {
+        "awqat" | "awqat-ar" | "prayer-panel" | "prayer-ar" | "prayer-settings" => {
+            st.cfg.bar.order = vec![Island::Awqat];
+            st.cfg.bar.left.clear();
+            st.cfg.bar.right.clear();
+            crate::awqat::demo(st,name.ends_with("-ar"));
+            return Some(vec![match name {
+                "prayer-panel" | "prayer-ar" => What::Widget(Island::Awqat),
+                "prayer-settings" => What::Settings(Page::Prayer),
+                _ => What::Island(Island::Awqat)
+            }]);
+        }
         "bar" => return Some(vec![]),
         "tools"|"spaces"|"calculator"|"looks"|"notes-demo"|"free"|"inbox"|"phone"|"calls"|"downloads"=>{
           use crate::desk::Tool::*;
@@ -160,6 +181,10 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             _=>vec![]
           }.into_iter().map(String::from).collect();
           if name=="phone"{st.desk.response.demo_phone();}
+          if name=="calls"{
+              st.desk.discord.voice=Some(crate::discord::Voice {window:1,muted:Some(false),deaf:Some(false),leave:true});
+              st.in_use.microphone.push("Discord.exe".into());
+          }
           What::Desk(match name{"spaces"=>Spaces,"calculator"=>Calc,"looks"=>Looks,"notes-demo"=>Notes,"free"=>Agenda,"inbox"=>Mail,"phone"=>Phone,"calls"=>Calls,"downloads"=>Transfers,_=>Hub})
         }
         "local-ai-settings" | "local-codex" => {

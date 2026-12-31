@@ -149,6 +149,7 @@ pub enum Tick {
     Files,
     SearchRest,
     Towns,
+    PrayerTowns,
     Rescan,
     /// Switch night light, once the clicks have stopped.
     Night,
@@ -996,7 +997,7 @@ impl App {
                 let _ = self.to.stats.send(None);
             }
         }
-        if !(self.st.cfg.bar.status.clock && self.st.cfg.status.seconds && self.st.cfg.status.shows(Symbol::Clock) && self.shows(|i| i == Island::Status)) {
+        if self.panel() != Some(&What::Widget(Island::Awqat)) && !(self.st.cfg.bar.status.clock && self.st.cfg.status.seconds && self.st.cfg.status.shows(Symbol::Clock) && self.shows(|i| i == Island::Status)) {
             self.cancel(Tick::Clock);
         } else if !self.waiting(Tick::Clock) {
             self.after(Tick::Clock, 0);
@@ -1112,6 +1113,7 @@ impl App {
             Tick::NoteSave => self.auto_note(),
             Tick::StartGroup => self.arm_start_group(),
             Tick::Minute => {
+                self.prayer_tick();
                 if self.at_rest() {
                     self.idle_pressure.before_burst(self.st.idle_budget());
                 }
@@ -1135,6 +1137,7 @@ impl App {
             }
             Tick::Clock => {
                 self.st.now = util::local_now();
+                if self.panel() == Some(&What::Widget(Island::Awqat)) { self.st.awqat.now = util::now(); }
                 self.dirty |= topic::SECOND;
                 // Right when the second changes, or the clock would now and then skip one.
                 let into = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_millis());
@@ -1380,6 +1383,7 @@ impl App {
                     jobs::files(&self.link, q, self.st.cfg.search.everything);
                 }
             }
+            Tick::PrayerTowns => self.prayer_search(),
             Tick::Towns => {
                 let q = self.st.draft(Field::Town).trim().to_string();
                 if q.chars().count() >= 2 {
@@ -2105,6 +2109,15 @@ impl App {
             Msg::Notes(e) => self.notes(e),
             Msg::Tray(e) => self.tray(e),
             Msg::Desk(response) => self.desk_result(response),
+            Msg::Discord(u) => self.discord_result(u),
+            Msg::PrayerSites(turn, sites) => {
+                if jobs::PRAYER_CITY.counts(turn) {
+                    st.awqat.sites = sites;
+                    st.awqat.finding = false;
+                    self.dirty |= topic::VIEW;
+                }
+            }
+            Msg::Prayers(turn, table) => self.prayer_result(turn,table),
             Msg::LoadPhoto(path)=>self.load_photo(path),
             Msg::Ring(response)=>self.ring_result(response),
             Msg::ThemePhoto(path,pixels)=>{
@@ -3504,6 +3517,11 @@ impl App {
             }
             What::Update if self.st.update.release.is_none() => self.look_for_update(),
             What::Weather => self.st.forecast = 0,
+            What::Widget(Island::Awqat) => {
+                self.st.awqat.day=0;
+                self.st.awqat.now=util::now();
+                self.prayer_tick();
+            }
             What::Widget(Island::Wallpaper) => jobs::wallpapers(&self.link),
             What::Widget(Island::Ai) => self.after(Tick::Limits, 0),
             What::Widget(Island::ScreenTime) => {
@@ -3531,6 +3549,7 @@ impl App {
         if self.panel()==Some(&What::Desk(crate::desk::Tool::Notes)){self.finish_note();}
         self.cancel(Tick::NoteSave);
         self.cancel(Tick::DeskRefresh);
+        self.st.desk.discord = Default::default();
         self.st.desk.generation+=1;
         self.st.desk.response=Default::default();
         self.st.desk.notes=vec![];
@@ -4416,6 +4435,13 @@ impl App {
             self.after(Tick::Restyle, 0);
         }
         self.start_cache.page = None;
+        let (a,b)=(&now.prayer,&was.prayer);
+        if a.site!=b.site || a.method!=b.method || a.hanafi!=b.hanafi || a.latitude!=b.latitude || a.angles!=b.angles || a.adjustment!=b.adjustment || a.ramadan!=b.ramadan
+            || now.bar.zone(Island::Awqat).is_some() != was.bar.zone(Island::Awqat).is_some() {
+            self.reset_prayers();
+        } else if a!=b || now.general.clock!=was.general.clock || now.general.language!=was.general.language {
+            self.prayer_tick();
+        }
         if now.bar.zone(Island::Wallpaper).is_some() && was.bar.zone(Island::Wallpaper).is_none() {
             self.wallpaper();
         }

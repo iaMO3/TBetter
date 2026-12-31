@@ -305,6 +305,11 @@ impl App {
                 self.activate_window(h);
             }
             Act::ShowDesktop => self.show_desktop(),
+            Act::PrayerSite(site) => self.choose_prayer_site(site),
+            Act::PrayerDay(day) => {
+                self.st.awqat.day=day.clamp(-1,1);
+                self.dirty |= crate::views::topic::VIEW;
+            }
             Act::Desktop(n) if n == self.st.desks.shown => self.at_desks(desks::task_view),
             Act::Desktop(n) => self.next_desk(n as isize - self.st.desks.shown as isize),
             Act::NewDesktop => self.at_desks(desks::add),
@@ -1088,6 +1093,9 @@ impl App {
                 self.st.wifi_show = false;
                 self.set_field(None);
                 self.dirty |= topic::VIEW;
+            }
+            Field::PrayerTown => {
+                if let Some(site)=self.st.awqat.sites.first().cloned(){self.choose_prayer_site(site);}
             }
             Field::Town => {
                 if let Some(t) = self.st.towns.first().cloned() {

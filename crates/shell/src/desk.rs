@@ -89,12 +89,14 @@ pub enum Action {
     Fetch(Request),
     Forget,
     Mic,
+    Discord(crate::discord::Command),
     Input(String),
     Refresh,
 }
 use Action::*;
 #[derive(Default)]
 pub struct Data {
+    pub discord: crate::discord::Panel,
     pub spaces: Vec<Space>,
     pub quiet: bool,
     pub last: Vec<Place>,
@@ -301,9 +303,9 @@ pub fn draw(ui: &mut Ui, t: Tool) {
     if t != Hub {
         go(ui, head.cut_left(85.), "‹ Tools", What::Desk(Hub));
     }
-    ui.text(t.name(), head.inset(8., 0.), 21., 600, c.text);
+    ui.text(smooth_core::i18n::tr(t.name()), head.inset(8., 0.), 21., 600, c.text);
     let foot = a.cut_bottom(32.);
-    text(ui, foot, if d.busy { "Working…" } else { &d.info });
+    if t != Calls { text(ui, foot, if d.busy { "Working…" } else { &d.info }); }
     a.cut_top(8.);
     match t {
         Hub => {
@@ -326,9 +328,13 @@ pub fn draw(ui: &mut Ui, t: Tool) {
                         Calls => g::MIC,
                         _ => g::BRUSH,
                     };
-                    ui.p.icon(glyph, r.center(33., 33.).offset(0., -14.), 23., c.accent);
-                    ui.center(tool.name(), r.center(r.w - 4., 22.).offset(0., 19.), 14., 600, c.text);
-                    ui.spot(r, tool.name(), 16., Act::Open(What::Desk(tool)));
+                    if tool == Calls {
+                        crate::discord::logo(ui, r.center(29., 29.).offset(0., -14.));
+                    } else {
+                        ui.p.icon(glyph, r.center(33., 33.).offset(0., -14.), 23., c.accent);
+                    }
+                    ui.center(smooth_core::i18n::tr(tool.name()), r.center(r.w - 4., 22.).offset(0., 19.), 14., 600, c.text);
+                    ui.spot(r, smooth_core::i18n::tr(tool.name()), 16., Act::Open(What::Desk(tool)));
                 }
             }
             let mut row = a.cut_top(50.);
@@ -351,7 +357,7 @@ pub fn draw(ui: &mut Ui, t: Tool) {
                 let mut row = a.cut_top(47.);
                 let width = row.w / 3.;
                 for &tool in chunk {
-                    ui.toggle(row.cut_left(width).inset(3., 2.), 9., 11., tool.enabled(st), tool.name(), Act::Desk(Visible(tool)));
+                    ui.toggle(row.cut_left(width).inset(3., 2.), 9., 11., tool.enabled(st), smooth_core::i18n::tr(tool.name()), Act::Desk(Visible(tool)));
                 }
             }
             text(ui, a.cut_top(34.), "Optional features · Online lyrics shares track details when you open Lyrics");
@@ -535,29 +541,7 @@ pub fn draw(ui: &mut Ui, t: Tool) {
             }
             go(ui, row, "Appearance settings", What::Settings(crate::state::Page::Look));
         }
-        Calls => {
-            text(ui, a.cut_top(40.), "Microphone in use");
-            for name in st.in_use.microphone.iter().take(4) {
-                text(ui, a.cut_top(30.), &util::file_stem(name));
-            }
-            if st.in_use.microphone.is_empty() {
-                text(ui, a.cut_top(35.), "No microphone activity detected.");
-            }
-            let mut row = a.cut_top(55.);
-            button(ui, row.cut_left(row.w * 0.38), "Toggle communications mic", Mic);
-            ui.button(row.cut_left(130.).inset(3., 3.), None, "Mute sound", Kind::Normal, Act::Mute);
-            go(ui, row, "Output and app volumes", What::Quick(Quick::Sound));
-            text(ui, a.cut_top(29.), "Windows microphone · also affects other apps");
-            let off = pager(ui, a.cut_bottom(40.), st.sound.inputs.len(), 3);
-            for dev in st.sound.inputs.iter().skip(off).take(3) {
-                ui.button(a.cut_top(42.).inset(3., 3.), None, &dev.name, if st.sound.input == dev.id { Kind::Primary } else { Kind::Normal }, Act::Desk(Input(dev.id.clone())));
-            }
-            if let Some(w) = st.wins.iter().find(|w| util::file_stem(&w.exe).eq_ignore_ascii_case("discord")) {
-                let mut row = a.cut_top(50.);
-                ui.button(row.cut_left(row.w / 2.).inset(3., 3.), None, "Open Discord", Kind::Primary, Act::Window(w.hwnd));
-                button(ui, row, "Disconnect call", Fetch(Request::Leave(w.hwnd)));
-            }
-        }
+        Calls => crate::discord::draw(ui, a, foot),
         _ => net::draw(ui, a, t),
     }
 }
@@ -681,6 +665,7 @@ impl App {
         self.st.desk.name_slot = None;
         self.st.desk.info.clear();
         self.st.desk.generation += 1;
+        self.st.desk.discord = Default::default();
         self.st.drafts.remove(&Field::Desk(9));
         self.st.desk.response = Response::default();
         match t {
@@ -712,6 +697,7 @@ impl App {
                 self.st.day = self.st.today();
                 self.set_field(Some(Field::Agenda));
             }
+            Calls => self.watch_discord(),
             Transfers => self.desk_action(Fetch(Request::Downloads)),
             Mail => net::prefill(&mut self.st),
             Phone => self.desk_action(Fetch(Request::Phones)),
@@ -987,6 +973,7 @@ impl App {
             Input(id) => {
                 let _ = self.to.audio.send(audio::Cmd::Device(id));
             }
+            Discord(cmd) => self.discord_click(cmd),
             Mic => {
                 let _ = self.to.audio.send(audio::Cmd::ToggleMic);
             }

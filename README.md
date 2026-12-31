@@ -1,7 +1,7 @@
 <p align="center"><a href="https://iamo3.github.io/Smooth-Enhanced/"><img src="docs/assets/overview.jpg" width="100%" alt="Smooth Enhanced. A floating glass dock with media, apps and quick settings on Windows 11."></a></p>
 
 <p align="center">
-  <a href="https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.9/smooth.exe"><b>Download for Windows x64</b></a>　·　
+  <a href="https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.10/smooth.exe"><b>Download for Windows x64</b></a>　·　
   <a href="https://iamo3.github.io/Smooth-Enhanced/">Explore the website</a>　·　
   <a href="https://iamo3.github.io/Smooth-Enhanced/assets/launch.mp4">Watch the launch film</a>　·　
   <a href="https://iamo3.github.io/Smooth-Enhanced/#studio">Try the design gallery</a>
@@ -11,9 +11,24 @@
 
 A Windows 11 shell written in Rust. Keep Start, media, quick settings and your running apps on a floating dock, with live glass that follows what’s behind it. Use it across landscape and portrait screens while Windows handles resizing and snapping.
 
-**v0.7.9** is an experimental, unsigned x64 release. This independent fork builds on [Smooth by fursonek and contributors](https://github.com/fursonek/smooth). It shares Smooth’s settings directory and installation path. Back up `%LOCALAPPDATA%\Smooth` and quit any other copy before switching.
+**v0.7.10** is an experimental, unsigned x64 release. This independent fork builds on [Smooth by fursonek and contributors](https://github.com/fursonek/smooth). It shares Smooth’s settings directory and installation path. Back up `%LOCALAPPDATA%\Smooth` and quit any other copy before switching.
 
-## New in 0.7.9
+## New in 0.7.10
+
+### Prayer times on your taskbar
+
+Open **Settings → Prayer times**. Choose your city and calculation method, then enable **Show on the taskbar**. Click the next prayer for the full schedule. Smooth calculates times locally in Rust in the selected city's time zone. No separate prayer app is required.
+
+- Choose from 12 presets or enter custom angles. Adjust Asr, high-latitude rules, individual times and reminders. Compare the results with your local mosque, especially when times are estimated.
+- City searches go to [Open-Meteo](https://open-meteo.com/en/docs/geocoding-api). To set a location offline, enter latitude, longitude and an IANA time zone in the City field, for example **3.14, 101.69, Asia/Kuala_Lumpur**.
+- Choose **Widget language → العربية** for Arabic prayer names and a right-to-left schedule. Eastern Arabic digits are optional. Choose Automatic to follow Smooth.
+
+### Language and calls
+
+- **Settings → General → Language** offers 40 interface languages. More display, glass, update, prayer and call controls now follow that choice. Some advanced descriptions still use English. English settings names remain searchable.
+- Use **Call controls** to mute, deafen or disconnect through Discord's desktop controls. These actions require Discord to expose the corresponding English accessibility labels. Windows audio controls are separate and affect other apps.
+
+### Also available since 0.7.9
 
 **Volume and brightness** now have a dedicated percentage beside each slider. If your PC already has a saved profile, turn on **Settings → Quick settings → Show percentages**. New profiles show them automatically.
 
@@ -26,7 +41,7 @@ A Windows 11 shell written in Rust. Keep Start, media, quick settings and your r
 |:---:|:---:|:---:|
 | ![Apps grouped in Start](docs/assets/v077/start-folder.png) | ![Bar position and auto-hide controls](docs/assets/v077/settings-bar.png) | ![Screenshot and text history](docs/assets/v077/clips-picture.png) |
 
-[Explore seven app previews](https://iamo3.github.io/Smooth-Enhanced/#new) · [Release notes](https://github.com/iaMO3/Smooth-Enhanced/releases/tag/v0.7.9) · [Installation guide](https://iamo3.github.io/Smooth-Enhanced/guide.html)
+[Explore eight app previews](https://iamo3.github.io/Smooth-Enhanced/#new) · [Release notes](https://github.com/iaMO3/Smooth-Enhanced/releases/tag/v0.7.10) · [Installation guide](https://iamo3.github.io/Smooth-Enhanced/guide.html)
 
 ### Performance on three displays · 0.7.6 and 0.7.7
 
@@ -159,13 +174,13 @@ The gallery offers 61 glass finishes and eight accent presets. Apply a finish gl
 
 - **Mail** reads up to 15 recent sender and subject headers on request. Use an IMAPS provider with app-password support on port 993 and Windows curl with IMAPS. Only enter a server you trust. Gmail, iCloud and Yahoo have host presets. The address and host are stored in local settings. The password is saved to Windows Credential Manager. Choose **Forget** to remove the saved account. Select a header for a limited plain-text preview. Rich mail may appear incomplete. OAuth-only accounts, composing and sending mail are unsupported.
 - **Phone** needs [KDE Connect](https://kdeconnect.kde.org/download.html), a paired Android device and its command-line tools. Pair on your trusted network. KDE Connect handles incoming files. Share a file by full path or paste text and choose Send text. Notification actions, including quick replies, require qdbus and compatible actions from the phone app. Text passed to helper programs may be visible to local process monitors. Avoid sending secrets through these controls.
-- **Call controls** use Windows microphone activity. The mic and speaker controls affect Windows audio. To disconnect, Discord must expose an English disconnect button through Windows accessibility. Use Discord directly if that action is unavailable.
+- **Call controls** separate Discord voice actions from Windows audio. Unavailable Discord actions stay disabled.
 
 
 
 ## Try it first
 
-1. Download [smooth.exe](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.9/smooth.exe) and the [SHA-256 checksum](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.9/SHA256SUMS.txt).
+1. Download [smooth.exe](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.10/smooth.exe) and the [SHA-256 checksum](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.10/SHA256SUMS.txt).
 2. In the download folder, open PowerShell. Compare the hash to the release checksum, then run the preview.
 
 ```powershell

@@ -232,6 +232,10 @@ fn detail(st: &State, i: Island, monitor: isize) -> String {
                 .collect();
             all.join(comma())
         }
+        Island::Awqat => {
+            let (title, time) = st.awqat.labels(&st.cfg.prayer);
+            format!("{title} · {time}")
+        }
         Island::ScreenTime => span(st.screen.total(Date::of(st.now))),
         Island::Pill if st.pill(monitor) == Pill::Idle => match &st.weather {
             Some(w) if st.cfg.pill.at_rest == AtRest::Weather => degrees(st, w.temp) + comma() + super::widgets::sky_name(w.sky),
@@ -269,6 +273,8 @@ fn whole(st: &State, i: Island, monitor: isize) -> Option<(String, Act)> {
         Island::Github => w("GitHub"),
         Island::ScreenTime => w("Screen time"),
         Island::Wallpaper => w("Wallpaper"),
+        Island::Awqat if !st.cfg.prayer.ready() || st.awqat.failed => Some((tr(crate::awqat::NAME).into(), Act::Open(What::Settings(Page::Prayer)))),
+        Island::Awqat => w(crate::awqat::NAME),
         Island::ShowDesktop => Some((super::settings::island_name(i).into(), Act::ShowDesktop)),
         Island::Status | Island::Apps | Island::Tray | Island::Desktops => None,
     }
@@ -1108,6 +1114,20 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 return;
             }
         }
+        Island::Awqat => {
+            let (name, time) = st.awqat.labels(&st.cfg.prayer);
+            if f.down {
+                f.text(name, 12., 600, c.text);
+                f.text(time, 12., 500, c.dim);
+            } else {
+                let width = f.wide(name, 13., 600).max(f.wide(time, 12., 500)).ceil().clamp(45., 150.) + 4.;
+                f.add(width, |ui, mut r| {
+                    let first = r.cut_top(r.h / 2.);
+                    ui.center(name, first.offset(0., 1.), 13., 600, c.text);
+                    ui.center(time, r.offset(0., -1.), 12., 500, c.dim);
+                });
+            }
+        }
         // The week is a line below the number.
         Island::Github if f.down => {
             let (today, week) = week(st, day);
@@ -1448,12 +1468,16 @@ fn says(f: &mut Flow, st: &State, ctx: Ctx, what: Pill, wide: f32) {
     let c = f.c;
     match what {
         Pill::Call => {
-            f.gap(16.);
-            f.add(30.,|ui,r|{ui.p.icon(g::MIC,r,16.,c.good);ui.spot(r,"Toggle communications mic",10.,Act::Desk(crate::desk::Action::Mic));});
-            f.add(30.,|ui,r|{ui.p.icon(volume_glyph(st),r,16.,c.text);ui.spot(r,"Mute sound",10.,Act::Mute);});
-            f.gap(9.);
-            f.text("Discord",13.,600,c.text);
-            f.gap(16.);
+            use crate::discord::{self, Command};
+            f.gap(12.);
+            f.add(26., |ui, r| discord::logo(ui, r.center(21.,21.)));
+            f.gap(4.);
+            f.text("Discord", 13., 600, c.text);
+            f.gap(6.);
+            for cmd in [Command::Mic, Command::Deafen] {
+                f.add(32., |ui,r| discord::shortcut(ui,r,cmd));
+            }
+            f.gap(8.);
         }
         Pill::Downloads=>{
             let downloads=&st.desk.ring;
@@ -1750,7 +1774,7 @@ fn brief(f: &mut Flow, st: &State, what: Pill) {
     };
     let sign = |f: &mut Flow, glyph: char| f.add(PILL_H, |ui, r| ui.p.icon(glyph, r, 17.0, c.dim));
     match what {
-        Pill::Call => sign(f, g::MIC),
+        Pill::Call => f.add(PILL_H, |ui,r| crate::discord::logo(ui, r.center(22.,22.))),
         Pill::Downloads => level(f, g::DOWNLOAD, st.desk.ring.frac),
         Pill::Idle => match (st.cfg.pill.at_rest, &st.weather) {
             (AtRest::Weather, Some(w)) => {

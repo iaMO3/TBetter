@@ -1,11 +1,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod acts;
+mod awqat;
 mod app;
 mod ai_focus;
 mod ask;
 mod clips;
 mod classic;
 mod desk;
+mod discord;
 mod workspaces;
 mod connections;
 mod cursors;

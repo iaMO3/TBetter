@@ -794,6 +794,13 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 LRESULT(0)
             }
             WM_CLOSE => {
+                // A WinUI widget attached to our proxy would otherwise be
+                // destroyed with it and lose its schedule until manually shown.
+                if let (Some(bar), Ok(child)) = (explorer(), FindWindowExW(Some(h), None, w!("AwqatSalaatWidgetWinRT"), w!("WidgetHost"))) {
+                    if crate::util::process_path(crate::wins::pid(child)).is_some_and(|path| path.to_ascii_lowercase().ends_with(r"\awqatsalaat.winui.exe")) {
+                        let _ = SetParent(child, Some(bar));
+                    }
+                }
                 let _ = DestroyWindow(h);
                 LRESULT(0)
             }

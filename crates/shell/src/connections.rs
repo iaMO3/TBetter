@@ -33,7 +33,6 @@ pub enum Request {
     Device(String),
     Inbox,
     Message(u32),
-    Leave(isize),
     Ring,
     Share,
     SendText,
@@ -588,34 +587,6 @@ pub fn downloads(r: &mut Response) {
     r.total = if r.lines.is_empty() { "No partial downloads detected".into() } else { format!("{rate:.1} MiB/s   ·   {sum:.1} MiB on disk") };
     r.status = "Estimates from partial files. Paused files can appear here.".into();
 }
-fn disconnect(w: isize) -> windows::core::Result<()> {
-    use windows::{
-        core::BSTR,
-        Win32::{
-            System::{Com::*, Variant::VARIANT},
-            UI::{Accessibility::*, WindowsAndMessaging::GetWindowThreadProcessId},
-        },
-    };
-    unsafe {
-        let mut pid = 0;
-        GetWindowThreadProcessId(util::hwnd(w), Some(&mut pid));
-        if !util::process_path(pid).is_some_and(|p| util::file_stem(&p).eq_ignore_ascii_case("discord")) {
-            return Err(windows::core::Error::empty());
-        }
-        let api: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)?;
-        let root = api.ElementFromHandle(util::hwnd(w))?;
-        for name in ["Disconnect", "Leave Call", "Leave call"] {
-            let c = api.CreatePropertyCondition(UIA_NamePropertyId, &VARIANT::from(BSTR::from(name)))?;
-            if let Ok(b) = root.FindFirst(TreeScope_Descendants, &c) {
-                if b.CurrentControlType()? == UIA_ButtonControlTypeId && b.CurrentIsEnabled()?.as_bool() && !b.CurrentIsOffscreen()?.as_bool() {
-                    let invoke: IUIAutomationInvokePattern = b.GetCurrentPatternAs(UIA_InvokePatternId)?;
-                    return invoke.Invoke();
-                }
-            }
-        }
-        Err(windows::core::Error::empty())
-    }
-}
 pub fn dispatch(st: &mut State, link: Link, req: Request) {
     if st.desk.busy {
         return;
@@ -643,7 +614,6 @@ pub fn dispatch(st: &mut State, link: Link, req: Request) {
             TimedText(t, a, d) => timed_text(&mut r, &t, &a, d),
             Message(id) => read_mail(&mut r, id),
             Inbox => inbox(&mut r, email.trim().into(), server.trim().into(), input),
-            Leave(w) => disconnect(w).map(|_| r.status = "Disconnect requested".into()).map_err(|_| "Open Discord and make sure its Disconnect button is visible."),
             _ => phone(&mut r, req, input),
         };
         if let Err(e) = result {

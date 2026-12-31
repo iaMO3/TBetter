@@ -93,6 +93,7 @@ pub enum Menu {
     Power,
     /// The languages to choose from.
     Language,
+    PrayerMethod,
     /// The calendars to choose from, for the months and as the second one.
     Calendar,
     SecondCalendar,
@@ -148,12 +149,13 @@ pub enum Page {
     Keys,
     Ai,
     Feeds,
+    Prayer,
     Privacy,
     About,
 }
 impl Page {
-    pub const ALL: [Page; 15] =
-        [Page::General, Page::Look, Page::Bar, Page::Status, Page::Islands, Page::Apps, Page::Home, Page::Quick, Page::Search, Page::Alerts, Page::Keys, Page::Ai, Page::Feeds, Page::Privacy, Page::About];
+    pub const ALL: [Page; 16] =
+        [Page::General, Page::Look, Page::Bar, Page::Status, Page::Islands, Page::Apps, Page::Home, Page::Quick, Page::Search, Page::Alerts, Page::Keys, Page::Ai, Page::Prayer, Page::Feeds, Page::Privacy, Page::About];
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -176,6 +178,7 @@ pub enum Field {
     Timer,
     WifiPassword,
     Town,
+    PrayerTown,
     Github,
     Calendar,
     /// A file or address with limits.
@@ -296,6 +299,8 @@ pub enum Act {
     EndProgram(os::stats::Process),
     Window(isize),
     ShowDesktop,
+    PrayerSite(smooth_core::prayer::Site),
+    PrayerDay(i8),
     /// Go to that virtual desktop, or look at the windows of all of them when it is on show already.
     Desktop(usize),
     NewDesktop,
@@ -631,6 +636,7 @@ pub struct State {
     pub accent: Color,
     /// Local time in seconds.
     pub now: i64,
+    pub awqat: crate::awqat::Clock,
     pub user: String,
     /// The typefaces there are, as of when the list was opened.
     pub fonts: Vec<String>,
@@ -917,6 +923,7 @@ impl State {
             contrast: None,
             accent,
             now,
+            awqat: Default::default(),
             user: String::new(),
             fonts: vec![],
             user_picture: None,

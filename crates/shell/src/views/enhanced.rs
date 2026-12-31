@@ -1,6 +1,6 @@
 //! Labels for controls specific to Smooth Enhanced. The upstream catalog remains
 //! the source of translations for shared controls, including the update prompts.
-use smooth_core::i18n::language_code;
+use smooth_core::i18n::{find, language_code};
 
 macro_rules! labels {
     ($($id:ident => $en:literal, $ar:literal, $fa:literal;)*) => {
@@ -12,7 +12,7 @@ macro_rules! labels {
 
             fn in_language(self, language: &str) -> &'static str {
                 match self {
-                    $(Self::$id => match language { "ar" => $ar, "fa" => $fa, _ => $en },)*
+                    $(Self::$id => match language { "ar" => $ar, "fa" => $fa, "en" => $en, _ => find(language).map_or($en, |l| l.text($en)) },)*
                 }
             }
 
@@ -77,7 +77,7 @@ labels! {
 }
 
 fn english_for(shown: &str, language: &str) -> Option<&'static str> {
-    if !matches!(language, "ar" | "fa") || shown.is_ascii() {
+    if language == "en" {
         return None;
     }
     Label::ALL.iter().find(|label| label.in_language(language) == shown).map(|label| label.in_language("en"))
@@ -91,6 +91,15 @@ pub(super) fn english(shown: &str) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn localized_update_button_keeps_english_search_alias() {
+        for lang in smooth_core::i18n::locales().iter().filter(|l| l.code != "en") {
+            let title = Label::CheckUpdates.in_language(lang.code);
+            assert_ne!(title, "Check for updates", "{}", lang.code);
+            assert_eq!(english_for(title, lang.code), Some("Check for updates"));
+        }
+    }
 
     #[test]
     fn enhanced_labels_have_both_rtl_translations_and_english_search_aliases() {

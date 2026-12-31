@@ -35,6 +35,7 @@ fn page(p: Page) -> (char, &'static str) {
         Page::Alerts => (g::BELL, tr("Notifications")),
         Page::Keys => (g::KEYBOARD, tr("Shortcuts")),
         Page::Ai => (g::BOLT, tr("AI limits")),
+        Page::Prayer => (g::MOON, tr(crate::awqat::NAME)),
         Page::Feeds => (g::GLOBE, tr("Weather and accounts")),
         Page::Privacy => (g::SHIELD, tr("Privacy")),
         Page::About => (g::INFO, tr("About")),
@@ -329,6 +330,7 @@ pub fn island_name(i: Island) -> &'static str {
         Island::ScreenTime => tr("Screen time"),
         Island::Wallpaper => tr("Wallpaper"),
         Island::ShowDesktop => tr("Show desktop"),
+        Island::Awqat => tr(crate::awqat::NAME),
     }
 }
 
@@ -483,6 +485,7 @@ fn keys_of(p: Page) -> &'static [&'static str] {
         ],
         Page::Keys => &["general.win_key", "general.alt_tab", "general.media_keys", "general.clips_key", "general.search_key", "switcher.same_app"],
         Page::Ai => &["ai.follow_active","ai.t3", "ai.claude", "ai.codex", "ai.ask_claude", "ai.ask_codex", "ai.orca", "ai.number", "ai.both", "ai.count", "ai.detail", "ai.grouped", "ai.warn"],
+        Page::Prayer => &["prayer.site","prayer.method","prayer.hanafi","prayer.latitude","prayer.display","prayer.language","prayer.sunrise","prayer.alerts","prayer.sound","prayer.lead","prayer.notify","prayer.adjustment","prayer.angles","prayer.ramadan","prayer.arabic_digits"],
         Page::Feeds => &["weather.units", "weather.air"],
         Page::Privacy => &["feeds.clipboard", "feeds.skip_secrets", "feeds.forget_days", "feeds.remember"],
         Page::About => &["general.auto_install","general.updates"],
@@ -520,6 +523,7 @@ fn page_rows(l: &mut List, p: Page) {
         Page::Alerts => alerts(l),
         Page::Keys => keys(l),
         Page::Ai => ai(l),
+        Page::Prayer => prayers(l),
         Page::Feeds => feeds(l),
         Page::Privacy => privacy(l),
         Page::About => about(l),
@@ -961,6 +965,7 @@ fn islands(l: &mut List) {
             Island::Tray if !cfg.bar.has_tray() => {}
             _ => {
                 let sub = l.room(i);
+                let sub = if i == Island::Awqat && sub.is_empty() { tr("Set your city and method in Prayer times") } else { sub };
                 l.pick(island_name(i), sub, &places)
             }
         }
@@ -1522,6 +1527,109 @@ fn ai(l: &mut List) {
     l.switch(tr("Show this island"), sub, on, Act::Set(Rc::new(move |c| c.bar.put(Island::Ai, (!on).then_some(Zone::Middle)))));
     l.section(tr("Notifications"));
     l.toggle(tr("Tell me about my limits"), tr("When one is nearly used up, and when it is back"), cfg.ai.warn, |c| c.ai.warn ^= true);
+}
+
+fn prayers(l: &mut List) {
+    use smooth_core::prayer::{Display, Language, Latitude, Method, Site};
+    let st = l.ui.st;
+    let cfg = &st.cfg.prayer;
+    let on = st.cfg.bar.zone(Island::Awqat).is_some();
+    l.section(tr("Schedule"));
+    l.switch(
+        tr("Show on the taskbar"),
+        tr("Choose position and screens in Islands"),
+        on,
+        Act::Set(Rc::new(move |c| c.bar.put(Island::Awqat, (!on).then_some(Zone::Middle)))),
+    );
+    l.pick(
+        tr("Widget language"),
+        "",
+        picks!(cfg.language,prayer.language;tr("Automatic")=>Language::Auto,"English"=>Language::English,"العربية"=>Language::Arabic),
+    );
+    if cfg.language == Language::Arabic || cfg.language == Language::Auto && smooth_core::i18n::language_code() == "ar" {
+        l.toggle(tr("Arabic digits"), "١٢٣", cfg.arabic_digits, |c| c.prayer.arabic_digits = !c.prayer.arabic_digits);
+    }
+    if cfg.site.valid() {
+        l.button(&cfg.site.name, &cfg.site.zone, tr("Change city"), Act::Set(Rc::new(|c| c.prayer.site = Site::default())));
+        if st.awqat.failed {
+            l.note(tr("Time zone unavailable. Select the city again."));
+        }
+    } else {
+        l.field(tr("City"), tr("Worldwide search via Open-Meteo"), Field::PrayerTown, tr("Search for a city"));
+        for city in &st.awqat.sites {
+            l.button(&city.name, &format!("{} · {}", city.region, city.zone), tr("Choose"), Act::PrayerSite(city.clone()));
+        }
+        if st.awqat.finding {
+            l.note(tr("Looking up cities…"));
+        } else if st.awqat.sites.is_empty() && st.draft(Field::PrayerTown).trim().chars().count() > 1 {
+            l.note(tr("No match. Check the spelling or use coordinates."));
+        }
+        l.note(tr("Offline example · 3.14, 101.69, Asia/Kuala_Lumpur"));
+    }
+    let sub = if cfg.method == Method::Unset {
+        tr("Choose your local convention").into()
+    } else {
+        let (fa, ia) = cfg.angles();
+        if ia == 0. {
+            format!("{} {fa}° · {} {} {}", tr("Fajr"), tr("Isha"), if cfg.ramadan { 120 } else { 90 }, tr("min"))
+        } else {
+            format!("{} {fa}° · {} {ia}°", tr("Fajr"), tr("Isha"))
+        }
+    };
+    l.select(tr("Calculation method"), &sub, tr(cfg.method.title()), 182., Menu::PrayerMethod);
+    if cfg.method == Method::Custom {
+        for (i, label) in [tr("Fajr angle"), tr("Isha angle")].into_iter().enumerate() {
+            let action = |n: i16| Rc::new(move |c: &mut Config| c.prayer.angles[i] = c.prayer.angles[i].saturating_add(n).clamp(50, 250)) as Change;
+            l.pick(
+                label,
+                &format!("{:.1}°", cfg.angles[i] as f32 / 10.),
+                &[("−1°", false, action(-10)), ("−0.1°", false, action(-1)), ("+0.1°", false, action(1)), ("+1°", false, action(10))],
+            );
+        }
+    }
+    if matches!(cfg.method, Method::Makkah | Method::Qatar) {
+        l.toggle(tr("Ramadan Isha interval"), tr("120 minutes after Maghrib"), cfg.ramadan, |c| c.prayer.ramadan = !c.prayer.ramadan);
+    }
+    l.pick(tr("Asr"), tr("Shadow length"), picks!(cfg.hanafi,prayer.hanafi;tr("Standard")=>false,tr("Hanafi")=>true));
+    l.pick(tr("High latitudes"),tr("Twilight rule"),picks!(cfg.latitude,prayer.latitude;tr("Angle")=>Latitude::Angle,tr("½ night")=>Latitude::Half,tr("⅐ night")=>Latitude::Seventh,tr("Off")=>Latitude::Off));
+    if cfg.latitude != Latitude::Off {
+        l.note(tr("During polar day or night, estimates use 48.5° latitude. Check times with your local mosque."));
+    }
+    l.section(tr("Taskbar"));
+    l.pick(
+        tr("Show"),
+        "",
+        picks!(cfg.display,prayer.display;tr("Time")=>Display::Time,tr("Countdown")=>Display::Remaining,tr("Both")=>Display::Both),
+    );
+    l.toggle(tr("Include sunrise"), tr("In the next event and countdown"), cfg.sunrise, |c| c.prayer.sunrise = !c.prayer.sunrise);
+    l.section(tr("Reminders"));
+    l.toggle(tr("Prayer alerts"), tr("When the island is enabled · Respects quiet mode"), cfg.alerts, |c| c.prayer.alerts = !c.prayer.alerts);
+    if cfg.alerts {
+        l.toggle(tr("Play notification sound"), "", cfg.sound, |c| c.prayer.sound = !c.prayer.sound);
+        l.pick(tr("Also remind me before"), tr("Minutes"), picks!(cfg.lead,prayer.lead;tr("Off")=>0,"5"=>5,"10"=>10,"15"=>15,"30"=>30));
+        for (i, &label) in crate::awqat::names(cfg).iter().enumerate() {
+            l.switch(label, tr("Prayer alert"), cfg.notify[i], Act::Set(Rc::new(move |c| c.prayer.notify[i] = !c.prayer.notify[i])));
+        }
+    }
+    l.section(tr("Local time adjustments"));
+    l.note(tr("Compare with your local timetable. Adjust each time by up to 60 minutes."));
+    for (i, &label) in crate::awqat::names(cfg).iter().enumerate() {
+        let action = |n: i16| {
+            Rc::new(move |c: &mut Config| c.prayer.adjustment[i] = if n == 0 { 0 } else { c.prayer.adjustment[i].saturating_add(n).clamp(-60, 60) })
+                as Change
+        };
+        l.pick(
+            label,
+            &format!("{:+} {}", cfg.adjustment[i], tr("min")),
+            &[
+                ("−5", false, action(-5)),
+                ("−1", false, action(-1)),
+                (tr("Reset"), false, action(0)),
+                ("+1", false, action(1)),
+                ("+5", false, action(5)),
+            ],
+        );
+    }
 }
 
 fn feeds(l: &mut List) {

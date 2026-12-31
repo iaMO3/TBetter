@@ -36,6 +36,8 @@ impl Turn {
     }
 }
 pub static WEATHER: Turn = Turn(AtomicU64::new(0));
+pub static PRAYER_CITY: Turn = Turn(AtomicU64::new(0));
+pub static PRAYERS: Turn = Turn(AtomicU64::new(0));
 pub static TOWNS: Turn = Turn(AtomicU64::new(0));
 pub static CALENDARS: Turn = Turn(AtomicU64::new(0));
 pub static GITHUB: Turn = Turn(AtomicU64::new(0));
@@ -47,6 +49,9 @@ pub enum Msg {
     ThemePhoto(String, Option<Pixels>),
     Ring(crate::connections::Response),
     Desk(crate::connections::Response),
+    Discord(crate::discord::Update),
+    PrayerSites(u64,Vec<smooth_core::prayer::Site>),
+    Prayers(u64, Option<Box<crate::awqat::Table>>),
     /// What is pinned in the Start menu of Windows, if it tells.
     StartPins(Option<Vec<smooth_core::tasks::Shortcut>>),
     Key(os::keys::Key),
