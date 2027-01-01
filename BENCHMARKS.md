@@ -1,5 +1,26 @@
 # TBetter benchmarks
 
+## TBetter 0.7.20 · Three visible taskbars
+
+We tested both builds on the same Windows 11 x64 PC with the bars visible even during fullscreen apps. The displays were 1920 × 1080, 1680 × 1050 and 900 × 1600. Frosted Glass, liquid glass menus and rounded hover were enabled. The menu used 65% opacity, 67% refraction and an 8 px radius. The test restored the original display settings.
+
+| Workload | Build | Mean CPU | Mean GPU | Mean resident RAM | Mean dedicated GPU memory |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Three bars, no menus | 0.7.19 | 1.81% | 7.64% | 40.12 MiB | 128.38 MiB |
+| Three bars, no menus | 0.7.20 | 1.57% | 5.48% | 32.15 MiB | 105.97 MiB |
+| Rotating menus | 0.7.19 | 1.75% | 7.02% | 40.09 MiB | 131.74 MiB |
+| Rotating menus | 0.7.20 | 1.77% | 5.23% | 32.13 MiB | 106.28 MiB |
+
+The no-menu runs lasted 30 seconds each. Windows CPU time is normalized across logical processors. GPU is the time-weighted busiest GPU engine for the app and recovery process. Resident memory includes the helper. Desktop composition and other applications are excluded. Screen activity varied. These are single-run observations on one PC. The brief menu test showed a small increase in CPU.
+
+The renderer shares its graphics device and the blur behind neighboring taskbar sections. With the RAM limiter enabled, the shell uses a 32 MiB working-set ceiling for settled glass. Panels and Start keep their larger allowances. Frame counts on all three screens advanced during the 0.7.20 test.
+
+Nine menu and submenu pairs took about 12 seconds per build. Three additional tall menus exercised commands near the bottom. All 12 command checks passed on 0.7.20. A regression test simulates a partially painted native menu.
+
+After one warm-up per display, nine Start searches averaged **2.30 ms** on 0.7.20 and **2.35 ms** on 0.7.19. Medians were 2.19 ms and 2.25 ms. This measures the first key to expansion of the panel. File results and display scanout take additional time.
+
+An isolated test of the unchanged icon cache reader loaded and validated 285 local icons across 31 runs. Median read and unpack time was 0.681 ms and the 95th percentile was 0.993 ms. This excludes drawing time.
+
 ## TBetter 0.7.19 · GPU glass on classic Windows menus
 
 Windows 11 x64, three displays connected. The pre-change preview and the new build used Frosted Glass on the dock, liquid menus at 65% opacity and 67% refraction, an 8 px radius and no extra border. Rounded hover was off in the baseline and on in the release build. The pre-change build used compositor glass for menus. The new build shares the dock's GPU renderer with menus and allows the shell its existing 40 MiB panel working set while capture is active. Start retains its own allowance. The normal idle budget returns after capture stops.

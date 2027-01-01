@@ -77,7 +77,11 @@ impl Menus {
         for menu in &mut self.open {
             let Some(frame) = menu.frames.as_ref().and_then(|r| r.try_recv().ok()) else { continue };
             if !menu.active() { continue; }
-            if let Ok(layer) = frame.paint(gfx, &menu.plate, menu.bounds) {
+            if frame.clear() {
+                if let Some(old) = menu.foreground.take() {
+                    if let Ok(children) = menu.plate.glass.content.Children() { let _ = children.Remove(&old.visual); }
+                }
+            } else if let Ok(layer) = frame.paint(gfx, &menu.plate, menu.bounds) {
                 if let Some(old) = menu.foreground.replace(layer) {
                     if let Ok(children) = menu.plate.glass.content.Children() {
                         let _ = children.Remove(&old.visual);
@@ -296,8 +300,8 @@ fn apply(menu: isize, thread: u32, bounds: RECT, r: i32, alpha: u8, rx: Receiver
             }
             let _ = RedrawWindow(Some(h), None, None, RDW_INVALIDATE | RDW_FRAME | RDW_ERASE);
             if let Some(source) = ink.as_mut() {
-                // Give the owner one opportunity to repaint the redirected window.
-                for wait in [5, 16] {
+                // Allow slow shell extensions to finish painting while native labels stay readable.
+                for wait in [5, 16, 48, 100] {
                     if rx.recv_timeout(Duration::from_millis(wait)) != Err(RecvTimeoutError::Timeout) { break; }
                     if source.attach(h, thread, bounds) { break; }
                 }

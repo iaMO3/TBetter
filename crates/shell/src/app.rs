@@ -865,6 +865,7 @@ impl App {
                 if active {
                     self.idle_pressure.observe(false, self.st.idle_budget());
                     crate::guard::typing_limit(self.panel() == Some(&What::Start));
+                    self.after(Tick::SearchRest, 1200);
                 } else {
                     self.after(Tick::SearchRest, 1200);
                 }
@@ -1391,7 +1392,11 @@ impl App {
                 if !self.menus.open.is_empty() { self.after(Tick::CheckMenus, 160); }
             }
             Tick::SearchRest if self.frost_active && self.st.cfg.general.limit_ram => {
-                crate::guard::typing_limit(self.panel() == Some(&What::Start));
+                if self.panel().is_none() && self.menus.open.is_empty() {
+                    crate::guard::frost_rest();
+                } else {
+                    crate::guard::typing_limit(self.panel() == Some(&What::Start));
+                }
             }
             Tick::SearchRest => crate::guard::idle_limit(
                 self.st.cfg.general.limit_ram,

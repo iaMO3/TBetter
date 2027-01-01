@@ -789,6 +789,10 @@ pub(super) struct Prepared {
 }
 
 impl Prepared {
+    pub(super) fn pane_offset(&mut self, x:i32, y:i32) {
+        self.cb.pass = [x as f32, y as f32, 0., 0.];
+    }
+
     /// Puts the lenses into the constant buffer of the glass pass (the prep passes do not use them).
     pub(super) fn set_lenses(&mut self, look: &Look, lenses: &LensList) {
         let (l, cb) = (&look.lens, &mut self.cb);
@@ -866,6 +870,9 @@ pub(super) unsafe fn prep_with(r: &Renderer, region: &Region, src: &Source, extr
         cb.pass = [1.0 / sw as f32, 1.0 / sh as f32, dw as f32, dh as f32];
         r.pass(&r.ps_down, &region.rtv[m], dw, dh, &region.srv[m - 1], &cb);
     }
+    // Downsampling uses pass.xy for the texel size. Glass interprets it as
+    // the pane origin in a strip, zero for an independent pane.
+    cb.pass = [0.; 4];
     Prepared { cb }
 }
 

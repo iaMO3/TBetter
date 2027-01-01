@@ -254,9 +254,13 @@ impl Capture {
     // Exclusion applies only to this private session. Never sample menu text
     // or a glass plate into its own background, even for a single queued frame.
     unsafe fn exclude(&mut self, hwnd: isize, popups: &[isize]) -> Result<()> {
-        let ids: Vec<_> = std::iter::once(hwnd).chain(popups.iter().copied()).map(|h| WindowId { Value: h as u64 }).collect();
+        let ids: Vec<_> =
+            std::iter::once(hwnd).chain(popups.iter().copied()).map(|h| WindowId { Value: h as u64 }).collect();
         let ids: IIterable<WindowId> = ids.into();
-        self.session.cast::<IDisplayGraphicsCaptureSession>()?.SetWindowExclusionList(ids.as_raw(), &mut self.generation).ok()?;
+        self.session
+            .cast::<IDisplayGraphicsCaptureSession>()?
+            .SetWindowExclusionList(ids.as_raw(), &mut self.generation)
+            .ok()?;
         trace(&format!("session {hwnd} generation {} excludes {} menus", self.generation, popups.len() / 2));
         Ok(())
     }
@@ -265,8 +269,12 @@ impl Capture {
         let device: IDirect3DDevice = CreateDirect3D11DeviceFromDXGIDevice(&g.dev.cast::<IDXGIDevice>()?)?.cast()?;
         let factory = windows::core::factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>()?;
         let item: GraphicsCaptureItem = factory.CreateForMonitor(HMONITOR(monitor as _))?;
-        let pool =
-            Direct3D11CaptureFramePool::CreateFreeThreaded(&device, DirectXPixelFormat::B8G8R8A8UIntNormalized, 2, item.Size()?)?;
+        let pool = Direct3D11CaptureFramePool::CreateFreeThreaded(
+            &device,
+            DirectXPixelFormat::B8G8R8A8UIntNormalized,
+            2,
+            item.Size()?,
+        )?;
         let session = pool.CreateCaptureSession(&item)?;
         let queued = Arc::new(AtomicBool::new(false));
         let mut live = Self { pool, session, item, arrived: None, closed: None, generation: 0, queued: queued.clone() };
@@ -282,17 +290,19 @@ impl Capture {
             return Ok(live);
         }
         let wake = tx.clone();
-        live.arrived =
-            Some(live.pool.FrameArrived(&TypedEventHandler::<Direct3D11CaptureFramePool, IInspectable>::new(move |_, _| {
+        live.arrived = Some(live.pool.FrameArrived(
+            &TypedEventHandler::<Direct3D11CaptureFramePool, IInspectable>::new(move |_, _| {
                 if !queued.swap(true, Ordering::AcqRel) {
                     let _ = wake.send(Event::Frame);
                 }
                 Ok(())
+            }),
+        )?);
+        live.closed =
+            Some(live.item.Closed(&TypedEventHandler::<GraphicsCaptureItem, IInspectable>::new(move |_, _| {
+                let _ = tx.send(Event::Closed);
+                Ok(())
             }))?);
-        live.closed = Some(live.item.Closed(&TypedEventHandler::<GraphicsCaptureItem, IInspectable>::new(move |_, _| {
-            let _ = tx.send(Event::Closed);
-            Ok(())
-        }))?);
         live.session.StartCapture()?;
         Ok(live)
     }
@@ -302,7 +312,8 @@ struct Target {
     pane: Pane,
     chain: IDXGISwapChain1,
     view: ID3D11RenderTargetView,
-    region: gpu::Region,
+    region: Option<gpu::Region>,
+    dirty: bool,
     bound: bool,
 }
 impl Drop for Target {
@@ -333,10 +344,15 @@ impl Target {
         let buffer: ID3D11Texture2D = chain.GetBuffer(0)?;
         let mut view = None;
         r.g.dev.CreateRenderTargetView(&buffer, None, Some(&mut view))?;
-        let region = gpu::Region::new(&r.g, w, h, gpu::region_pad(pane.scale))?;
-        Ok(Self { pane, chain, view: view.ok_or_else(Error::from_thread)?, region, bound: false })
+
+        Ok(Self { pane, chain, view: view.ok_or_else(Error::from_thread)?, region: None, dirty: true, bound: false })
     }
-    unsafe fn draw(&mut self, r: &gpu::Renderer, src: &gpu::Source) -> Result<()> {
+    unsafe fn draw(
+        &mut self,
+        r: &gpu::Renderer,
+        src: &gpu::Source,
+        shared: Option<(&gpu::Region, i32, i32)>,
+    ) -> Result<()> {
         let p = &self.pane;
         let [x, y, w, h] = p.rect;
         let geo = gpu::Geometry {
@@ -357,8 +373,16 @@ impl Target {
         };
         let mut look = gpu::Look::regular(p.dark, &config).sized(w.min(h) as f32 / p.scale);
         look.rim *= p.border as f32 * 0.01;
-        let prepared = gpu::prep(r, &self.region, src, &geo, &look, false);
-        gpu::glass_pass(r, &self.region, &prepared, &geo, &self.view);
+        if let Some((region, left, top)) = shared {
+            let mut prepared = gpu::reuse(region, src, &geo, &look);
+            prepared.pane_offset(x - left, y - top);
+            gpu::glass_pass(r, region, &prepared, &geo, &self.view);
+        } else {
+            let region = ensure_region(&mut self.region, r, w, h, gpu::region_pad(p.scale))?;
+            let prepared = gpu::prep(r, region, src, &geo, &look, false);
+            gpu::glass_pass(r, region, &prepared, &geo, &self.view);
+        }
+        self.dirty = false;
         self.chain.Present(0, DXGI_PRESENT(0)).ok()?;
         if !self.bound {
             let c: Compositor = p.brush.Compositor()?;
@@ -369,6 +393,109 @@ impl Target {
         }
         Ok(())
     }
+}
+
+// Neighboring islands need overlapping samples for blur and refraction. Build
+// one full-resolution pyramid per strip, keeping each pane's own lens and swap chain.
+unsafe fn ensure_region<'a>(
+    slot: &'a mut Option<gpu::Region>,
+    r: &gpu::Renderer,
+    w: i32,
+    h: i32,
+    pad: u32,
+) -> Result<&'a gpu::Region> {
+    let size = gpu::region_size(w as u32, h as u32, pad);
+    if !slot.as_ref().is_some_and(|v| (v.w, v.h) == size && v.pad == pad) {
+        *slot = Some(gpu::Region::new(&r.g, w as u32, h as u32, pad)?);
+    }
+    Ok(slot.as_ref().unwrap())
+}
+
+fn strip_rect(rects: impl Iterator<Item = [i32; 4]>, scale: f32) -> Option<[i32; 4]> {
+    let (mut left, mut top, mut right, mut bottom) = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
+    let mut count = 0;
+    let mut covered = 0;
+    for [x, y, w, h] in rects {
+        left = left.min(x);
+        top = top.min(y);
+        right = right.max(x + w);
+        bottom = bottom.max(y + h);
+        count += 1;
+        covered += w;
+    }
+    if count < 2
+        || bottom - top > (96. * scale) as i32
+        || right - left > covered + (160. * scale) as i32
+        || right - left > 15000
+    {
+        return None;
+    }
+    Some([left, top, right - left, bottom - top])
+}
+
+unsafe fn draw_pending(
+    r: &gpu::Renderer,
+    src: &gpu::Source,
+    targets: &mut [Target],
+    strip: &mut Option<gpu::Region>,
+) -> Result<()> {
+    let Some(first) = targets.iter().find(|t| t.dirty) else { return Ok(()) };
+    // The constant buffer and immediate context must be owned by one batch
+    // from shader binding until unbind. Never hold this lock waiting for capture.
+    static DRAW: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _batch = DRAW.lock().unwrap_or_else(|e| e.into_inner());
+    let scale = first.pane.scale;
+    let eligible = |t: &Target| t.pane.scale == scale && t.pane.rect[3] <= (96. * scale) as i32;
+    let area = strip_rect(targets.iter().filter(|t| eligible(t)).map(|t| t.pane.rect), scale);
+    let shared = if let Some([x, y, w, h]) = area.filter(|_| targets.iter().any(|t| t.dirty && eligible(t))) {
+        let region = ensure_region(strip, r, w, h, gpu::region_pad(scale))?;
+        let geo = gpu::Geometry {
+            w: w as _,
+            h: h as _,
+            origin: (x, y),
+            scale,
+            radius_px: 0.,
+            cut_corners: false,
+            shape: None,
+            shadow: None,
+            notch_ear: None,
+        };
+        let look = gpu::Look::regular(true, &LookParams::DEFAULT);
+        gpu::prep(r, region, src, &geo, &look, false);
+        Some((region, x, y))
+    } else {
+        if area.is_none() {
+            *strip = None;
+        }
+        None
+    };
+    for t in targets.iter_mut().filter(|t| t.dirty) {
+        let region = shared.filter(|_| eligible(t));
+        if region.is_some() {
+            t.region = None;
+        }
+        t.draw(r, src, region)?;
+    }
+    Ok(())
+}
+
+// Capture sessions and swap chains stay per monitor. All run on the same
+// hardware adapter, so reuse the D3D device, shader objects and driver caches.
+// A weak reference releases the device after the last warm session expires.
+unsafe fn shared_renderer() -> Result<Arc<gpu::Renderer>> {
+    use std::sync::{Mutex, Weak};
+    static CACHE: Mutex<Weak<gpu::Renderer>> = Mutex::new(Weak::new());
+    let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(r) = cache.upgrade() {
+        if r.g.dev.GetDeviceRemovedReason().is_ok() {
+            return Ok(r);
+        }
+    }
+    let g = gpu::Gpu::hardware()?;
+    let _ = g.ctx.cast::<ID3D11Multithread>()?.SetMultithreadProtected(true);
+    let renderer = Arc::new(gpu::Renderer::new(g, false).map_err(|s| Error::new(E_FAIL, s))?);
+    *cache = Arc::downgrade(&renderer);
+    Ok(renderer)
 }
 
 unsafe fn run(monitor: isize, hwnd: isize, panes: Layout, rx: Receiver<Event>, tx: Sender<Event>) -> Result<()> {
@@ -382,8 +509,7 @@ unsafe fn run(monitor: isize, hwnd: isize, panes: Layout, rx: Receiver<Event>, t
     let mut pending = panes;
     loop {
         if renderer.is_none() {
-            let g = gpu::Gpu::hardware()?;
-            renderer = Some(gpu::Renderer::new(g, false).map_err(|s| Error::new(E_FAIL, s))?);
+            renderer = Some(shared_renderer()?);
         }
         if !visible(renderer.as_ref().unwrap(), monitor, hwnd, pending, &rx, tx.clone())? {
             return Ok(());
@@ -425,20 +551,45 @@ unsafe fn visible(
     rx: &Receiver<Event>,
     tx: Sender<Event>,
 ) -> Result<bool> {
-    let mut live = Capture::start(&r.g, monitor, hwnd, &mut panes, tx)?;
+    let mut live = Capture::start(&r.g, monitor, hwnd, &mut panes, tx.clone())?;
+    let mut retried = false;
+    let diagnostic = std::env::var_os("TBETTER_FROST_LOG").is_some();
+    let mut samples = 0u64;
     if panes.panes.is_empty() {
         return Ok(true);
     }
     let mut excluded = panes.popups.clone();
     let size = live.item.Size()?;
-    let src = gpu::Source::new(&r.g, size.Width as u32, size.Height as u32, None)?;
+    let expected = size;
+    let mut strip = None;
+    // Always return the frame to Windows before presenting. Some drivers
+    // stop delivering updates if even one capture buffer is held between events.
+    let source = gpu::Source::new(&r.g, size.Width as u32, size.Height as u32, None)?;
     let mut targets: Vec<Target> = vec![];
     let mut ready = false;
     let mut next = Some(Event::Layout(panes));
     loop {
         let event = match next.take() {
             Some(e) => e,
-            None if !ready => rx.recv_timeout(Duration::from_secs(4)).map_err(|_| Error::new(E_FAIL, "No first frame"))?,
+            None if !ready => {
+                match rx.recv_timeout(Duration::from_millis(if retried { 3000 } else { 750 })) {
+                    Ok(ev) => ev,
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) if !retried => {
+                        // A host can close while Windows is applying the new
+                        // exclusion list. Restart only this stalled session.
+                        retried = true;
+                        trace(&format!("monitor {monitor} refresh session"));
+                        let mut next_layout = Layout {
+                            panes: targets.iter().map(|t| t.pane.clone()).collect(),
+                            popups: excluded.clone(),
+                        };
+                        live = Capture::start(&r.g, monitor, hwnd, &mut next_layout, tx.clone())?;
+                        excluded = next_layout.popups.clone();
+                        Event::Layout(next_layout)
+                    }
+                    _ => return Err(Error::new(E_FAIL, "No first frame")),
+                }
+            }
             None => match rx.recv() {
                 Ok(e) => e,
                 Err(_) => break,
@@ -451,6 +602,7 @@ unsafe fn visible(
                     return Ok(true);
                 }
                 if layout.popups != excluded {
+                    retried = false;
                     layout.apply_exclusion(|ids| live.exclude(hwnd, ids))?;
                     if layout.panes.is_empty() {
                         return Ok(true);
@@ -460,23 +612,23 @@ unsafe fn visible(
                 }
                 let panes = layout.panes;
                 targets.retain(|t| {
-                    panes.iter().any(|p| p.brush == t.pane.brush && p.rect[2..] == t.pane.rect[2..] && p.scale == t.pane.scale)
+                    panes
+                        .iter()
+                        .any(|p| p.brush == t.pane.brush && p.rect[2..] == t.pane.rect[2..] && p.scale == t.pane.scale)
                 });
                 for p in panes {
                     if let Some(t) = targets.iter_mut().find(|t| t.pane.brush == p.brush) {
                         if t.pane != p {
                             t.pane = p;
-                            if ready {
-                                t.draw(r, &src)?;
-                            }
+                            t.dirty = true;
                         }
                     } else {
-                        let mut t = Target::new(r, p)?;
-                        if ready {
-                            t.draw(r, &src)?;
-                        }
+                        let t = Target::new(r, p)?;
                         targets.push(t);
                     }
+                }
+                if ready {
+                    draw_pending(r, &source, &mut targets, &mut strip)?;
                 }
             }
             Event::Frame => {
@@ -489,13 +641,17 @@ unsafe fn visible(
                     continue;
                 }
                 let size = frame.ContentSize()?;
-                if size.Width != src.w as i32 || size.Height != src.h as i32 {
+                if size.Width != expected.Width || size.Height != expected.Height {
                     break;
                 }
-                let texture: ID3D11Texture2D = frame.Surface()?.cast::<IDirect3DDxgiInterfaceAccess>()?.GetInterface()?;
+                let texture: ID3D11Texture2D =
+                    frame.Surface()?.cast::<IDirect3DDxgiInterfaceAccess>()?.GetInterface()?;
                 let mut desc = D3D11_TEXTURE2D_DESC::default();
                 texture.GetDesc(&mut desc);
-                if desc.Width != src.w || desc.Height != src.h || desc.Format != DXGI_FORMAT_B8G8R8A8_UNORM {
+                if desc.Width != expected.Width as u32
+                    || desc.Height != expected.Height as u32
+                    || desc.Format != DXGI_FORMAT_B8G8R8A8_UNORM
+                {
                     break;
                 }
                 let dirty: Vec<_> = frame.DirtyRegions().into_iter().flatten().collect();
@@ -503,21 +659,30 @@ unsafe fn visible(
                 // before running the crop, blur pyramid and refraction passes.
                 let touched = |t: &Target| {
                     let [x, y, w, h] = t.pane.rect;
-                    let pad = t.region.pad as i32;
+                    let pad = gpu::region_pad(t.pane.scale) as i32;
                     !ready
                         || dirty.is_empty()
                         || dirty.iter().any(|d| {
-                            d.X < x + w + pad && d.X + d.Width > x - pad && d.Y < y + h + pad && d.Y + d.Height > y - pad
+                            d.X < x + w + pad
+                                && d.X + d.Width > x - pad
+                                && d.Y < y + h + pad
+                                && d.Y + d.Height > y - pad
                         })
                 };
-                r.g.ctx.CopyResource(&src.tex, &texture);
+                for t in &mut targets {
+                    t.dirty |= touched(t);
+                }
+                r.g.ctx.CopyResource(&source.tex, &texture);
                 drop(texture);
                 frame.Close()?;
-                for t in &mut targets {
-                    if touched(t) {
-                        t.draw(r, &src)?;
+                draw_pending(r, &source, &mut targets, &mut strip)?;
+                if diagnostic {
+                    samples += 1;
+                    if samples % 180 == 0 {
+                        trace(&format!("live {monitor} frames {samples} panes {}", targets.len()));
                     }
                 }
+                retried = false;
                 ready = true;
             }
         }
@@ -528,6 +693,13 @@ unsafe fn visible(
 #[cfg(test)]
 mod probe {
     use super::*;
+    #[test]
+    fn strip_handles_offset_islands_and_keeps_panels_independent() {
+        assert_eq!(strip_rect([[35, 100, 52, 33], [93, 97, 129, 36]].into_iter(), 1.), Some([35, 97, 187, 36]));
+        assert_eq!(strip_rect([[10, 0, 80, 36], [120, 810, 200, 36]].into_iter(), 1.), None);
+        assert_eq!(strip_rect([[10, 0, 80, 36], [1500, 0, 80, 36]].into_iter(), 1.), None);
+    }
+
     #[test]
     fn denied_menu_only_session_never_samples_the_popup() {
         let mut layout = Layout { panes: vec![], popups: vec![12, 13] };

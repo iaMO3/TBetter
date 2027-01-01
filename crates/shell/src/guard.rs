@@ -194,6 +194,12 @@ pub fn typing_limit(start: bool) {
     set_limit(true, mib * 1024 * 1024);
 }
 
+/// The shared GPU device keeps a smaller working set between interactions.
+/// Panels and Start still lift this limit immediately when opened.
+pub fn frost_rest() {
+    set_limit(true, 32 * 1024 * 1024);
+}
+
 fn set_limit(on: bool, max: usize) {
     use windows::Win32::System::Memory::*;
     let flags = QUOTA_LIMITS_HARDWS_MIN_DISABLE | if on { QUOTA_LIMITS_HARDWS_MAX_ENABLE } else { QUOTA_LIMITS_HARDWS_MAX_DISABLE };

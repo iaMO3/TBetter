@@ -26,6 +26,9 @@ pub(super) fn pair(link: &crate::jobs::Link, opacity: u8) -> (Source, Receiver<F
 }
 
 impl Frame {
+    pub(super) fn clear(&self) -> bool {
+        self.pixels.is_empty()
+    }
     pub(super) fn paint(self, gfx: &Rc<Gfx>, plate: &Plate, bounds: RECT) -> Result<Layer> {
         let (w, h) = ((bounds.right - bounds.left) as u32, (bounds.bottom - bounds.top) as u32);
         let layer = gfx.layer()?;
@@ -51,8 +54,15 @@ impl Frame {
 impl Source {
     // Refresh dynamic commands without repainting the same label layer on every hover tick.
     pub(super) fn refresh(&mut self, h: HWND, thread: u32, bounds: RECT) {
-        if self.previous.is_some() && self.checked.elapsed() >= Duration::from_millis(300) {
-            self.attach(h, thread, bounds);
+        if self.checked.elapsed() >= Duration::from_millis(300) {
+            if !self.attach(h, thread, bounds) && self.previous.take().is_some() && active(h, thread, bounds) {
+                // A dynamic popup may have repainted only part of its redirected bitmap.
+                // Restore native labels before discarding the last good foreground.
+                let _ = unsafe { SetLayeredWindowAttributes(h, COLORREF(0), menu_alpha(self.opacity), LWA_ALPHA) };
+                let (ready, _) = sync_channel(1);
+                let _ = self.tx.send(Frame { pixels: Vec::new(), ready, dark: false });
+                self.link.wake();
+            }
         }
     }
     pub(super) fn attach(&mut self, h: HWND, thread: u32, bounds: RECT) -> bool {
@@ -70,7 +80,10 @@ impl Source {
             return true;
         }
         let mut dark = false;
-        if !mask(&mut pixels, w as usize, height as usize, &mut dark) || !active(h, thread, bounds) {
+        if !mask(&mut pixels, w as usize, height as usize, &mut dark)
+            || !complete_popup(h, bounds, &pixels)
+            || !active(h, thread, bounds)
+        {
             return false;
         }
         let (ready, rx) = sync_channel(1);
@@ -83,13 +96,74 @@ impl Source {
         }
         // Windows still receives every input. Its own highlight is faint over
         // the rounded selection, while the glass supplies most of the tint.
-        let first = self.previous.replace(key).is_none();
-        if !first {
-            return true;
+        if self.previous.is_none()
+            && unsafe { SetLayeredWindowAttributes(h, COLORREF(0), native_share(self.opacity), LWA_ALPHA) }.is_err()
+        {
+            return false;
         }
-        let alpha = native_share(self.opacity);
-        unsafe { SetLayeredWindowAttributes(h, COLORREF(0), alpha, LWA_ALPHA).is_ok() }
+        self.previous = Some(key);
+        true
     }
+}
+
+// A non-empty bitmap alone is insufficient. Explorer can expose the top of
+// the popup while the bottom rows are still unpainted. Check the foreground
+// inside every visible command, excluding separators, row outlines and icons.
+fn complete_popup(h: HWND, bounds: RECT, pixels: &[u8]) -> bool {
+    let mut info = MENUBARINFO { cbSize: size_of::<MENUBARINFO>() as u32, ..Default::default() };
+    unsafe {
+        if GetMenuBarInfo(h, OBJID_CLIENT, 0, &mut info).is_err() || info.hMenu.is_invalid() {
+            return false;
+        }
+        let count = GetMenuItemCount(Some(info.hMenu));
+        if !(1..=512).contains(&count) {
+            return false;
+        }
+        let mut checked = false;
+        for i in 0..count as u32 {
+            let state = GetMenuState(info.hMenu, i, MF_BYPOSITION);
+            if state == u32::MAX {
+                return false;
+            }
+            if state & MF_SEPARATOR.0 != 0 {
+                continue;
+            }
+            let mut rect = RECT::default();
+            if GetMenuItemRect(Some(h), info.hMenu, i, &mut rect).is_err() {
+                return false;
+            }
+            if rect.bottom <= bounds.top || rect.top >= bounds.bottom {
+                continue;
+            }
+            if !row_has_label(bounds, rect, pixels) {
+                return false;
+            }
+            checked = true;
+        }
+        checked
+    }
+}
+fn row_has_label(bounds: RECT, row: RECT, pixels: &[u8]) -> bool {
+    let w = bounds.right - bounds.left;
+    let h = bounds.bottom - bounds.top;
+    let inset = ((row.bottom - row.top) / 6).max(2);
+    let ymin = (row.top - bounds.top + inset).max(0);
+    let ymax = (row.bottom - bounds.top - inset).min(h);
+    let x0 = (row.left - bounds.left + (row.bottom - row.top).min(w / 5)).max(0);
+    let x1 = (row.right - bounds.left - 12).min(w);
+    let mut strokes = 0;
+    for y in ymin..ymax {
+        for x in x0..x1 {
+            let a = pixels[((y * w + x) * 4 + 3) as usize];
+            if a >= 48 {
+                strokes += 1;
+                if strokes >= 5 {
+                    return true;
+                }
+            }
+        }
+    }
+    false
 }
 
 fn native_share(opacity: u8) -> u8 {
@@ -234,6 +308,20 @@ mod tests {
         }
         assert!(native_share(65) < 32);
         assert_eq!(native_share(100), 255);
+    }
+    #[test]
+    fn partial_explorer_bitmap_keeps_native_commands_readable() {
+        let bounds = RECT { left: -300, top: 140, right: -100, bottom: 500 };
+        let mut pixels = vec![44; 200 * 360 * 4];
+        for i in 0..8 {
+            let offset = (i * 24 + 12) * 200 + 40;
+            pixels[offset * 4..(offset + 40) * 4].fill(255);
+        }
+        assert!(extract(&mut pixels, 200, 360));
+        let row = |i: i32| RECT { left: -297, top: 140 + i * 24, right: -103, bottom: 164 + i * 24 };
+        assert!(row_has_label(bounds, row(7), &pixels));
+        assert!(!row_has_label(bounds, row(8), &pixels));
+        assert!(!row_has_label(bounds, row(14), &pixels));
     }
     #[test]
     fn unreadable_surfaces_keep_the_native_foreground() {
