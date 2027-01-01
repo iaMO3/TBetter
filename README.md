@@ -17,7 +17,7 @@ A Windows 11 shell written in Rust. Keep Start, media, quick settings and your r
 
 - **Frosted Glass** shares one graphics device across monitors. Neighboring taskbar sections reuse the same blur while keeping their own refraction, tint and radius. Choose **Settings → Appearance → Background → Frosted Glass**. [How screen capture works](https://iamo3.github.io/TBetter/privacy.html)
 - **Classic menus** wait for every visible command to finish painting before applying the foreground effect. This fixes faded text and icons near the bottom of long menus. Enable **Glass menus** and **Liquid glass menus** in Appearance.
-- **Upgrading from Smooth Enhanced?** Check for updates in the app. The [one-time upgrade](#upgrading-from-smooth-enhanced) keeps your settings and pins.
+- **Can’t update in the app?** Follow the [manual update guide](#manual-update).
 
 ![Classic Windows menu with Frosted Glass and a soft selection](docs/assets/menu-019.png) ![View submenu with Small icons selected](docs/assets/submenu-019.png)
 
@@ -41,13 +41,9 @@ Nine warm searches with Frosted Glass enabled averaged **2.58 ms** from the firs
 - **Tools → Features** now shows the name beside each of its 17 switches. You can also reach it from **Settings → Appearance → Desktop features → Manage**.
 - Look for the folded T on the Windows executable and the new TBetter lettering on the website.
 
-### Upgrading from Smooth Enhanced
+### Manual update
 
-On Windows 11 x64, open **General → Check for updates** or **About → Look for a new one**. Select the update to TBetter. If automatic installation is enabled, supported versions can update when the PC is idle. After the upgrade, TBetter checks its own release feed.
-
-If the updater is missing or disabled, download [TBetter.exe](https://github.com/iaMO3/TBetter/releases/download/v0.7.20/TBetter.exe), verify [SHA256SUMS.txt](https://github.com/iaMO3/TBetter/releases/download/v0.7.20/SHA256SUMS.txt), then run `.\TBetter.exe --install` from the download folder in PowerShell. Keep the existing installation and use the same Windows account to retain settings, pins and sign-in paths.
-
-The previous GitHub address now hosts the compatibility update. If you cloned the source before the rename, run `git remote set-url origin https://github.com/iaMO3/TBetter.git` in your clone.
+If your copy still checks a retired update address, download [TBetter.exe](https://github.com/iaMO3/TBetter/releases/latest/download/TBetter.exe) and [SHA256SUMS.txt](https://github.com/iaMO3/TBetter/releases/latest/download/SHA256SUMS.txt) from the same release. Verify the checksum, then run `.\TBetter.exe --install` from the download folder in PowerShell under the same Windows account. After installation, check for updates in TBetter under **General** or **About**.
 
 This experimental x64 build is unsigned.
 

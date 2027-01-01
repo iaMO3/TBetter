@@ -4,7 +4,6 @@
 
 - Frosted Glass uses a stronger color treatment, a diffuse center and sharper refracted edges across the dock, panels and liquid glass menus. Existing appearance settings carry over.
 - The Discord tile keeps the app, mic and headset icons on horizontal and vertical bars. Hover to see labels. The tile also recognizes PTB and Canary.
-- A [one-time update for Smooth Enhanced](https://github.com/iaMO3/Smooth-Enhanced/releases/tag/v0.7.18) preserves the Windows x64 installation and moves subsequent update checks to TBetter.
 - [Three-display performance and migration tests](BENCHMARKS.md) cover both release builds.
 
 ## TBetter 0.7.17
