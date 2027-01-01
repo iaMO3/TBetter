@@ -390,6 +390,7 @@ pub struct App {
     pub revealed: Option<isize>,
     pub game: bool,
     idle_pressure: crate::guard::IdlePressure,
+    frost_active: bool,
     /// Windows is in Xbox mode, which has no place for a taskbar.
     xbox: bool,
     /// The taskbar of Explorer that knows of us.
@@ -624,6 +625,7 @@ impl App {
             revealed: None,
             game: false,
             idle_pressure: Default::default(),
+            frost_active: false,
             xbox: false,
             explorer: taskbar::main_bar(),
             rooms: taskbar::Rooms::now(),
@@ -745,7 +747,7 @@ impl App {
 
     fn at_rest(&self) -> bool {
         let general = &self.st.cfg.general;
-        general.limit_ram && general.low_cpu && !self.waiting(Tick::SearchRest)
+        general.limit_ram && general.low_cpu && !self.frost_active && !self.waiting(Tick::SearchRest)
             && self.shown.panel.is_none() && self.shown.menu.is_none() && self.shown.tip.is_none()
             && self.revealed.is_none() && self.hover.is_none() && matches!(self.grab, crate::input::Grab::None)
             && !self.game && !self.tiles.moving()
@@ -844,12 +846,28 @@ impl App {
 
     /// Repaint what changed and find out when something happens next.
     fn settle(&mut self) -> Option<Instant> {
+        self.menus.paint_labels(&self.gfx);
         self.repaint_dirty();
         let now = Instant::now();
         let mut next = None::<Instant>;
+        let mut active = false;
         for s in &mut self.screens {
             if let Some(t) = s.tick(now, &mut self.start_cache) {
                 next = Some(next.map_or(t, |n| n.min(t)));
+            }
+            active |= s.sync_frost(&self.menus);
+        }
+        // A visible capture session touches the graphics driver every frame.
+        // Reserve the normal panel allowance until the final session closes.
+        if active != self.frost_active {
+            self.frost_active = active;
+            if self.st.cfg.general.limit_ram && !self.waiting(Tick::SearchRest) {
+                if active {
+                    self.idle_pressure.observe(false, self.st.idle_budget());
+                    crate::guard::typing_limit(self.panel() == Some(&What::Start));
+                } else {
+                    self.after(Tick::SearchRest, 1200);
+                }
             }
         }
         // Scrolling paints on its own, without a refresh.
@@ -1371,6 +1389,9 @@ impl App {
             Tick::CheckMenus => {
                 if self.menus.reap(None) { self.later(Tick::ReleaseMenus, 1800); }
                 if !self.menus.open.is_empty() { self.after(Tick::CheckMenus, 160); }
+            }
+            Tick::SearchRest if self.frost_active && self.st.cfg.general.limit_ram => {
+                crate::guard::typing_limit(self.panel() == Some(&What::Start));
             }
             Tick::SearchRest => crate::guard::idle_limit(
                 self.st.cfg.general.limit_ram,
@@ -1975,7 +1996,7 @@ impl App {
         let budget = st.idle_budget();
         // Reuse the normal return-to-idle deadline. Never cap an open panel
         // or trim on every track change. A quick pause/resume cancels the drop.
-        if st.cfg.general.limit_ram && previous != budget && !self.waiting(Tick::SearchRest)
+        if st.cfg.general.limit_ram && !self.frost_active && previous != budget && !self.waiting(Tick::SearchRest)
             && self.shown.panel.is_none() {
             if budget == tbetter_core::config::IdleBudget::Roomy {
                 crate::guard::idle_limit(true, budget, false);
@@ -2140,7 +2161,7 @@ impl App {
             Msg::Windows(wins::Change::MenuOpened(h)) => {
                 if self.st.cfg.look.classic_menus && !self.run.trial && !self.run.hands_off && !self.game
                     && !self.solid() && !self.wallpaper_glass()
-                    && self.menus.show(h, &self.gfx, &self.st)
+                    && self.menus.show(h, &self.gfx, &self.st, &self.link)
                 {
                     self.after(Tick::CheckMenus, 160);
                 }
@@ -4336,6 +4357,8 @@ impl App {
             if now.general.limit_ram {
                 if self.panel().is_some() {
                     self.search_active();
+                } else if self.frost_active {
+                    crate::guard::typing_limit(false);
                 } else {
                     crate::guard::idle_limit(true, now.general.idle_budget_for(self.st.track.as_ref().is_some_and(|t| t.playing)), true);
                 }

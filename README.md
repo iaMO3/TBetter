@@ -1,7 +1,7 @@
 <p align="center"><a href="https://iamo3.github.io/TBetter/"><img src="docs/assets/overview.jpg?v=16" width="100%" alt="TBetter. A floating glass dock with media, apps and quick settings on Windows 11."></a></p>
 
 <p align="center">
-  <a href="https://github.com/iaMO3/TBetter/releases/download/v0.7.18/TBetter.exe"><b>Download for Windows x64</b></a>　·　
+  <a href="https://github.com/iaMO3/TBetter/releases/download/v0.7.19/TBetter.exe"><b>Download for Windows x64</b></a>　·　
   <a href="https://iamo3.github.io/TBetter/">Explore the website</a>　·　
   <a href="https://iamo3.github.io/TBetter/assets/launch.mp4">Watch the launch film</a>　·　
   <a href="https://iamo3.github.io/TBetter/#studio">Try the design gallery</a>
@@ -11,17 +11,21 @@
 
 A Windows 11 shell written in Rust. Keep Start, media, quick settings and your running apps on a floating dock, with live glass that follows what’s behind it. Use it across landscape and portrait screens while Windows handles resizing and snapping.
 
-**v0.7.18** is an experimental, unsigned x64 release. This independent fork builds on [the work of fursonek and contributors](https://github.com/fursonek/smooth). Upgrades reuse the existing settings and installation directories. For a fresh install the data folder is `%LOCALAPPDATA%\TBetter`. Quit any other copy before switching.
+**v0.7.19** is an experimental, unsigned x64 release. This independent fork builds on [the work of fursonek and contributors](https://github.com/fursonek/smooth). Upgrades reuse the existing settings and installation directories. For a fresh install the data folder is `%LOCALAPPDATA%\TBetter`. Quit any other copy before switching.
 
-## New in 0.7.18
+## New in 0.7.19
 
-- **Frosted Glass** brings more of your wallpaper’s color into the dock, panels and liquid glass menus. The center stays soft and the edges bend the background. Choose **Settings → Appearance → Background → Frosted Glass**. Adjust **Tint** for contrast.
-- **Discord controls** fit into three icons. Click the app to open call controls, the microphone to mute or the headset to deafen. The tile supports Discord Desktop, PTB and Canary.
+- **Frosted Glass** now uses the GPU to blur the desktop and bend reflections around the dock, panels and classic Windows menus. Choose **Settings → Appearance → Background → Frosted Glass**. [How screen capture works](https://iamo3.github.io/TBetter/privacy.html)
+- **Classic menus** keep their Windows commands, shortcuts and submenus. Enable **Glass menus** and **Liquid glass menus**. Increase opacity for clearer labels or lower it to show more of the desktop.
 - **Upgrading from Smooth Enhanced?** Check for updates in the app. The [one-time upgrade](#upgrading-from-smooth-enhanced) keeps your settings and pins.
 
-![Discord app, mute and deafen controls on the taskbar](docs/assets/call-controls-018.png)
+![Classic Windows menu with Frosted Glass and a soft selection](docs/assets/menu-019.png) ![View submenu with Small icons selected](docs/assets/submenu-019.png)
 
-Nine warm searches on three displays averaged **2.90 ms** from the first key to the panel expanding. A separate 45.4-second sample averaged **0.0280% CPU** and **13.26 MiB** of resident memory across both processes. [Test conditions and additional samples](BENCHMARKS.md)
+Turn on **Rounded hover** for a soft highlight. On compatible menus TBetter separates the text and icons from the menu background, keeping them clear at lower opacity.
+
+Select **Live** for Windows blur without display capture. Frosted Glass uses more power and memory while visible. When Windows cannot exclude a menu from capture, the menu uses its compositor backdrop.
+
+With the usual auto-hide settings, opening menus across three displays averaged **1.01% CPU**, **2.80% GPU** and **39.99 MiB** of resident memory. With all bars hidden, TBetter averaged **0.0065% CPU** and **8.55 MiB**. [See the measurements with all three bars visible](BENCHMARKS.md)
 
 ## Introduced in 0.7.16
 
@@ -41,7 +45,7 @@ Nine warm searches with Frosted Glass enabled averaged **2.58 ms** from the firs
 
 On Windows 11 x64, open **General → Check for updates** or **About → Look for a new one**. Select the update to TBetter. If automatic installation is enabled, supported versions can update when the PC is idle. After the upgrade, TBetter checks its own release feed.
 
-If the updater is missing or disabled, download [TBetter.exe](https://github.com/iaMO3/TBetter/releases/download/v0.7.18/TBetter.exe), verify [SHA256SUMS.txt](https://github.com/iaMO3/TBetter/releases/download/v0.7.18/SHA256SUMS.txt), then run `.\TBetter.exe --install` from the download folder in PowerShell. Keep the existing installation and use the same Windows account to retain settings, pins and sign-in paths.
+If the updater is missing or disabled, download [TBetter.exe](https://github.com/iaMO3/TBetter/releases/download/v0.7.19/TBetter.exe), verify [SHA256SUMS.txt](https://github.com/iaMO3/TBetter/releases/download/v0.7.19/SHA256SUMS.txt), then run `.\TBetter.exe --install` from the download folder in PowerShell. Keep the existing installation and use the same Windows account to retain settings, pins and sign-in paths.
 
 The previous GitHub address now hosts the compatibility update. If you cloned the source before the rename, run `git remote set-url origin https://github.com/iaMO3/TBetter.git` in your clone.
 
@@ -126,7 +130,7 @@ Open **Settings → Prayer times**. Choose your city and calculation method, the
 |:---:|:---:|:---:|
 | ![Apps grouped in Start](docs/assets/v077/start-folder.png) | ![Bar position and auto-hide controls](docs/assets/v077/settings-bar.png) | ![Screenshot and text history](docs/assets/v077/clips-picture.png) |
 
-[Explore eight app previews](https://iamo3.github.io/TBetter/#new) · [Release notes](https://github.com/iaMO3/TBetter/releases/tag/v0.7.18) · [Installation guide](https://iamo3.github.io/TBetter/guide.html)
+[Explore eight app previews](https://iamo3.github.io/TBetter/#new) · [Release notes](https://github.com/iaMO3/TBetter/releases/tag/v0.7.19) · [Installation guide](https://iamo3.github.io/TBetter/guide.html)
 
 ### Performance on three displays · 0.7.6 and 0.7.7
 
@@ -265,7 +269,7 @@ The gallery offers 61 glass finishes and eight accent presets. Apply a finish gl
 
 ## Try it first
 
-1. Download [TBetter.exe](https://github.com/iaMO3/TBetter/releases/download/v0.7.18/TBetter.exe) and the [SHA-256 checksum](https://github.com/iaMO3/TBetter/releases/download/v0.7.18/SHA256SUMS.txt).
+1. Download [TBetter.exe](https://github.com/iaMO3/TBetter/releases/download/v0.7.19/TBetter.exe) and the [SHA-256 checksum](https://github.com/iaMO3/TBetter/releases/download/v0.7.19/SHA256SUMS.txt).
 2. In the download folder, open PowerShell. Compare the hash to the release checksum, then run the preview.
 
 ```powershell
@@ -291,7 +295,7 @@ Use the script’s `-Restore` option to switch to ordinary startup. Turning **St
 
 ### Turn on glass menus
 
-Enable Windows transparency effects. Open **TBetter Settings → Appearance**, choose **Live** or **Frosted Glass** and turn on **Glass menus**. Enable **Liquid glass menus** for the colored edges. Try **65% opacity** and **6 px** corners. Increase opacity for stronger contrast. The [interactive preview](https://iamo3.github.io/TBetter/#studio) lets you try other values in a browser.
+Enable Windows transparency effects. Open **TBetter Settings → Appearance**, choose **Live** or **Frosted Glass** and turn on **Glass menus**. Enable **Liquid glass menus** for the colored edges. Try **65% opacity**, **67% refraction** and **8 px** corners. Increase opacity for stronger contrast. The [interactive preview](https://iamo3.github.io/TBetter/#studio) lets you try other values in a browser.
 
 This option targets classic Windows popup menus. Protected windows, custom interfaces and already-layered menus may keep their original appearance. Turn off Glass menus to opt out. No Explorer restart is needed.
 
@@ -320,6 +324,8 @@ The GitHub Pages site lives in [docs](docs). Its demo controls work locally and 
 
 ## Credits and license
 
-Frosted Glass adapts the [RustyFiles glass optics](https://github.com/gelenmedya/rustyfiles/tree/349b89cda1886ec373d50d9aa7efba05949e6db0/crates/rf-glass) by Özer Güzel (gelenmedya), under the [MIT license](crates/compose/LICENSE-RustyFiles). TBetter uses the Windows compositor for the live backdrop. It approximates the curved edge in bands and does not record the desktop.
+Frosted Glass uses the [RustyFiles GPU shader](crates/frost/src/glass.hlsl) and renderer adapted from [RustyFiles](https://github.com/gelenmedya/rustyfiles/tree/349b89cda1886ec373d50d9aa7efba05949e6db0/crates/rf-glass) by Özer Güzel (gelenmedya), under the [MIT license](crates/frost/LICENSE-RustyFiles). Windows Graphics Capture supplies live frames on supported Windows 11 PCs. The renderer processes them locally on the GPU without saving or uploading them.
+
+For classic menus, set opacity below 100% and raise refraction to see the curved edges. Modern WinUI menus and app-drawn menus keep their own appearance.
 
 Based on [the upstream project at 0b93af7](https://github.com/fursonek/smooth/tree/0b93af734ee2cc3ff02f89d10e24eb874bd22107). Original credits belong to the upstream contributors. The TBetter changes are maintained by [iaMO3](https://github.com/iaMO3). See [changes](CHANGELOG.md) and the [GNU GPL v3.0 license](LICENSE). Windows and product icons shown in the interface belong to their respective owners.

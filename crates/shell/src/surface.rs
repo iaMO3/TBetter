@@ -1361,7 +1361,7 @@ impl Surface {
         if matches!(style.backdrop, tbetter_compose::Backdrop::Live) {
             let dock = matches!(what, What::Island(_));
             if look.glass == tbetter_core::config::Glass::FrostedGlass {
-                let amount = if dock { look.dock_refraction } else { 85 };
+                let amount = if dock { look.dock_refraction } else { 67 };
                 let _ = glass.frosted_glass(amount, cx.scale, cx.st.pal.dark, look.tint);
             } else if dock && look.dock_refraction != 0 {
                 let _ = glass.liquid(look.dock_refraction, cx.scale, cx.st.pal.dark, None);

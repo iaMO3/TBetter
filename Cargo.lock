@@ -242,7 +242,7 @@ dependencies = [
 
 [[package]]
 name = "tbetter-compose"
-version = "0.7.18"
+version = "0.7.19"
 dependencies = [
  "tbetter-motion",
  "tbetter-shapes",
@@ -253,7 +253,7 @@ dependencies = [
 
 [[package]]
 name = "tbetter-core"
-version = "0.7.18"
+version = "0.7.19"
 dependencies = [
  "miniz_oxide",
  "serde",
@@ -263,12 +263,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "tbetter-frost"
+version = "0.7.19"
+dependencies = [
+ "windows",
+ "windows-collections",
+ "windows-core",
+]
+
+[[package]]
 name = "tbetter-motion"
-version = "0.7.18"
+version = "0.7.19"
 
 [[package]]
 name = "tbetter-platform"
-version = "0.7.18"
+version = "0.7.19"
 dependencies = [
  "tbetter-core",
  "windows",
@@ -279,20 +288,21 @@ dependencies = [
 
 [[package]]
 name = "tbetter-shapes"
-version = "0.7.18"
+version = "0.7.19"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "tbetter-shell"
-version = "0.7.18"
+version = "0.7.19"
 dependencies = [
  "mailparse",
  "serde",
  "serde_json",
  "tbetter-compose",
  "tbetter-core",
+ "tbetter-frost",
  "tbetter-motion",
  "tbetter-platform",
  "windows",

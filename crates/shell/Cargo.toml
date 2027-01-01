@@ -16,6 +16,7 @@ path = "src/main.rs"
 legacy-update = []
 
 [dependencies]
+tbetter-frost = { path = "../frost" }
 tbetter-core.workspace = true
 tbetter-motion.workspace = true
 tbetter-compose.workspace = true

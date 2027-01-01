@@ -235,6 +235,7 @@ pub struct Overlay {
     pub input_bounds: (i32, i32, i32, i32),
     gfx: Rc<Gfx>,
     _target: DesktopWindowTarget,
+    frost: tbetter_frost::Driver,
     /// A point of glass above the bar, see `feel`.
     feeler: SpriteVisual,
     /// One piece of glass from side to side, under the islands.
@@ -337,6 +338,7 @@ impl Overlay {
             input_bounds: (0, 0, 1, 1),
             gfx: gfx.clone(),
             _target: target,
+            frost: Default::default(),
             feeler,
             band: None,
             line: None,
@@ -1654,6 +1656,26 @@ impl Overlay {
         soon(self.fit(now));
         next
     }
+    pub fn sync_frost(&mut self, menus: &crate::classic::Menus) -> bool {
+        let mut panes = Vec::new();
+        // Keep the last targets alive through the sink animation.
+        if self.side == Side::Gone && self.hide_at.is_some() && menus.open.is_empty() { return self.frost.active(); }
+        if !self.out && self.side != Side::Gone {
+            let bars = self.bar.iter().filter(|(i, _)| self.side.shows(*i)).map(|(_, s)| s);
+            for s in bars.chain([&self.pop, &self.sheet, &self.menu, &self.note, &self.tip].into_iter().flatten()) {
+                let Some((brush, dark, tint, strength, border)) = s.glass.gpu_surface() else { continue };
+                let shape = s.glass.target();
+                let r = shape.rect;
+                let rect = [r.x, r.y, r.w, r.h].map(|v| v.round() as i32);
+                if rect[2] < 2 || rect[3] < 2 || rect[2] > self.m.w || rect[3] > self.m.h { continue; }
+                panes.push(tbetter_frost::Pane { brush, rect, radius: shape.radius, dark, tint, strength, border, scale: self.scale });
+            }
+        }
+        let mut excluded = Vec::new();
+        menus.frost(self.m.id, self.m.x, self.m.y, &mut panes, &mut excluded);
+        self.frost.update_with_menus(self.m.id, self.show, panes, excluded);
+        self.frost.active()
+    }
     pub fn raise(&self) {
         if !self.out {
             self.lift_up(self.show);
@@ -1722,6 +1744,53 @@ fn pixels(r: Rect, scale: f32, (x, y): (i32, i32)) -> Option<[i16; 4]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    #[ignore = "requires Windows 11 with borderless capture access and a hardware GPU"]
+    fn frost_present_and_release_on_connected_displays() -> Result<()> {
+        use windows::Win32::System::WinRT::*;
+        use windows::Win32::UI::WindowsAndMessaging::*;
+        let _queue = unsafe {
+            RoInitialize(RO_INIT_SINGLETHREADED)?;
+            CreateDispatcherQueueController(DispatcherQueueOptions {
+                dwSize: size_of::<DispatcherQueueOptions>() as u32,
+                threadType: DQTYPE_THREAD_CURRENT,
+                apartmentType: DQTAT_COM_STA,
+            })?
+        };
+        let gfx = tbetter_compose::Gfx::new()?;
+        win::register()?;
+        let monitors = tbetter_platform::util::monitors();
+        assert!(!monitors.is_empty());
+        for m in monitors {
+            let (target, input) = win::pair(m.x, m.y, m.w, m.h)?;
+            let mut driver = tbetter_frost::Driver::default();
+            let brush = gfx.compositor.CreateSurfaceBrush()?;
+            let pane = tbetter_frost::Pane {
+                brush: brush.clone(), rect: [24, 24, 312, 180], radius: 10., scale: m.scale,
+                dark: true, tint: 0.85, strength: 67, border: 0,
+            };
+            for active in [true, false, true, false] {
+                let start = Instant::now();
+                driver.update(m.id, target, if active { vec![pane.clone()] } else { Vec::new() });
+                while brush.Surface().is_ok() != active && start.elapsed() < Duration::from_secs(6) {
+                    unsafe {
+                        let mut msg = MSG::default();
+                        while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+                            DispatchMessageW(&msg);
+                        }
+                    }
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                assert_eq!(brush.Surface().is_ok(), active, "GPU binding on {}x{}", m.w, m.h);
+                println!("{}x{} GPU present={active} in {:?}", m.w, m.h, start.elapsed());
+            }
+            drop(driver);
+            win::destroy(input);
+            win::destroy(target);
+        }
+        Ok(())
+    }
+
     #[test]
     #[ignore = "requires a desktop session with DWM"]
     fn compositor_window_motion_on_connected_displays() -> Result<()> {

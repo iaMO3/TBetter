@@ -1,5 +1,31 @@
 # TBetter benchmarks
 
+## TBetter 0.7.19 · GPU glass on classic Windows menus
+
+Windows 11 x64, three displays connected. The pre-change preview and the new build used Frosted Glass on the dock, liquid menus at 65% opacity and 67% refraction, an 8 px radius and no extra border. Rounded hover was off in the baseline and on in the release build. The pre-change build used compositor glass for menus. The new build shares the dock's GPU renderer with menus and allows the shell its existing 40 MiB panel working set while capture is active. Start retains its own allowance. The normal idle budget returns after capture stops.
+
+| Scenario | Mean CPU | Mean GPU | Mean resident RAM | Mean dedicated GPU memory |
+| --- | ---: | ---: | ---: | ---: |
+| Before, normal auto-hide, no menus | 3.93% | 4.98% | 14.95 MiB | 95.02 MiB |
+| Before, rotating menus | 15.95% | 4.82% | 11.31 MiB | 135.01 MiB |
+| After, normal auto-hide, no menus | 0.64% | 2.16% | 40.12 MiB | 54.39 MiB |
+| After, rotating menus | 1.01% | 2.80% | 39.99 MiB | 127.77 MiB |
+| After, three bars visible, no menus | 1.87% | 8.06% | 39.68 MiB | 240.52 MiB |
+| After, three bars visible, rotating menus | 2.15% | 7.91% | 40.09 MiB | 245.08 MiB |
+| After, three bars hidden | 0.0065% | 0.00% | 8.55 MiB | 148.69 MiB |
+
+Four additional menu and submenu pairs on each display under normal auto-hide produced the following process averages.
+
+| Popup location | CPU | GPU | Resident RAM |
+| --- | ---: | ---: | ---: |
+| Left · 1680 × 1050 | 1.10% | 3.24% | 40.12 MiB |
+| Main · 1920 × 1080 | 0.77% | 3.21% | 39.92 MiB |
+| Portrait · 900 × 1600 | 0.61% | 2.27% | 39.52 MiB |
+
+Each no-menu sample lasted 30 seconds. A test window opened a native Win32 menu and submenu over a patterned background and selected a known command. The normal rotation took about 12 seconds for nine pairs. Eight of nine commands passed before the change. All 27 passed after the change across the normal rotation, the per-display checks and six more pairs with all bars visible. The renderer presented 54 GPU menu surfaces. Testing covers classic Windows popups only.
+
+CPU is normalized over logical processors. RAM is the combined resident working set of the shell and its recovery process. GPU is the time-weighted busiest GPU engine for those processes per sample, excluding Windows desktop composition and other applications. These short runs reflect changing screen activity, auto-hide and memory pressure. The baseline showed a high rate of page faults in a follow-up sample. The differences cannot isolate the shader's cost.
+
 ## TBetter 0.7.18 · Frosted Glass and compact call controls
 
 One Windows 11 x64 desktop used three displays at 1920 × 1080, 1680 × 1050 and 900 × 1600. Frosted Glass and liquid glass menus were enabled. Nine warm Start searches completed after one warm-up per screen. The first key to the panel expanding averaged **2.90 ms** (2.03–4.24 ms). This measures the window region change. Result loading and display scanout take additional time.

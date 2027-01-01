@@ -47,7 +47,7 @@ labels! {
     Day => "Day of month", "اليوم من الشهر", "روز ماه";
     Material => "Live blur or a fixed backdrop", "تمويه مباشر أو خلفية ثابتة", "تاری زنده یا پس‌زمینهٔ ثابت";
     FrostedGlass => "Frosted Glass", "زجاج مصنفر", "شیشهٔ مات";
-    FrostedHint => "Live blur and refraction", "زجاج مصنفر بانكسار مباشر", "شیشهٔ مات با شکست نور زنده";
+    FrostedHint => "Uses live screen capture on the GPU", "يستخدم التقاط الشاشة مباشرة على معالج الرسوميات", "از ضبط زندهٔ صفحه روی پردازندهٔ گرافیکی استفاده می‌کند";
     Glow => "Dock edge glow", "توهج حواف شريط التطبيقات", "درخشش لبهٔ داک";
     TileHelp => "Drag a title bar to swap tiles. Resize an edge to move the divider.", "اسحب شريط العنوان لتبديل مواضع النوافذ. اسحب الحافة لتحريك الفاصل.", "برای جابه‌جایی پنجره‌ها نوار عنوان را بکشید. برای حرکت دادن جداکننده، لبه را بکشید.";
     FollowAI => "Follow the active AI", "تتبّع مساعد الذكاء الاصطناعي النشط", "دنبال کردن هوش مصنوعی فعال";

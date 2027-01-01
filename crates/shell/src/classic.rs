@@ -1,6 +1,7 @@
 //! A click-through piece of TBetter glass immediately behind a native popup.
 //! Windows owns the menu, its input, text, icons, hover, accessibility and commands.
 mod liquid;
+mod ink;
 use liquid::{Finish, Hover};
 use crate::state::State;
 use tbetter_compose::{Backdrop, Gfx, Glass, GlassStyle, Shape};
@@ -31,9 +32,12 @@ pub struct Menu {
     pub id: isize,
     thread: u32,
     bounds: RECT,
+    monitor: isize,
     plate: Plate,
     _lifetime: Sender<()>,
     worker: JoinHandle<()>,
+    frames: Option<Receiver<ink::Frame>>,
+    foreground: Option<tbetter_compose::Layer>,
 }
 
 /// Only the passive, click-through visual is reusable. A lifetime channel and
@@ -54,6 +58,34 @@ pub struct Menus {
     spare: Vec<Plate>,
 }
 impl Menus {
+    /// Menu rectangles are in virtual desktop pixels. The GPU samples local
+    /// pixels from the monitor, excluding the shadow padding of the host.
+    pub fn frost(&self, monitor: isize, x: i32, y: i32, panes: &mut Vec<tbetter_frost::Pane>, excluded: &mut Vec<isize>) {
+        for m in self.open.iter().filter(|m| m.monitor == monitor) {
+            let plate = &m.plate;
+            let Some(finish) = plate.finish.filter(|f| f.frosted && f.opacity < 100) else {continue};
+            let Some((brush, dark, tint, strength, border)) = plate.glass.gpu_surface() else {continue};
+            let edge = if finish.border == 0 { 0 } else { plate.scale.ceil() as i32 };
+            let b = m.bounds;
+            let rect = menu_rect(b, x, y, edge);
+            let radius = plate.glass.target().radius;
+            panes.push(tbetter_frost::Pane { brush, rect, radius, scale: plate.scale, dark, tint, strength, border });
+            excluded.extend([id(plate.host.0), m.id]);
+        }
+    }
+    pub fn paint_labels(&mut self, gfx: &Rc<Gfx>) {
+        for menu in &mut self.open {
+            let Some(frame) = menu.frames.as_ref().and_then(|r| r.try_recv().ok()) else { continue };
+            if !menu.active() { continue; }
+            if let Ok(layer) = frame.paint(gfx, &menu.plate, menu.bounds) {
+                if let Some(old) = menu.foreground.replace(layer) {
+                    if let Ok(children) = menu.plate.glass.content.Children() {
+                        let _ = children.Remove(&old.visual);
+                    }
+                }
+            }
+        }
+    }
     pub fn clear(&mut self) {
         self.open.clear();
         self.expire();
@@ -72,6 +104,11 @@ impl Menus {
                     unsafe {
                         let _ = ShowWindow(menu.plate.host.0, SW_HIDE);
                     }
+                    if let Some(layer) = menu.foreground {
+                        if let Ok(children) = menu.plate.glass.content.Children() {
+                            let _ = children.Remove(&layer.visual);
+                        }
+                    }
                     self.spare.push(menu.plate);
                     cached = true;
                 }
@@ -79,11 +116,11 @@ impl Menus {
         }
         cached
     }
-    pub fn show(&mut self, id: isize, gfx: &Rc<Gfx>, st: &State) -> bool {
+    pub fn show(&mut self, id: isize, gfx: &Rc<Gfx>, st: &State, link: &crate::jobs::Link) -> bool {
         if self.open.iter().any(|m| m.id == id) {
             return false;
         }
-        if let Ok(menu) = Menu::open(id, gfx, st, &mut self.spare) {
+        if let Ok(menu) = Menu::open(id, gfx, st, &mut self.spare, link) {
             self.open.push(menu);
             true
         } else {
@@ -106,6 +143,10 @@ fn radius(setting: f32, scale: f32, width: i32, height: i32) -> i32 {
     ((setting * scale).round() as i32).clamp(0, width.min(height).max(0) / 2)
 }
 
+fn menu_rect(b: RECT, x: i32, y: i32, edge: i32) -> [i32; 4] {
+    [b.left - edge - x, b.top - edge - y, b.right - b.left + 2 * edge, b.bottom - b.top + 2 * edge]
+}
+
 fn menu_alpha(percent: u8) -> u8 {
     ((u16::from(percent.clamp(60, 100)) * 255 + 50) / 100) as u8
 }
@@ -114,7 +155,7 @@ impl Menu {
     pub fn active(&self) -> bool {
         !self.worker.is_finished() && active(hwnd(self.id), self.thread, self.bounds)
     }
-    fn open(menu: isize, gfx: &Rc<Gfx>, st: &State, spare: &mut Vec<Plate>) -> Result<Self> {
+    fn open(menu: isize, gfx: &Rc<Gfx>, st: &State, spare: &mut Vec<Plate>, link: &crate::jobs::Link) -> Result<Self> {
         let h = hwnd(menu);
         let mut bounds = RECT::default();
         let mut hc = HIGHCONTRASTW { cbSize: size_of::<HIGHCONTRASTW>() as u32, ..Default::default() };
@@ -198,12 +239,17 @@ impl Menu {
         // Style changes can synchronously call the menu's owning thread. Never
         // wait for that application on the taskbar or search input thread.
         let (lifetime, rx) = channel();
-        let worker = Builder::new().name("menu".into()).stack_size(256 * 1024).spawn(move || apply(menu, thread, bounds, r, alpha, rx, hover)).map_err(|_| Error::empty())?;
-        Ok(Self { id: menu, thread, bounds, plate, _lifetime: lifetime, worker })
+        let (ink, frames) = if finish.is_some_and(|f| f.frosted && f.opacity < 100) {
+            let (ink, frames) = ink::pair(link, look.menu_opacity);
+            (Some(ink), Some(frames))
+        } else { (None, None) };
+        let worker = Builder::new().name("menu".into()).stack_size(256 * 1024).spawn(move || apply(menu, thread, bounds, r, alpha, rx, hover, ink)).map_err(|_| Error::empty())?;
+        let monitor = unsafe { MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST).0 as isize };
+        Ok(Self { id: menu, thread, bounds, monitor, plate, _lifetime: lifetime, worker, frames, foreground: None })
     }
 }
 
-fn apply(menu: isize, thread: u32, bounds: RECT, r: i32, alpha: u8, rx: Receiver<()>, hover: Option<Hover>) {
+fn apply(menu: isize, thread: u32, bounds: RECT, r: i32, alpha: u8, rx: Receiver<()>, hover: Option<Hover>, mut ink: Option<ink::Source>) {
     let h = hwnd(menu);
     let layered = WS_EX_LAYERED.0 as i32;
     // Windows briefly owns the layered style while fading a popup in. Leave
@@ -249,8 +295,19 @@ fn apply(menu: isize, thread: u32, bounds: RECT, r: i32, alpha: u8, rx: Receiver
                 }
             }
             let _ = RedrawWindow(Some(h), None, None, RDW_INVALIDATE | RDW_FRAME | RDW_ERASE);
+            if let Some(source) = ink.as_mut() {
+                // Give the owner one opportunity to repaint the redirected window.
+                for wait in [5, 16] {
+                    if rx.recv_timeout(Duration::from_millis(wait)) != Err(RecvTimeoutError::Timeout) { break; }
+                    if source.attach(h, thread, bounds) { break; }
+                }
+            }
             if let Some(row) = hover {
-                row.follow(h, thread, bounds, &rx);
+                row.follow(h, thread, bounds, &rx, ink.as_mut());
+            } else if let Some(source) = ink.as_mut() {
+                while rx.recv_timeout(Duration::from_millis(320)) == Err(RecvTimeoutError::Timeout) && active(h,thread,bounds) {
+                    source.refresh(h,thread,bounds);
+                }
             } else {
                 let _ = rx.recv();
             }
@@ -298,6 +355,14 @@ mod tests {
         assert_eq!(menu_alpha(60), 153);
         assert_eq!(menu_alpha(82), 209);
         assert_eq!(menu_alpha(100), 255);
+    }
+    #[test]
+    fn popup_samples_the_correct_monitor_without_shadow_padding() {
+        let left = RECT {left:-1020, top:645, right:-840, bottom:770};
+        assert_eq!(menu_rect(left,-1680,0,0),[660,645,180,125]);
+        let portrait = RECT {left:2110, top:645, right:2290, bottom:770};
+        assert_eq!(menu_rect(portrait,1920,-292,1),[189,936,182,127]);
+        assert_eq!(menu_rect(portrait,1920,-292,0),[190,937,180,125]);
     }
     #[test]
     fn menu_corners_scale_and_fit_short_submenus() {

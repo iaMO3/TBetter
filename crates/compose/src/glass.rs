@@ -144,6 +144,7 @@ pub struct Glass {
     pub root: ContainerVisual,
     props: CompositionPropertySet,
     backdrop: SpriteVisual,
+    gpu_surface: RefCell<Option<(SpriteVisual, CompositionSurfaceBrush, bool, f32, u8)>>,
     tint: SpriteVisual,
     /// Hardly a trace of white, and only while the glass is drawn anew.
     veil: SpriteVisual,
@@ -233,6 +234,7 @@ impl Glass {
             root,
             props,
             backdrop,
+            gpu_surface: RefCell::new(None),
             tint,
             veil,
             shadow,
@@ -272,6 +274,9 @@ impl Glass {
 
     pub fn style(&self, s: &GlassStyle, p: &Palette) -> Result<()> {
         let c = &self.gfx.compositor;
+        if let Some((sprite, ..)) = self.gpu_surface.take() {
+            self.tint.Parent()?.Children()?.Remove(&sprite)?;
+        }
         if let Some(old) = self.sharp_source.take() {
             self.tint.Parent()?.Children()?.Remove(&old)?;
         }
@@ -398,7 +403,19 @@ impl Glass {
             }
             shape.SetStrokeBrush(&gradient)?;
         }
-        if strength > 0 {
+        {
+            // The surface is transparent until the GPU presents its first frame.
+            // DWM remains live during startup, device loss or unavailable capture.
+            let sprite = c.CreateSpriteVisual()?;
+            let surface = c.CreateSurfaceBrush()?;
+            surface.SetStretch(CompositionStretch::Fill)?;
+            sprite.SetBrush(&surface)?;
+            sprite.StartAnimation(h!("Offset"), &self.expr(h!("Vector3(g.px - g.w * g.ax, g.py - g.h * g.ay, 0)"))?)?;
+            sprite.StartAnimation(h!("Size"), &self.expr(h!("Vector2(Max(g.w, 1), Max(g.h, 1))"))?)?;
+            self.tint.Parent()?.Children()?.InsertAbove(&sprite, &self.tint)?;
+            self.gpu_surface.replace(Some((sprite, surface, dark, tint, strength)));
+        }
+        if menu && strength > 0 {
             self.frosted_rim(strength, scale, &frost(FROST * EDGE_FROST)?)?;
         }
         Ok(())
@@ -679,6 +696,12 @@ impl Glass {
     pub fn settled(&self, now: Instant) -> bool {
         self.values.borrow().iter().all(|v| v.settled(now))
     }
+    pub fn gpu_surface(&self) -> Option<(CompositionSurfaceBrush, bool, f32, u8, u8)> {
+        if !self.visible() || self.bare.get() { return None; }
+        let state = self.gpu_surface.borrow();
+        let (_, brush, dark, tint, strength) = state.as_ref()?;
+        Some((brush.clone(), *dark, *tint, *strength, (self.rim_strength.get() * 100.).round() as u8))
+    }
     pub fn visible(&self) -> bool {
         self.visible.get()
     }
@@ -706,6 +729,9 @@ impl Glass {
         }
         let parts: [Visual; 3] = [self.shadow.cast()?, self.backdrop.cast()?, self.tint.cast()?];
         parts.iter().try_for_each(|v| fade(v, None, if on { 0.0 } else { 1.0 }, time, Duration::ZERO))?;
+        if let Some((sprite, ..)) = self.gpu_surface.borrow().as_ref() {
+            fade(sprite, None, if on { 0. } else { 1. }, time, Duration::ZERO)?;
+        }
         if let Some(source) = self.sharp_source.borrow().as_ref() {
             fade(source, None, if on { 0. } else { 1. }, time, Duration::ZERO)?;
         }
