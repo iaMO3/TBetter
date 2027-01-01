@@ -1,5 +1,15 @@
 # Enhanced releases
 
+## Smooth Enhanced 0.7.11
+
+### Less work in the background
+
+- Tray updates now decode only the text an app supplies and skip redundant tooltip and image copies. Animated icons and changing battery readings still update as they arrive.
+- During bursts of cursor events, Smooth checks foreground window bounds at the existing 16 ms movement interval. The check stops when the pointer rests, and native window dragging keeps its usual events.
+- Modern app icons use their existing transparency. Older icons still use the Windows transparency mask.
+- Notification and badge checks request file attributes only until Windows reports a change or a refresh is due. Window checks reuse the list Windows already returned when there are no extra Store windows.
+- Keep your current prayer timetable, app icon cache, live glass, animation speed and per-display settings. This patch leaves the idle memory limit unchanged.
+
 ## Smooth Enhanced 0.7.10
 
 ### Prayer times on your taskbar

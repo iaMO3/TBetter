@@ -206,12 +206,14 @@ pub fn from_hicon(icon: HICON) -> Option<Pixels> {
         let mut i = ICONINFO::default();
         GetIconInfo(icon, &mut i).ok()?;
         let color = (!i.hbmColor.is_invalid()).then(|| from_hbitmap(i.hbmColor)).flatten();
-        let mask = from_hbitmap(i.hbmMask);
+        // An alpha icon already contains its transparency. Reading its unused
+        // mask would allocate another image and make a second GDI round trip.
+        let needs_mask = color.as_ref().is_some_and(|p| p.bgra.as_chunks::<4>().0.iter().all(|q| q[3] == 0));
+        let mask = if needs_mask { from_hbitmap(i.hbmMask) } else { None };
         let _ = DeleteObject(i.hbmColor.into());
         let _ = DeleteObject(i.hbmMask.into());
         let mut p = color?;
-        if p.bgra.as_chunks::<4>().0.iter().all(|q| q[3] == 0) {
-            // An old icon without alpha: the mask says what is transparent.
+        if needs_mask {
             let m = mask?;
             for (q, m) in p.bgra.as_chunks_mut::<4>().0.iter_mut().zip(m.bgra.as_chunks::<4>().0) {
                 q[3] = if m[0] == 0 { 255 } else { 0 };

@@ -1,7 +1,7 @@
 //! Notification-area icons. Programs send them to whatever window is called `Shell_TrayWnd`;
 //! this one stands in front of Explorer's, keeps a copy, and passes every message on.
 use crate::image::{self, Pixels};
-use crate::util::{hwnd, id, text};
+use crate::util::{hwnd, id};
 use crate::Post;
 use smooth_core::config::tray_key;
 use std::cell::{Cell, RefCell};
@@ -132,25 +132,32 @@ impl Request {
 }
 fn parse(b: &[u8]) -> Option<Request> {
     let u = |at: usize| b.get(at..at + 4).map(|x| u32::from_le_bytes(x.try_into().unwrap()));
-    let s = |at: usize, n: usize| b.get(at..at + n * 2).map(|x| text(&x.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect::<Vec<_>>())).unwrap_or_default();
+    // Programs that animate their icons send a lot of MODIFY messages.
+    // Decode only the fields present, stopping at the first UTF-16 NUL.
+    let s = |at: usize, n: usize| {
+        let Some(raw) = b.get(at..at + n * 2) else { return String::new() };
+        let units = raw.as_chunks::<2>().0.iter().copied().map(u16::from_le_bytes).take_while(|&u| u != 0);
+        char::decode_utf16(units).map(|ch| ch.unwrap_or(char::REPLACEMENT_CHARACTER)).collect()
+    };
     if u(0)? != 0x3475_3423 {
         return None;
     }
     const N: usize = 8;
+    let flags = u(N + 12)?;
     Some(Request {
         what: u(4)?,
         // Handles travel as 32 bits and are sign-extended.
         hwnd: u(N + 4)? as i32 as isize,
         uid: u(N + 8)?,
-        flags: u(N + 12)?,
+        flags,
         callback: u(N + 16)?,
         hicon: u(N + 20)? as i32 as isize,
-        tip: s(N + 24, 128),
+        tip: if flags & NIF_TIP.0 != 0 { s(N + 24, 128) } else { String::new() },
         state: u(N + 280).unwrap_or(0),
         mask: u(N + 284).unwrap_or(0),
-        info: s(N + 288, 256),
+        info: if flags & NIF_INFO.0 != 0 { s(N + 288, 256) } else { String::new() },
         version: u(N + 800).unwrap_or(0),
-        title: s(N + 804, 64),
+        title: if flags & NIF_INFO.0 != 0 { s(N + 804, 64) } else { String::new() },
         guid: b.get(N + 936..N + 952).map_or(0, |x| u128::from_le_bytes(x.try_into().unwrap())),
     })
 }
@@ -218,33 +225,42 @@ fn apply(list: &mut Vec<Icon>, r: &Request, image: impl Fn(isize) -> Option<Pixe
                 list.push(Icon { hwnd: r.hwnd, uid: r.uid, guid, pin_key: pin_key(r, guid != 0), ..Default::default() });
                 list.len() - 1
             });
-            let before = list[i].clone();
+            let mut changed = at.is_none();
             let o = &mut list[i];
             // A program that names its icon by GUID may leave its window out of later requests.
             // Keep the one we know, or the icon is taken for dead and removed.
             if r.hwnd != 0 {
+                changed |= (o.hwnd, o.uid) != (r.hwnd, r.uid);
                 (o.hwnd, o.uid) = (r.hwnd, r.uid);
             }
             if r.flags & NIF_MESSAGE.0 != 0 {
+                changed |= o.callback != r.callback;
                 o.callback = r.callback;
             }
-            if r.flags & NIF_TIP.0 != 0 {
-                o.tip = r.tip.clone();
+            if r.flags & NIF_TIP.0 != 0 && o.tip != r.tip {
+                changed = true;
+                o.tip.clone_from(&r.tip);
             }
             if r.flags & NIF_ICON.0 != 0 {
                 // No picture is one half of blinking. The icon keeps its place until the other half comes.
                 if let (0, Some(p)) = (r.hicon, &mut o.image) {
-                    std::sync::Arc::make_mut(p).bgra.fill(0);
+                    if p.bgra.iter().any(|&byte| byte != 0) {
+                        changed = true;
+                        Arc::make_mut(p).bgra.fill(0);
+                    }
                 } else if let Some(p) = image(r.hicon) {
                     if o.image.as_deref() != Some(&p) {
+                        changed = true;
                         o.image = Some(p.into());
                     }
                 }
             }
             if r.flags & NIF_STATE.0 != 0 && r.mask & NIS_HIDDEN.0 != 0 {
-                o.hidden = r.state & NIS_HIDDEN.0 != 0;
+                let hidden = r.state & NIS_HIDDEN.0 != 0;
+                changed |= hidden != o.hidden;
+                o.hidden = hidden;
             }
-            Some(before != list[i] || at.is_none())
+            Some(changed)
         }
         _ => Some(false),
     }
@@ -1040,6 +1056,16 @@ mod tests {
         }
         b
     }
+    #[test]
+    fn icon_only_updates_ignore_unused_buffers() {
+        let mut bytes = wire(MODIFY, 7, NIF_ICON.0, "stale");
+        bytes[8 + 288] = b'x';
+        let r = parse(&bytes).unwrap();
+        assert!(r.tip.is_empty() && r.info.is_empty());
+        let r = parse(&wire(MODIFY, 7, NIF_TIP.0, "🔋 85%\0tail")).unwrap();
+        assert_eq!(r.tip, "🔋 85%");
+    }
+
     #[test]
     fn life_of_an_icon() {
         let mut l = vec![];

@@ -109,7 +109,11 @@ impl ChangesDue {
 /// folder lags behind, only an open file tells the real one.
 fn stamp() -> Option<(Stamp, Option<Stamp>)> {
     let of = |p: PathBuf| {
-        let m = File::open(p).ok()?.metadata().ok()?;
+        // This is only a change check. Do not ask for data access or read
+        // SQLite pages until the stamp changes. Allow rotation of the WAL.
+        use std::os::windows::fs::OpenOptionsExt;
+        use windows::Win32::Storage::FileSystem::FILE_READ_ATTRIBUTES;
+        let m = File::options().access_mode(FILE_READ_ATTRIBUTES.0).open(p).ok()?.metadata().ok()?;
         Some((m.len(), m.modified().ok()?))
     };
     let db = database()?;

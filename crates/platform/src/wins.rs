@@ -290,6 +290,7 @@ pub fn all() -> Vec<HWND> {
         above.push(h);
     }
     above.retain(|h| !all.contains(h));
+    if above.is_empty() { return all; }
     above.append(&mut all);
     above
 }
@@ -1043,9 +1044,54 @@ pub static TITLE_EVENTS: AtomicBool = AtomicBool::new(false);
 /// While a window is dragged it moves with every step of the mouse; this often is enough.
 const MOVES: Duration = Duration::from_millis(16);
 
+// A foreground-thread location hook also dispatches OBJID_CURSOR for each
+// pointer sample. Discarding them inside the callback still pays for every
+// delivery. Switch only a busy hook to the same cadence as window moves.
+#[derive(Default)]
+struct CursorBurst {
+    first: Option<Instant>,
+    count: u8,
+}
+impl CursorBurst {
+    fn busy(&mut self, now: Instant) -> bool {
+        if self.first.is_none_or(|t| now.duration_since(t) >= Duration::from_millis(250)) {
+            self.first = Some(now);
+            self.count = 0;
+        }
+        self.count = self.count.saturating_add(1);
+        self.count >= 16
+    }
+}
+
+#[derive(Clone, Copy)]
+struct BoundsWatch {
+    timer: usize,
+    window: HWND,
+    rect: RECT,
+    point: POINT,
+    moved: Instant,
+}
+
+#[test]
+fn pointer_bursts_ignore_sparse_samples_and_reset() {
+    let mut burst = CursorBurst::default();
+    let now = Instant::now();
+    for i in 0..20 {
+        assert!(!burst.busy(now + Duration::from_millis(i * 50)));
+    }
+    for i in 0..16 {
+        assert_eq!(burst.busy(now + Duration::from_millis(1250 + i)), i == 15);
+    }
+    assert!(!burst.busy(now + Duration::from_secs(2)));
+}
+
+
 thread_local! {
     static POST: RefCell<Option<Post<Change>>> = const { RefCell::new(None) };
     static TITLES: Cell<Option<HWINEVENTHOOK>> = const { Cell::new(None) };
+    static BURST: RefCell<CursorBurst> = RefCell::new(CursorBurst::default());
+    static BOUNDS: Cell<Option<BoundsWatch>> = const { Cell::new(None) };
+    static DRAGGING: Cell<bool> = const { Cell::new(false) };
     static FOLLOWED: Cell<Option<HWINEVENTHOOK>> = const { Cell::new(None) };
     /// Listens to the thread of the banner that is there.
     static BANNERS: Cell<Option<HWINEVENTHOOK>> = const { Cell::new(None) };
@@ -1055,7 +1101,13 @@ thread_local! {
 
 /// Watch for what the shell hook does not report. Runs on its own thread; costs nothing while nothing happens.
 pub fn watch(post: Post<Change>) {
-    unsafe extern "system" fn hook(_: HWINEVENTHOOK, ev: u32, h: HWND, obj: i32, child: i32, _: u32, _: u32) {
+    unsafe extern "system" fn hook(source: HWINEVENTHOOK, ev: u32, h: HWND, obj: i32, child: i32, _: u32, _: u32) {
+        if ev == EVENT_OBJECT_LOCATIONCHANGE && obj == OBJID_CURSOR.0 {
+            if !DRAGGING.get() && FOLLOWED.get() == Some(source) && BURST.with_borrow_mut(|b| b.busy(Instant::now())) {
+                start_bounds(source);
+            }
+            return;
+        }
         if ev == EVENT_SYSTEM_MENUPOPUPEND {
             POST.with_borrow(|p| {
                 if let Some(p) = p { p(Change::MenuClosed(id(h))) }
@@ -1074,12 +1126,16 @@ pub fn watch(post: Post<Change>) {
             // It may be on another screen now, which changes the list.
             EVENT_SYSTEM_MINIMIZESTART => Change::Minimizing(id(h)),
             EVENT_SYSTEM_MOVESIZESTART => {
+                DRAGGING.set(true);
                 if FOLLOW.load(Relaxed) && FOLLOWED.get().is_none() {
                     follow(h);
                 }
                 Change::DragStart(id(h))
             }
-            EVENT_SYSTEM_MOVESIZEEND => Change::DragEnd(id(h)),
+            EVENT_SYSTEM_MOVESIZEEND => {
+                DRAGGING.set(false);
+                Change::DragEnd(id(h))
+            }
             EVENT_OBJECT_NAMECHANGE => {
                 if h != unsafe { GetForegroundWindow() } { return; }
                 Change::Title
@@ -1142,9 +1198,55 @@ pub fn watch(post: Post<Change>) {
             tell(Change::Banner);
         }
     }
+    fn start_bounds(source: HWINEVENTHOOK) {
+        unsafe {
+            let window = GetForegroundWindow();
+            let (mut rect, mut point) = (RECT::default(), POINT::default());
+            if window.is_invalid() || GetWindowRect(window, &mut rect).is_err() || GetCursorPos(&mut point).is_err() {
+                return;
+            }
+            let timer = SetTimer(None, 0, MOVES.as_millis() as u32, None);
+            if timer == 0 { return; }
+            if !UnhookWinEvent(source).as_bool() {
+                let _ = KillTimer(None, timer);
+                return;
+            }
+            FOLLOWED.set(None);
+            BOUNDS.set(Some(BoundsWatch { timer, window, rect, point, moved: Instant::now() }));
+        }
+    }
+
+    fn check_bounds(timer: usize) {
+        let Some(mut sample) = BOUNDS.get().filter(|s| s.timer == timer) else { return };
+        unsafe {
+            let window = GetForegroundWindow();
+            let (mut rect, mut point) = (RECT::default(), POINT::default());
+            if window != sample.window || GetWindowRect(window, &mut rect).is_err() || GetCursorPos(&mut point).is_err() {
+                follow(window);
+                return;
+            }
+            if rect != sample.rect {
+                sample.rect = rect;
+                tell(Change::Moved);
+            }
+            if point != sample.point {
+                sample.point = point;
+                sample.moved = Instant::now();
+            } else if sample.moved.elapsed() >= Duration::from_millis(300) {
+                follow(window);
+                return;
+            }
+            BOUNDS.set(Some(sample));
+        }
+    }
+
     /// Places are reported for everything that moves, the pointer included, so listen to one thread only.
     fn follow(h: HWND) {
         unsafe {
+            if let Some(s) = BOUNDS.take() {
+                let _ = KillTimer(None, s.timer);
+            }
+            BURST.with_borrow_mut(|b| *b = CursorBurst::default());
             if let Some(old) = FOLLOWED.take() {
                 let _ = UnhookWinEvent(old);
             }
@@ -1177,7 +1279,11 @@ pub fn watch(post: Post<Change>) {
         follow(GetForegroundWindow());
         let mut m = MSG::default();
         while GetMessageW(&mut m, None, 0, 0).as_bool() {
-            DispatchMessageW(&m);
+            if m.message == WM_TIMER && m.hwnd.is_invalid() && m.lParam.0 == 0 {
+                check_bounds(m.wParam.0);
+            } else {
+                DispatchMessageW(&m);
+            }
         }
     });
 }
