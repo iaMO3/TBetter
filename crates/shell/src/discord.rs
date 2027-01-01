@@ -48,6 +48,10 @@ pub struct Panel {
     error: Option<&'static str>,
 }
 
+pub fn call_client(path: &str) -> bool {
+    discord(path) || path.rsplit(['\\', '/']).next().is_some_and(|name| name.eq_ignore_ascii_case("Discord"))
+}
+
 fn discord(path: &str) -> bool {
     let name = path.rsplit(['\\', '/']).next().unwrap_or("");
     ["Discord.exe", "DiscordCanary.exe", "DiscordPTB.exe"].iter().any(|s| name.eq_ignore_ascii_case(s))
@@ -331,14 +335,21 @@ fn app(st: &State) -> Option<&tbetter_platform::apps::App> {
 
 pub fn logo(ui: &Ui, r: Rect) {
     let st = ui.st;
-    let key = st
-        .wins
-        .iter()
-        .find(|w| discord(&w.exe))
-        .map(|w| w.exe.as_str())
-        .or_else(|| st.in_use.microphone.iter().find(|s| discord(s) && s.contains('\\')).map(String::as_str))
-        .or_else(|| app(st).map(|a| a.id.as_str()));
-    if let Some(bitmap) = key.and_then(|id| st.icon(id)) {
+    // Prefer the client using the mic when desktop, PTB and Canary coexist.
+    let active = st.in_use.microphone.iter().find(|s| discord(s));
+    let client = active.and_then(|s| s.rsplit(['\\', '/']).next());
+    let bitmap = active
+        .filter(|s| s.contains(['\\', '/']))
+        .and_then(|path| st.icon(path))
+        .or_else(|| {
+            let window = st.wins.iter().find(|w| {
+                let name = w.exe.rsplit(['\\', '/']).next().unwrap_or("");
+                client.map_or_else(|| discord(name), |exe| exe.eq_ignore_ascii_case(name))
+            })?;
+            st.icon(&window.exe)
+        })
+        .or_else(|| app(st).and_then(|a| st.icon(&a.id)));
+    if let Some(bitmap) = bitmap {
         ui.p.image_fit(&bitmap, r, 1.);
     } else {
         ui.p.icon(g::HEADPHONES, r, r.h * 0.76, ui.c.text);

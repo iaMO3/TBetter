@@ -1434,7 +1434,7 @@ impl State {
     pub fn pill_rest(&self) -> Pill {
         if self.timer.is_some() {
             Pill::Timer
-        } else if crate::desk::Tool::Calls.enabled(self) && self.in_use.microphone.iter().any(|s|s.rsplit(['\\','/']).next().is_some_and(|name|name.eq_ignore_ascii_case("discord.exe")||name.eq_ignore_ascii_case("discord"))) {
+        } else if crate::desk::Tool::Calls.enabled(self) && self.in_use.microphone.iter().any(|s| crate::discord::call_client(s)) {
             Pill::Call
         } else if !self.desk.ring.lines.is_empty() {
             Pill::Downloads

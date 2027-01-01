@@ -156,6 +156,7 @@ pub fn draw(ui: &mut Ui, i: Island) {
             // What was left out, and which number it is.
             i if i.meter() && (upright || st.cfg.bar.meters != Meters::Full) => Some(format!("{} · {}", s.label, s.detail)),
             Island::ScreenTime | Island::Github if upright => Some([s.label.as_str(), &s.detail].join(" · ").trim_end_matches(" · ").into()),
+            Island::Pill if st.pill(ctx.monitor) == Pill::Call => Some(s.label.clone()),
             Island::Pill if st.pill(ctx.monitor) != Pill::Idle => None,
             Island::Pill if st.cfg.pill.at_rest == AtRest::Dot => Some(s.label.clone()),
             Island::Pill if upright => Some(s.detail.clone()),
@@ -1453,6 +1454,17 @@ fn sung(ui: &mut Ui, st: &State, t: &tbetter_platform::media::Track, r: Rect) {
     ui.out.verse = Some((high, line.into(), Ui::style(size, 600, ui.c.text, Align::Center)));
     ui.center(&below, rect(r.x, 24.0, r.w, 15.0), 11.0, 400, ui.c.dim);
 }
+// Keep all three controls in the same order on horizontal and vertical bars.
+fn call_controls(f: &mut Flow) {
+    use crate::discord::{self, Command};
+    f.gap(8.);
+    f.add(32., |ui, r| discord::logo(ui, r.center(22., 22.)));
+    for cmd in [Command::Mic, Command::Deafen] {
+        f.add(32., |ui, r| discord::shortcut(ui, r, cmd));
+    }
+    f.gap(8.);
+}
+
 fn pill(f: &mut Flow, st: &State, ctx: Ctx) {
     let now = st.pill(ctx.monitor);
     let wide = if matches!(now, Pill::Volume | Pill::Light | Pill::Keyboard | Pill::Hint) {
@@ -1468,18 +1480,7 @@ fn pill(f: &mut Flow, st: &State, ctx: Ctx) {
 fn says(f: &mut Flow, st: &State, ctx: Ctx, what: Pill, wide: f32) {
     let c = f.c;
     match what {
-        Pill::Call => {
-            use crate::discord::{self, Command};
-            f.gap(12.);
-            f.add(26., |ui, r| discord::logo(ui, r.center(21.,21.)));
-            f.gap(4.);
-            f.text("Discord", 13., 600, c.text);
-            f.gap(6.);
-            for cmd in [Command::Mic, Command::Deafen] {
-                f.add(32., |ui,r| discord::shortcut(ui,r,cmd));
-            }
-            f.gap(8.);
-        }
+        Pill::Call => call_controls(f),
         Pill::Downloads=>{
             let downloads=&st.desk.ring;
             f.gap(12.);
@@ -1775,7 +1776,7 @@ fn brief(f: &mut Flow, st: &State, what: Pill) {
     };
     let sign = |f: &mut Flow, glyph: char| f.add(PILL_H, |ui, r| ui.p.icon(glyph, r, 17.0, c.dim));
     match what {
-        Pill::Call => f.add(PILL_H, |ui,r| crate::discord::logo(ui, r.center(22.,22.))),
+        Pill::Call => call_controls(f),
         Pill::Downloads => level(f, g::DOWNLOAD, st.desk.ring.frac),
         Pill::Idle => match (st.cfg.pill.at_rest, &st.weather) {
             (AtRest::Weather, Some(w)) => {
@@ -2007,6 +2008,33 @@ mod tests {
         use super::*;
         let st = State::new(Default::default(), plain());
         assert!(matches!(whole(&st, Island::ShowDesktop, 0), Some((_, Act::ShowDesktop))));
+    }
+
+    #[test]
+    fn call_icons_keep_all_three_actions_on_each_display() {
+        use super::*;
+        use crate::ui::tests::{screen, Easel};
+        let easel = Easel::new();
+        let gfx = tbetter_compose::Gfx::fonts().unwrap();
+        let mut st = State::new(Default::default(), plain());
+        for client in ["Discord", r"C:\apps\Discord.exe", "DiscordPTB.exe", "DiscordCanary.exe"] {
+            st.in_use.microphone = vec![client.into()];
+            for (w, h) in [(1920., 1080.), (1680., 1050.), (900., 1600.)] {
+                let ctx = Ctx { w, ..screen(h) };
+                use crate::{desk::Action, discord::Command};
+                assert_eq!(pill_width(&st, &gfx, ctx), 112.);
+                assert_eq!(pill_slot(&st, &gfx), 112.);
+                let out = easel.draw(&st, ctx, (112., PILL_H), |ui| draw(ui, Island::Pill));
+                assert_eq!(out.spots.len(), 3);
+                assert!(matches!(out.spots[1].act, Act::Desk(Action::Discord(Command::Mic))));
+                assert!(matches!(out.spots[2].act, Act::Desk(Action::Discord(Command::Deafen))));
+                let spot = &out.spots[0];
+                assert_eq!(spot.tip.as_deref(), Some("Discord call"));
+                assert!(matches!(spot.act, Act::Toggle(What::Desk(crate::desk::Tool::Calls))));
+            }
+        }
+        st.in_use.microphone = vec!["Recorder.exe".into()];
+        assert_ne!(st.pill_rest(), Pill::Call);
     }
 
     #[test]

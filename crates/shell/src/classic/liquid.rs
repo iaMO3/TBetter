@@ -12,12 +12,17 @@ pub(super) struct Finish {
     pub border: u8,
     pub dark: bool,
     pub opacity: u8,
+    pub frosted: bool,
 }
 
 impl Finish {
     pub fn decorate(self, glass: &Glass, scale: f32) -> Result<()> {
         glass.edge_glow(self.border)?;
-        glass.liquid(self.refraction, scale, self.dark, Some(self.opacity))
+        if self.frosted {
+            glass.frosted_material(self.refraction, scale, self.dark, 0.625, true)
+        } else {
+            glass.liquid(self.refraction, scale, self.dark, Some(self.opacity))
+        }
     }
 }
 

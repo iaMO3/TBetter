@@ -50,6 +50,26 @@ const HELP: &str = "TBetter [option]
 /// How long to wait for Explorer where there is nothing else to do.
 const PATIENCE: Duration = Duration::from_secs(2);
 
+/// Older updaters stage the new executable and check its version string
+/// before replacing anything. Report their protocol name only on that probe.
+fn version_name(path: &std::path::Path) -> &'static str {
+    if cfg!(feature = "legacy-update")
+        && path.file_name().is_some_and(|name| name.to_string_lossy().to_ascii_lowercase().ends_with(".new.exe"))
+    {
+        return "Smooth Enhanced";
+    }
+    tbetter_core::APP
+}
+
+#[test]
+fn staged_update_identifies_the_correct_channel() {
+    use std::path::Path;
+    let expected = if cfg!(feature = "legacy-update") { "Smooth Enhanced" } else { "TBetter" };
+    assert_eq!(version_name(Path::new("smooth.NEW.exe")), expected);
+    assert_eq!(version_name(Path::new("smooth.exe")), "TBetter");
+    assert_eq!(version_name(Path::new("TBetter.exe")), "TBetter");
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let arg = |i: usize| args.get(i).map_or("", |s| s.as_str());
@@ -99,7 +119,7 @@ fn main() {
         "--setup" => end(install::setup(false)),
         "--uninstall" => end(install::uninstall()),
         "--claude-statusline" => install::claude_line(),
-        "--version" => println!("{} {}", tbetter_core::APP, env!("CARGO_PKG_VERSION")),
+        "--version" => println!("{} {}", version_name(&std::env::current_exe().unwrap_or_default()), env!("CARGO_PKG_VERSION")),
         "--help" | "-h" | "/?" => println!("{HELP}"),
         other => {
             eprintln!("unknown option: {other}\n{HELP}");

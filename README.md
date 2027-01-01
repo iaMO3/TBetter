@@ -1,7 +1,7 @@
 <p align="center"><a href="https://iamo3.github.io/TBetter/"><img src="docs/assets/overview.jpg?v=16" width="100%" alt="TBetter. A floating glass dock with media, apps and quick settings on Windows 11."></a></p>
 
 <p align="center">
-  <a href="https://github.com/iaMO3/TBetter/releases/download/v0.7.17/TBetter.exe"><b>Download for Windows x64</b></a>　·　
+  <a href="https://github.com/iaMO3/TBetter/releases/download/v0.7.18/TBetter.exe"><b>Download for Windows x64</b></a>　·　
   <a href="https://iamo3.github.io/TBetter/">Explore the website</a>　·　
   <a href="https://iamo3.github.io/TBetter/assets/launch.mp4">Watch the launch film</a>　·　
   <a href="https://iamo3.github.io/TBetter/#studio">Try the design gallery</a>
@@ -11,11 +11,17 @@
 
 A Windows 11 shell written in Rust. Keep Start, media, quick settings and your running apps on a floating dock, with live glass that follows what’s behind it. Use it across landscape and portrait screens while Windows handles resizing and snapping.
 
-**v0.7.17** is an experimental, unsigned x64 release. This independent fork builds on [the work of fursonek and contributors](https://github.com/fursonek/smooth). Upgrades reuse the existing settings and installation directories. For a fresh install the data folder is `%LOCALAPPDATA%\TBetter`. Quit any other copy before switching.
+**v0.7.18** is an experimental, unsigned x64 release. This independent fork builds on [the work of fursonek and contributors](https://github.com/fursonek/smooth). Upgrades reuse the existing settings and installation directories. For a fresh install the data folder is `%LOCALAPPDATA%\TBetter`. Quit any other copy before switching.
 
-## New in 0.7.17
+## New in 0.7.18
 
-Choose **Settings → Appearance → Background → Frosted Glass**. This is a name change only. Existing settings and imported presets keep the same blur, tint and refraction.
+- **Frosted Glass** brings more of your wallpaper’s color into the dock, panels and liquid glass menus. The center stays soft and the edges bend the background. Choose **Settings → Appearance → Background → Frosted Glass**. Adjust **Tint** for contrast.
+- **Discord controls** fit into three icons. Click the app to open call controls, the microphone to mute or the headset to deafen. The tile supports Discord Desktop, PTB and Canary.
+- **Upgrading from Smooth Enhanced?** Check for updates in the app. The [one-time upgrade](#upgrading-from-smooth-enhanced) keeps your settings and pins.
+
+![Discord app, mute and deafen controls on the taskbar](docs/assets/call-controls-018.png)
+
+Nine warm searches on three displays averaged **2.90 ms** from the first key to the panel expanding. A separate 45.4-second sample averaged **0.0280% CPU** and **13.26 MiB** of resident memory across both processes. [Test conditions and additional samples](BENCHMARKS.md)
 
 ## Introduced in 0.7.16
 
@@ -31,9 +37,13 @@ Nine warm searches with Frosted Glass enabled averaged **2.58 ms** from the firs
 - **Tools → Features** now shows the name beside each of its 17 switches. You can also reach it from **Settings → Appearance → Desktop features → Manage**.
 - Look for the folded T on the Windows executable and the new TBetter lettering on the website.
 
-### Upgrading from versions before 0.7.14
+### Upgrading from Smooth Enhanced
 
-Download [TBetter.exe](https://github.com/iaMO3/TBetter/releases/download/v0.7.17/TBetter.exe) once and verify it against [SHA256SUMS.txt](https://github.com/iaMO3/TBetter/releases/download/v0.7.17/SHA256SUMS.txt). Run `.\TBetter.exe --install` from the download folder in PowerShell. Existing settings, pins and sign-in paths carry over. Older versions checked the previous repository address, so this first upgrade is manual. Future releases are available in **Settings → General → Check for updates**.
+On Windows 11 x64, open **General → Check for updates** or **About → Look for a new one**. Select the update to TBetter. If automatic installation is enabled, supported versions can update when the PC is idle. After the upgrade, TBetter checks its own release feed.
+
+If the updater is missing or disabled, download [TBetter.exe](https://github.com/iaMO3/TBetter/releases/download/v0.7.18/TBetter.exe), verify [SHA256SUMS.txt](https://github.com/iaMO3/TBetter/releases/download/v0.7.18/SHA256SUMS.txt), then run `.\TBetter.exe --install` from the download folder in PowerShell. Keep the existing installation and use the same Windows account to retain settings, pins and sign-in paths.
+
+The previous GitHub address now hosts the compatibility update. If you cloned the source before the rename, run `git remote set-url origin https://github.com/iaMO3/TBetter.git` in your clone.
 
 This experimental x64 build is unsigned.
 
@@ -101,7 +111,7 @@ Open **Settings → Prayer times**. Choose your city and calculation method, the
 ### Language and calls
 
 - **Settings → General → Language** offers 40 interface languages. More display, glass, update, prayer and call controls now follow that choice. Some advanced descriptions still use English. English settings names remain searchable.
-- Use **Call controls** to mute, deafen or disconnect through Discord's desktop controls. These actions require Discord to expose the corresponding English accessibility labels. Windows audio controls are separate and affect other apps.
+- Click the Discord icon to open **Call controls** and disconnect from a call. The microphone and headset shortcuts use Discord’s English accessibility labels. Windows audio controls are separate and affect other apps.
 
 ### Also available since 0.7.9
 
@@ -116,7 +126,7 @@ Open **Settings → Prayer times**. Choose your city and calculation method, the
 |:---:|:---:|:---:|
 | ![Apps grouped in Start](docs/assets/v077/start-folder.png) | ![Bar position and auto-hide controls](docs/assets/v077/settings-bar.png) | ![Screenshot and text history](docs/assets/v077/clips-picture.png) |
 
-[Explore eight app previews](https://iamo3.github.io/TBetter/#new) · [Release notes](https://github.com/iaMO3/TBetter/releases/tag/v0.7.17) · [Installation guide](https://iamo3.github.io/TBetter/guide.html)
+[Explore eight app previews](https://iamo3.github.io/TBetter/#new) · [Release notes](https://github.com/iaMO3/TBetter/releases/tag/v0.7.18) · [Installation guide](https://iamo3.github.io/TBetter/guide.html)
 
 ### Performance on three displays · 0.7.6 and 0.7.7
 
@@ -255,7 +265,7 @@ The gallery offers 61 glass finishes and eight accent presets. Apply a finish gl
 
 ## Try it first
 
-1. Download [TBetter.exe](https://github.com/iaMO3/TBetter/releases/download/v0.7.17/TBetter.exe) and the [SHA-256 checksum](https://github.com/iaMO3/TBetter/releases/download/v0.7.17/SHA256SUMS.txt).
+1. Download [TBetter.exe](https://github.com/iaMO3/TBetter/releases/download/v0.7.18/TBetter.exe) and the [SHA-256 checksum](https://github.com/iaMO3/TBetter/releases/download/v0.7.18/SHA256SUMS.txt).
 2. In the download folder, open PowerShell. Compare the hash to the release checksum, then run the preview.
 
 ```powershell
@@ -309,5 +319,7 @@ cargo build --release --locked -p tbetter-shell
 The GitHub Pages site lives in [docs](docs). Its demo controls work locally and never change the desktop. The site loads no analytics or remote fonts. [Inter](docs/assets/Inter-OFL.txt) is bundled under the SIL Open Font License.
 
 ## Credits and license
+
+Frosted Glass adapts the [RustyFiles glass optics](https://github.com/gelenmedya/rustyfiles/tree/349b89cda1886ec373d50d9aa7efba05949e6db0/crates/rf-glass) by Özer Güzel (gelenmedya), under the [MIT license](crates/compose/LICENSE-RustyFiles). TBetter uses the Windows compositor for the live backdrop. It approximates the curved edge in bands and does not record the desktop.
 
 Based on [the upstream project at 0b93af7](https://github.com/fursonek/smooth/tree/0b93af734ee2cc3ff02f89d10e24eb874bd22107). Original credits belong to the upstream contributors. The TBetter changes are maintained by [iaMO3](https://github.com/iaMO3). See [changes](CHANGELOG.md) and the [GNU GPL v3.0 license](LICENSE). Windows and product icons shown in the interface belong to their respective owners.

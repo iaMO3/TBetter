@@ -199,6 +199,15 @@ pub fn installed() -> bool {
 pub fn begin() -> Done {
     Command::new(exe()).arg("--install").spawn().map(drop).map_err(wrong)
 }
+fn refresh_shortcut(path: &str) -> Done {
+    apps::write_link(&shortcut(), path, "", tr("A shell for Windows 11"))?;
+    let old = shortcut().with_file_name(legacy::LINK);
+    if apps::link_target(&old.to_string_lossy()).is_some_and(|target| target.eq_ignore_ascii_case(path)) {
+        let _ = std::fs::remove_file(old);
+    }
+    Ok(())
+}
+
 /// Copy this program to the user's programs, with a shortcut and an entry in Installed apps.
 pub fn install() -> Done {
     // Shortcuts are written by a COM object.
@@ -210,11 +219,7 @@ pub fn install() -> Done {
         std::fs::copy(&from, &to).map_err(wrong)?;
     }
     let path = to.to_string_lossy();
-    apps::write_link(&shortcut(), &path, "", tr("A shell for Windows 11"))?;
-    let old = shortcut().with_file_name(legacy::LINK);
-    if apps::link_target(&old.to_string_lossy()).is_some_and(|target| target.eq_ignore_ascii_case(&path)) {
-        let _ = std::fs::remove_file(old);
-    }
+    refresh_shortcut(&path)?;
     let size = to.metadata().map(|m| m.len() / 1024).unwrap_or(0) as u32;
     for (k, v) in [
         ("DisplayName", APP),
@@ -246,6 +251,12 @@ pub fn refresh() {
     let to = install_path();
     if exe() != to || util::reg_text(HKEY_CURRENT_USER, remove_key(), "DisplayVersion").is_none() {
         return;
+    }
+    // In-app updates skip the installer. Migrate only links to this copy,
+    // leaving manually removed shortcuts and unrelated apps untouched.
+    let old = shortcut().with_file_name(legacy::LINK);
+    if old.is_file() && apps::link_target(&old.to_string_lossy()).is_some_and(|p| p.eq_ignore_ascii_case(&to.to_string_lossy())) {
+        let _ = refresh_shortcut(&to.to_string_lossy());
     }
     let size = to.metadata().map(|m| m.len() / 1024).unwrap_or(0) as u32;
     let _ = util::reg_set_text(HKEY_CURRENT_USER, remove_key(), "DisplayName", APP);

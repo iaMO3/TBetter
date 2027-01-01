@@ -11,6 +11,10 @@ license.workspace = true
 name = "TBetter"
 path = "src/main.rs"
 
+[features]
+# One transitional binary for the pre-rename updater's staging and handoff protocol.
+legacy-update = []
+
 [dependencies]
 tbetter-core.workspace = true
 tbetter-motion.workspace = true

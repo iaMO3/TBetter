@@ -163,6 +163,7 @@ pub struct Glass {
     /// Blurs what other glass of the same window shows underneath.
     frost: RefCell<Option<SpriteVisual>>,
     lens: RefCell<Option<(ContainerVisual, f32)>>,
+    sharp_source: RefCell<Option<SpriteVisual>>,
     rim_strength: Cell<f32>,
 }
 
@@ -247,6 +248,7 @@ impl Glass {
             fade_until: Cell::new(None),
             frost: RefCell::new(None),
             lens: RefCell::new(None),
+            sharp_source: RefCell::new(None),
             rim_strength: Cell::new(1.),
         })
     }
@@ -270,6 +272,9 @@ impl Glass {
 
     pub fn style(&self, s: &GlassStyle, p: &Palette) -> Result<()> {
         let c = &self.gfx.compositor;
+        if let Some(old) = self.sharp_source.take() {
+            self.tint.Parent()?.Children()?.Remove(&old)?;
+        }
         if let Some((old, _)) = self.lens.take() {
             self.tint.Parent()?.Children()?.Remove(&old)?;
         }
@@ -348,28 +353,138 @@ impl Glass {
         self.backdrop.SetBrush(&brush)
     }
 
-    /// Frost every channel and bend the edge over the same live DWM surface.
-    /// No capture loop is needed while the desktop is still.
+    /// A live frosted center with a sharper, inward-refracting rim.
+    /// Use DWM's backdrop rather than capturing each monitor in a worker.
     pub fn frosted_glass(&self, strength: u8, scale: f32, dark: bool, tint: f32) -> Result<()> {
+        self.frosted_material(strength, scale, dark, tint, false)
+    }
+
+    pub fn frosted_material(&self, strength: u8, scale: f32, dark: bool, tint: f32, menu: bool) -> Result<()> {
+        use crate::optics::*;
         let c = &self.gfx.compositor;
-        let input = CompositionEffectSourceParameter::Create(h!("scene"))?;
-        let soft = Effect::blur(input.cast()?, 5.5 * scale);
-        let effect = Effect::saturation(soft.cast()?, if dark { 1.42 } else { 1.20 });
-        let brush = c.CreateEffectFactory(&effect)?.CreateBrush()?;
-        brush.SetSourceParameter(h!("scene"), &c.CreateHostBackdropBrush()?)?;
-        let film = c.CreateLinearGradientBrush()?;
-        film.SetStartPoint(Vector2 { X: 0., Y: 0. })?;
-        film.SetEndPoint(Vector2 { X: 0.76, Y: 1. })?;
-        let density = (tint.clamp(0.30, 0.95) - 0.30) / 0.65;
-        let base = if dark { 0.32 } else { 0.44 } + density * 0.30;
-        let colors = if dark { [0x1b2030, 0x101521, 0x080d17] } else { [0xfaffff, 0xf3f8ff, 0xe2ebfa] };
-        for (at, rgb, alpha) in [(0., colors[0], base - 0.06), (0.48, colors[1], base), (1., colors[2], base + 0.04)] {
-            let color = windows::UI::Color { A: (255. * alpha).round() as u8, R: (rgb >> 16) as u8, G: (rgb >> 8) as u8, B: rgb as u8 };
-            film.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(at, color)?)?;
-        }
-        self.backdrop.SetBrush(&brush)?;
+        let behind = c.CreateHostBackdropBrush()?;
+        let frost = |sigma: f32| -> Result<CompositionEffectBrush> {
+            let input = CompositionEffectSourceParameter::Create(h!("scene"))?;
+            let soft = Effect::blur(input.cast()?, sigma * scale);
+            let fx = Effect::glass_grade(soft.cast()?, SATURATION);
+            let brush = c.CreateEffectFactory(&fx)?.CreateBrush()?;
+            brush.SetSourceParameter(h!("scene"), &behind)?;
+            Ok(brush)
+        };
+        let (alpha, rgb) = film(tint, dark);
+        // Classic menus supply the foreground color through the native popup.
+        let film = c.CreateColorBrushWithColor(windows::UI::Color {
+            A: (255. * if menu { alpha.min(0.18) } else { alpha }).round() as u8,
+            R: (rgb >> 16) as u8, G: (rgb >> 8) as u8, B: rgb as u8,
+        })?;
+        self.backdrop.SetBrush(&frost(FROST)?)?;
         self.tint.SetBrush(&film)?;
-        if strength > 0 { self.lens_edge(strength.min(100) as f32 / 100., scale)?; }
+
+        // A pale key light from the top left, a weaker reflected light
+        // opposite it and a narrow dark line just inside the contour.
+        let shapes = self.rim.Shapes()?;
+        for (i, (width, gain)) in [(11., 0.025), (6., 0.048), (3., 0.08), (2., 0.03), (1., 1.)].into_iter().enumerate() {
+            let shape = shapes.GetAt(i as u32)?.cast::<CompositionSpriteShape>()?;
+            shape.SetStrokeThickness((width * scale).max(1.))?;
+            let gradient = c.CreateLinearGradientBrush()?;
+            gradient.SetStartPoint(Vector2 { X: 0., Y: 0. })?;
+            gradient.SetEndPoint(Vector2 { X: 1., Y: 1. })?;
+            for step in 0..=4 {
+                let t = step as f32 / 4.;
+                let light = rim_light((t - 0.75) * std::f32::consts::PI);
+                let (color, opacity) = if i == 3 { (0, gain * (1. - light)) } else { (255, gain * light) };
+                let pixel = windows::UI::Color { A: (255. * opacity).round() as u8, R: color, G: color, B: color };
+                gradient.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(t, pixel)?)?;
+            }
+            shape.SetStrokeBrush(&gradient)?;
+        }
+        if strength > 0 {
+            self.frosted_rim(strength, scale, &frost(FROST * EDGE_FROST)?)?;
+        }
+        Ok(())
+    }
+
+    /// Windows Composition does not support the D2D displacement-map effect.
+    /// Approximate the shader's ray path with affine spans along each normal.
+    /// The compositor evaluates the size expressions during a resize or morph.
+    fn frosted_rim(&self, strength: u8, scale: f32, sharp: &CompositionEffectBrush) -> Result<()> {
+        use crate::optics::*;
+        let c = &self.gfx.compositor;
+        let size = self.expr(h!("Vector2(Max(g.w, 1), Max(g.h, 1))"))?;
+        let pos = self.expr(h!("Vector3(g.px - g.w * g.ax, g.py - g.h * g.ay, 0)"))?;
+        let source = c.CreateSpriteVisual()?;
+        source.SetBrush(sharp)?;
+        source.StartAnimation(h!("Size"), &size)?;
+        source.StartAnimation(h!("Offset"), &pos)?;
+        let sample = c.CreateVisualSurface()?;
+        sample.SetSourceVisual(&source)?;
+        sample.StartAnimation(h!("SourceSize"), &size)?;
+        let layer = c.CreateContainerVisual()?;
+        layer.StartAnimation(h!("Offset"), &pos)?;
+        layer.StartAnimation(h!("Size"), &size)?;
+        let props = layer.Properties()?;
+        props.InsertScalar(h!("band"), 0.)?;
+        let band = format!(
+            "Min({}, Min(g.w, g.h) * (Min(g.w, g.h) < {} ? 0.333333 : 0.421))",
+            MAX_BEZEL * scale, 160. * scale
+        );
+        props.StartAnimation(h!("band"), &self.expr(&HSTRING::from(band))?)?;
+        let expr = |code: String| -> Result<ExpressionAnimation> {
+            let animation = self.expr(&HSTRING::from(code))?;
+            animation.SetReferenceParameter(h!("lens"), &props)?;
+            Ok(animation)
+        };
+        // Nonuniform sampling puts the shortest span at the steepest part
+        // of the quartic. Only cover the narrow edge, never the whole panel.
+        let knots = [0., 0.065, 0.18, 0.36, 0.62, 0.86];
+        for span in knots.windows(2).rev() {
+            let (a, b) = (span[0], span[1]);
+            let from = a + shift(a, strength);
+            let to = b + shift(b, strength);
+            let slope = (to - from) / (b - a);
+            // Near a turning point the mapping flattens. Bound magnification
+            // so a weak refraction setting never creates a singular transform.
+            let zoom = slope.signum() / slope.abs().max(0.12);
+            for (vertical, far) in [(false, false), (false, true), (true, false), (true, true)] {
+                let (axis, across) = if vertical { ("g.w", "g.h") } else { ("g.h", "g.w") };
+                let vector = |x: String, y: String, triple: bool| {
+                    let (x, y) = if vertical { (x, y) } else { (y, x) };
+                    if triple { format!("Vector3({x}, {y}, 0)") } else { format!("Vector2({x}, {y})") }
+                };
+                let strip = c.CreateSpriteVisual()?;
+                let along = if far { format!("{axis} - {} * lens.band", b) } else { format!("{} * lens.band", a) };
+                let inset = format!("{} * lens.band", a);
+                let width = format!("Max(0, {across} - {} * lens.band)", 2. * a);
+                strip.StartAnimation(h!("Offset"), &expr(vector(along, inset, true))?)?;
+                strip.StartAnimation(h!("Size"), &expr(vector(format!("{} * lens.band + 0.3", b-a), width, false))?)?;
+                let texture = c.CreateSurfaceBrushWithSurface(&sample)?;
+                texture.SetStretch(CompositionStretch::None)?;
+                texture.SetHorizontalAlignmentRatio(0.)?;
+                texture.SetVerticalAlignmentRatio(0.)?;
+                texture.SetScale(if vertical { Vector2 { X: zoom, Y: 1. } } else { Vector2 { X: 1., Y: zoom } })?;
+                let offset = if far {
+                    format!("({axis} - {} * lens.band) * ({})", to, -zoom)
+                } else {
+                    format!("({}) * lens.band", -from * zoom)
+                };
+                texture.StartAnimation(h!("Offset"), &expr(vector(offset, format!("(-{}) * lens.band", a), false))?)?;
+                strip.SetBrush(&texture)?;
+                let t = (a + b) * 0.5;
+                let edge = 1. - t * t * (3. - 2. * t);
+                strip.SetOpacity(edge * 0.94)?;
+                layer.Children()?.InsertAtTop(&strip)?;
+            }
+        }
+        let amount = (strength as f32 / 20.).min(1.);
+        layer.SetOpacity(amount)?;
+        let children = self.tint.Parent()?.Children()?;
+        children.InsertBelow(&source, &self.backdrop)?;
+        if let Err(e) = children.InsertBelow(&layer, &self.tint) {
+            let _ = children.Remove(&source);
+            return Err(e);
+        }
+        self.sharp_source.replace(Some(source));
+        self.lens.replace(Some((layer, amount)));
         Ok(())
     }
 
@@ -591,6 +706,9 @@ impl Glass {
         }
         let parts: [Visual; 3] = [self.shadow.cast()?, self.backdrop.cast()?, self.tint.cast()?];
         parts.iter().try_for_each(|v| fade(v, None, if on { 0.0 } else { 1.0 }, time, Duration::ZERO))?;
+        if let Some(source) = self.sharp_source.borrow().as_ref() {
+            fade(source, None, if on { 0. } else { 1. }, time, Duration::ZERO)?;
+        }
         if let Some((layer, original)) = self.lens.borrow().as_ref() {
             fade(layer, None, if on { 0. } else { *original }, time, Duration::ZERO)?;
         }

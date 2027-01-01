@@ -502,3 +502,7 @@ footer{padding:36px 5vw}
 .settingPreviews figcaption{font-size:clamp(15px,1.2vw,18px);line-height:1.5;color:#c9ccdb;margin-bottom:16px}
 .settingPreviews img{display:block;width:100%;height:auto;border-radius:16px}
 @media(max-width:760px){.settingPreviews{grid-template-columns:1fr}}
+.callPreview{display:flex;align-items:center;gap:clamp(18px,3vw,38px);margin:28px 0;color:#c9ccdb;font-size:clamp(15px,1.2vw,18px);line-height:1.55}
+.callPreview strong{display:block;color:#fff;font-weight:600}
+.callPreview img{flex:none;width:112px;height:auto;border-radius:12px}
+@media(max-width:520px){.callPreview{align-items:flex-start;flex-direction:column;gap:12px}}

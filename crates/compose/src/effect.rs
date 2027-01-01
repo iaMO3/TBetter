@@ -23,6 +23,24 @@ pub struct Effect {
 }
 
 impl Effect {
+    /// RustyFiles uses Rec.709 luminance and permits values beyond the
+    /// built-in D2D saturation effect's upper limit of 2.0.
+    pub fn glass_grade(source: IGraphicsEffectSource, amount: f32) -> IGraphicsEffect {
+        let mut matrix = [0.; 20];
+        for (row, weight) in [0.2126, 0.7152, 0.0722].into_iter().enumerate() {
+            for col in 0..3 {
+                matrix[row * 4 + col] = (1. - amount) * weight + if row == col { amount } else { 0. };
+            }
+        }
+        matrix[15] = 1.;
+        Effect {
+            id: CLSID_D2D1ColorMatrix,
+            values: vec![Value::Color(matrix), Value::U32(1), Value::Bool(true)],
+            source,
+            second: None,
+        }.into()
+    }
+
     pub fn saturation(source: IGraphicsEffectSource, amount: f32) -> IGraphicsEffect {
         Effect { id: CLSID_D2D1Saturation, values: vec![Value::F32(amount)], source, second: None }.into()
     }

@@ -138,7 +138,7 @@ impl Menu {
         let size = (width, height);
         let alpha = menu_alpha(st.cfg.look.menu_opacity);
         let look = &st.cfg.look;
-        let finish = look.menu_liquid.then_some(Finish { radius: r, refraction: look.menu_refraction, border: look.menu_border, dark: st.pal.dark, opacity: look.menu_opacity });
+        let finish = look.menu_liquid.then_some(Finish { radius: r, refraction: look.menu_refraction, border: look.menu_border, dark: st.pal.dark, opacity: look.menu_opacity, frosted: look.glass == tbetter_core::config::Glass::FrostedGlass });
         let reuse = spare.iter().position(|v| v.scale == scale && v.size == size && v.finish == finish)
             .or_else(|| spare.iter().position(|v| v.scale == scale && v.finish.is_none() && finish.is_none()));
         let mut plate = if let Some(i) = reuse {
@@ -287,7 +287,7 @@ mod tests {
         let gfx = Gfx::new()?;
         let glass = Glass::new(&gfx, (320., 440.))?;
         glass.refract(6.)?;
-        let f = Finish { radius: 6, refraction: 85, border: 55, dark: true, opacity: 65 };
+        let f = Finish { radius: 6, refraction: 85, border: 55, dark: true, opacity: 65, frosted: true };
         f.decorate(&glass, 1.)?;
         let (hover, _) = Hover::new(&gfx, &glass, (320, 440), 20., 1., true)?;
         drop(hover);

@@ -208,7 +208,9 @@ pub fn pointer(role: Option<crate::ui::Role>, themed: bool) {
 }
 
 fn call_message() -> u32 {
-    unsafe { RegisterWindowMessageW(w!("TBetterShellCall")) }
+    // The bridge uses the same message as the waiting pre-rename host.
+    let name = if cfg!(feature = "legacy-update") { tbetter_core::legacy::CALL } else { "TBetterShellCall" };
+    unsafe { RegisterWindowMessageW(&HSTRING::from(name)) }
 }
 
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -406,6 +408,11 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
 }
 
 pub const CLASS: PCWSTR = w!("TBetterShell");
+// The old updater waits for this hidden host for 20 seconds and rolls
+// back if it cannot find it. The following standard update uses TBetter.
+#[cfg(feature = "legacy-update")]
+const HOST: PCWSTR = w!("SmoothShellHost");
+#[cfg(not(feature = "legacy-update"))]
 const HOST: PCWSTR = w!("TBetterShellHost");
 /// GUID_ENERGY_SAVER_STATUS of winnt.h: off, on, or on and strict.
 const ENERGY_SAVER: GUID = GUID::from_u128(0x550e8400_e29b_41d4_a716_446655440000);
@@ -767,7 +774,11 @@ pub fn there() -> bool {
 fn host_window() -> Option<(HWND, u32)> {
     let dir = home();
     unsafe {
-        if let Ok(h) = FindWindowW(HOST, &dir) { return Some((h, call_message())); }
+        // A migration build must also recognize the standard host on its
+        // next upgrade, or the trial watchdog will roll that update back.
+        if let Ok(h) = FindWindowW(w!("TBetterShellHost"), &dir) {
+            return Some((h, RegisterWindowMessageW(w!("TBetterShellCall"))));
+        }
         let h = FindWindowW(&HSTRING::from(tbetter_core::legacy::HOST), &dir).ok()?;
         Some((h, RegisterWindowMessageW(&HSTRING::from(tbetter_core::legacy::CALL))))
     }

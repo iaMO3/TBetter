@@ -1,5 +1,20 @@
 # TBetter benchmarks
 
+## TBetter 0.7.18 · Frosted Glass and compact call controls
+
+One Windows 11 x64 desktop used three displays at 1920 × 1080, 1680 × 1050 and 900 × 1600. Frosted Glass and liquid glass menus were enabled. Nine warm Start searches completed after one warm-up per screen. The first key to the panel expanding averaged **2.90 ms** (2.03–4.24 ms). This measures the window region change. Result loading and display scanout take additional time.
+
+| 45.4-second background sample | CPU | Mean working set | Peak working set |
+| --- | ---: | ---: | ---: |
+| After launch, while other tests and builds were in progress | 0.1247% | 12.95 MiB | 15.19 MiB |
+| After the search test settled | 0.0280% | 13.26 MiB | 15.20 MiB |
+
+CPU is combined process time for the shell and recovery process divided by elapsed time and logical processor count. Resident memory excludes GPU allocations. During repeated searches, the sampled working set peaked at 83.20 MiB. These were desktop sessions with background activity. Older quiet-idle runs used different conditions.
+
+The workspace suite passed 868 tests with 14 ignored. A separate Windows compositor motion test passed on each screen. Windows exposed distinct microphone and headset buttons on all three. We checked the targets without toggling live audio.
+
+In an isolated profile, the 0.7.13 updater handed over to the compatibility build. A second test handed over from that build to standard TBetter at the same version. Both passed the 20-second startup check and kept test pins and settings.
+
 ## TBetter 0.7.16 · Frosted Glass on three displays
 
 On one Windows 11 PC, nine warm Start searches averaged **2.58 ms** from the first key to the search panel expanding (2.19–2.90 ms). After one warm-up per screen, the test repeated three times each at 1920 × 1080, 1680 × 1050 and 900 × 1600. All nine completed. This measures the window region changing. File indexing, results finishing and monitor scanout are outside the measurement.
