@@ -1,5 +1,11 @@
 # TBetter releases
 
+## TBetter 0.7.15
+
+- In **Settings → Appearance → Start · Border**, move the slider to soften the colored edge around Start and its folders. At **0%** the edge disappears and live glass stays on. The default is **100%**. Taskbar glow and classic menu borders keep their own settings.
+- **Tools → Features** now shows the name beside each of its 17 switches. You can also reach it from **Settings → Appearance → Desktop features → Manage**.
+- Look for the folded T on the Windows executable and the new TBetter lettering on the website.
+
 ## TBetter 0.7.14
 
 ### TBetter for Windows 11

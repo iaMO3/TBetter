@@ -350,7 +350,7 @@ fn keys_of(p: Page) -> &'static [&'static str] {
             "tools.file_manager",
             "tools.settings",
         ],
-        Page::Look => &["look.dock_glow", "look.dock_refraction", "look.classic_menus", "look.menu_radius", "look.menu_opacity", "look.menu_liquid", "look.menu_refraction", "look.menu_border", "look.menu_hover", "look.no_animation",
+        Page::Look => &["look.dock_glow", "look.start_border", "look.dock_refraction", "look.classic_menus", "look.menu_radius", "look.menu_opacity", "look.menu_liquid", "look.menu_refraction", "look.menu_border", "look.menu_hover", "look.no_animation",
             "look.theme",
             "look.glass",
             "look.tint",
@@ -646,6 +646,13 @@ fn look(l: &mut List) {
         let r = rect(q.right() - 198., q.cy() - 14., 132., 28.);
         l.ui.slider(r, glow as f32 / 100., None, super::enhanced::Label::Glow.text(), Slide::DockGlow);
         l.ui.right(&format!("{}%", glow), rect(q.right() - 58., q.y, 58., q.h), 12.5, 400, l.ui.c.text);
+    }
+    let start_border = format!("{} · {}", tr("Start"), tr("Border"));
+    if let Some(q) = l.row(&start_border, super::enhanced::Label::NoOutline.text(), 220.) {
+        let level = cfg.look.start_border;
+        let r = rect(q.right() - 198., q.cy() - 14., 132., 28.);
+        l.ui.slider(r, level as f32 / 100., None, &start_border, Slide::StartBorder);
+        l.ui.right(&format!("{}%", level), rect(q.right() - 58., q.y, 58., q.h), 12.5, 400, l.ui.c.text);
     }
     let refraction = format!("{} · {}", tr("Taskbar"), tr("Color refraction"));
     if let Some(q) = l.row(&refraction, "", 220.) {

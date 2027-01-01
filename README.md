@@ -1,19 +1,31 @@
 <p align="center"><a href="https://iamo3.github.io/TBetter/"><img src="docs/assets/overview.jpg" width="100%" alt="TBetter. A floating glass dock with media, apps and quick settings on Windows 11."></a></p>
 
 <p align="center">
-  <a href="https://github.com/iaMO3/TBetter/releases/download/v0.7.14/TBetter.exe"><b>Download for Windows x64</b></a>　·　
+  <a href="https://github.com/iaMO3/TBetter/releases/download/v0.7.15/TBetter.exe"><b>Download for Windows x64</b></a>　·　
   <a href="https://iamo3.github.io/TBetter/">Explore the website</a>　·　
   <a href="https://iamo3.github.io/TBetter/assets/launch.mp4">Watch the launch film</a>　·　
   <a href="https://iamo3.github.io/TBetter/#studio">Try the design gallery</a>
 </p>
 
-# TBetter
+# <img src="docs/assets/mark.svg" width="36" alt=""> TBetter
 
 A Windows 11 shell written in Rust. Keep Start, media, quick settings and your running apps on a floating dock, with live glass that follows what’s behind it. Use it across landscape and portrait screens while Windows handles resizing and snapping.
 
-**v0.7.14** is an experimental, unsigned x64 release. This independent fork builds on [Smooth by fursonek and contributors](https://github.com/fursonek/smooth). It keeps the original settings directory and reuses an existing installation path. Back up `%LOCALAPPDATA%\Smooth` and quit any other copy before switching.
+**v0.7.15** is an experimental, unsigned x64 release. This independent fork builds on [Smooth by fursonek and contributors](https://github.com/fursonek/smooth). It keeps the original settings directory and reuses an existing installation path. Back up `%LOCALAPPDATA%\Smooth` and quit any other copy before switching.
 
-## New in 0.7.14
+## New in 0.7.15
+
+- In **Settings → Appearance → Start · Border**, move the slider to soften the colored edge around Start and its folders. At **0%** the edge disappears and live glass stays on. The default is **100%**. Taskbar glow and classic menu borders keep their own settings.
+- **Tools → Features** now shows the name beside each of its 17 switches. You can also reach it from **Settings → Appearance → Desktop features → Manage**.
+- Look for the folded T on the Windows executable and the new TBetter lettering on the website.
+
+### Upgrading from Smooth Enhanced
+
+Download [TBetter.exe](https://github.com/iaMO3/TBetter/releases/download/v0.7.15/TBetter.exe) once and verify it against [SHA256SUMS.txt](https://github.com/iaMO3/TBetter/releases/download/v0.7.15/SHA256SUMS.txt). Run `.\TBetter.exe --install` from the download folder in PowerShell. Existing settings, pins and sign-in paths carry over. Older versions checked the previous repository address, so this first upgrade is manual. Future releases are available in **Settings → General → Check for updates**.
+
+This experimental x64 build is unsigned.
+
+## Introduced in 0.7.14
 
 ### TBetter for Windows 11
 
@@ -22,12 +34,6 @@ Smooth Enhanced is now **TBetter**. This release adds a live glass finish to the
 - In **Settings → Appearance**, use **Taskbar · Color refraction** to change the effect. Set it to zero for the previous taskbar finish. **Dock edge glow** controls the outline separately.
 - Choose **Live**, enable **Glass menus** and **Liquid glass menus**, then set the opacity, corner radius, refraction and border. Windows still handles commands, keyboard selection and submenus.
 - The two-pixel gap below maximized Chromium windows is now covered in **When in the way** mode as well as **Always**.
-
-### Upgrading from Smooth Enhanced
-
-Download [TBetter.exe](https://github.com/iaMO3/TBetter/releases/download/v0.7.14/TBetter.exe) once and verify it against [SHA256SUMS.txt](https://github.com/iaMO3/TBetter/releases/download/v0.7.14/SHA256SUMS.txt). Run `.\TBetter.exe --install` from the download folder in PowerShell. Existing settings, pins and sign-in paths carry over. Older versions checked the previous repository address, so this first upgrade is manual. Future releases are available in **Settings → General → Check for updates**.
-
-This experimental x64 build is unsigned.
 
 ### Tested on three displays
 
@@ -98,7 +104,7 @@ Open **Settings → Prayer times**. Choose your city and calculation method, the
 |:---:|:---:|:---:|
 | ![Apps grouped in Start](docs/assets/v077/start-folder.png) | ![Bar position and auto-hide controls](docs/assets/v077/settings-bar.png) | ![Screenshot and text history](docs/assets/v077/clips-picture.png) |
 
-[Explore eight app previews](https://iamo3.github.io/TBetter/#new) · [Release notes](https://github.com/iaMO3/TBetter/releases/tag/v0.7.14) · [Installation guide](https://iamo3.github.io/TBetter/guide.html)
+[Explore eight app previews](https://iamo3.github.io/TBetter/#new) · [Release notes](https://github.com/iaMO3/TBetter/releases/tag/v0.7.15) · [Installation guide](https://iamo3.github.io/TBetter/guide.html)
 
 ### Performance on three displays · 0.7.6 and 0.7.7
 
@@ -237,7 +243,7 @@ The gallery offers 61 glass finishes and eight accent presets. Apply a finish gl
 
 ## Try it first
 
-1. Download [TBetter.exe](https://github.com/iaMO3/TBetter/releases/download/v0.7.14/TBetter.exe) and the [SHA-256 checksum](https://github.com/iaMO3/TBetter/releases/download/v0.7.14/SHA256SUMS.txt).
+1. Download [TBetter.exe](https://github.com/iaMO3/TBetter/releases/download/v0.7.15/TBetter.exe) and the [SHA-256 checksum](https://github.com/iaMO3/TBetter/releases/download/v0.7.15/SHA256SUMS.txt).
 2. In the download folder, open PowerShell. Compare the hash to the release checksum, then run the preview.
 
 ```powershell

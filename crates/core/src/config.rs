@@ -478,6 +478,7 @@ pub struct Look {
     pub menu_hover: bool,
     /// Edge light on collapsed dock sections, independent of the backdrop.
     pub dock_glow: u8,
+    pub start_border: u8,
     pub dock_refraction: u8,
     /// 0.3 (clear) – 0.95 (nearly solid).
     pub tint: f32,
@@ -1256,6 +1257,7 @@ impl Default for Look {
             menu_border: 65,
             menu_hover: true,
             dock_glow: 100,
+            start_border: 100,
             dock_refraction: 0,
             tint: 0.62,
             shadows: 100.0,
@@ -1601,6 +1603,7 @@ impl Config {
         self.look.dock_refraction = self.look.dock_refraction.min(100);
         self.look.menu_opacity = self.look.menu_opacity.clamp(60, 100);
         self.look.dock_glow = self.look.dock_glow.min(100);
+        self.look.start_border = self.look.start_border.min(100);
         self.look.menu_refraction = self.look.menu_refraction.min(100);
         self.look.menu_border = self.look.menu_border.min(100);
         self.look.menu_radius = if self.look.menu_radius.is_finite() { self.look.menu_radius.clamp(0., 18.).round() } else { 10. };
@@ -1964,6 +1967,16 @@ mod tests {
         assert!(Config::parse(&toml::to_string_pretty(&c).unwrap()).bar.profiles.is_empty(), "nobody needs it any more");
     }
 
+    #[test]
+    fn start_border_is_independent_of_the_dock_and_classic_menus() {
+        let mut c = Config::parse("[look]\ndock_glow = 4\nmenu_border = 20\n");
+        assert_eq!(c.look.start_border, 100);
+        for value in [0, 42, 100, 255] {
+            c.look.start_border = value;
+            let saved = Config::parse(&toml::to_string(&c).unwrap());
+            assert_eq!((saved.look.start_border, saved.look.dock_glow, saved.look.menu_border), (value.min(100), 4, 20));
+        }
+    }
     #[test]
     fn dock_glow_roundtrips_without_changing_live_glass_or_menu_settings() {
         let mut c = Config::parse("[look]\nmenu_opacity = 83\n");

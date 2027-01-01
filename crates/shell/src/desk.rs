@@ -186,6 +186,16 @@ pub fn field(ui: &mut Ui, r: Rect, id: u8, label: &str) {
 pub fn text(ui: &Ui, r: Rect, t: &str) {
     ui.text(t, r.inset(6., 0.), 13., 400, ui.c.dim);
 }
+/// Ui::toggle supplies the switch and its accessible name. The same name
+/// needs to appear on the card, with space reserved for the 42 px switch.
+fn feature_switch(ui: &mut Ui, r: Rect, label: &str, on: bool, action: Action) {
+    let pad = 10.;
+    let mut caption = r.inset(pad, 0.);
+    caption.cut_right(50.);
+    ui.plate(r, 11., ui.c.card);
+    ui.text(label, caption, 13., 500, ui.c.text);
+    ui.toggle(r, pad, 11., on, label, Act::Desk(action));
+}
 pub fn pager(ui: &mut Ui, mut row: Rect, n: usize, per: usize) -> usize {
     let page = ui.st.desk.page.min(n.saturating_sub(1) / per);
     if n > per {
@@ -357,7 +367,7 @@ pub fn draw(ui: &mut Ui, t: Tool) {
                 let mut row = a.cut_top(47.);
                 let width = row.w / 3.;
                 for &tool in chunk {
-                    ui.toggle(row.cut_left(width).inset(3., 2.), 9., 11., tool.enabled(st), smooth_core::i18n::tr(tool.name()), Act::Desk(Visible(tool)));
+                    feature_switch(ui, row.cut_left(width).inset(3., 2.), smooth_core::i18n::tr(tool.name()), tool.enabled(st), Visible(tool));
                 }
             }
             text(ui, a.cut_top(34.), "Optional features · Online lyrics shares track details when you open Lyrics");
@@ -365,7 +375,7 @@ pub fn draw(ui: &mut Ui, t: Tool) {
                 let mut row = a.cut_top(49.);
                 let width = row.w / 2.;
                 for (name, on, action) in chunk {
-                    ui.toggle(row.cut_left(width).inset(3., 2.), 10., 11., *on, name, Act::Desk(action.clone()));
+                    feature_switch(ui, row.cut_left(width).inset(3., 2.), name, *on, action.clone());
                 }
             }
             go(ui, a.cut_top(42.), "More settings", What::Settings(crate::state::Page::General));

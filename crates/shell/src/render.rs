@@ -165,7 +165,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             }]);
         }
         "bar" => return Some(vec![]),
-        "tools"|"spaces"|"calculator"|"looks"|"notes-demo"|"free"|"inbox"|"phone"|"calls"|"downloads"=>{
+        "tools"|"features"|"spaces"|"calculator"|"looks"|"notes-demo"|"free"|"inbox"|"phone"|"calls"|"downloads"=>{
           use crate::desk::Tool::*;
           st.desk.spaces.resize(10,Default::default());
           st.cfg.general.remember_session=true;
@@ -185,7 +185,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
               st.desk.discord.voice=Some(crate::discord::Voice {window:1,muted:Some(false),deaf:Some(false),leave:true});
               st.in_use.microphone.push("Discord.exe".into());
           }
-          What::Desk(match name{"spaces"=>Spaces,"calculator"=>Calc,"looks"=>Looks,"notes-demo"=>Notes,"free"=>Agenda,"inbox"=>Mail,"phone"=>Phone,"calls"=>Calls,"downloads"=>Transfers,_=>Hub})
+          What::Desk(match name{"features"=>Features,"spaces"=>Spaces,"calculator"=>Calc,"looks"=>Looks,"notes-demo"=>Notes,"free"=>Agenda,"inbox"=>Mail,"phone"=>Phone,"calls"=>Calls,"downloads"=>Transfers,_=>Hub})
         }
         "local-ai-settings" | "local-codex" => {
             let cfg = Config::load(&crate::app::file("config.toml"));

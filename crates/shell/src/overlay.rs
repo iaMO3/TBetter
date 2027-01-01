@@ -1394,6 +1394,13 @@ impl Overlay {
         self.lift_up(self.show);
         self.lift_up(self.input);
     }
+    pub fn refresh_outlines(&self, look: &smooth_core::config::Look) {
+        for s in self.bar.iter().map(|b| &b.1).chain([&self.pop, &self.sheet, &self.menu].into_iter().flatten()) {
+            if matches!(s.what, What::Start | What::StartFolder(_) | What::Island(_)) {
+                let _ = s.refresh_outline(look);
+            }
+        }
+    }
     pub fn sync_edge(&mut self, st: &State, allowed: bool) {
         let was = self.edge_fill.is_some();
         let on = allowed && st.cfg.general.replace_taskbar && st.bar_on(self.m.id).edge == Edge::Bottom

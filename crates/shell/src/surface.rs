@@ -1215,9 +1215,7 @@ impl Surface {
             glass.over()?;
         }
         glass.style(style, &crate::desk::palette(cx.st,what))?;
-        if matches!(what, What::Island(_)) {
-            Self::dock_finish(&glass, cx, style)?;
-        }
+        Self::finish(&glass, cx, style, what)?;
         glass.set_anchor(anchor.0, anchor.1)?;
         let home_key = if *what == What::Start { views::start::home_key(cx.st, cx.scale) } else { None };
         let mut s = Surface { home_key, what: what.clone(), key: views::key(cx.st, what, cx.ctx.monitor), swapped: false, page: Page::new(cx, &glass)?, glass, old: vec![], spare: None, rect: r };
@@ -1302,8 +1300,8 @@ impl Surface {
         if change == views::Change::InPlace && other && !stays && !views::flows(&self.what, what) {
             change = views::Change::Page;
         }
-        if matches!(self.what, What::Island(_)) != matches!(what, What::Island(_)) {
-            self.glass.edge_glow(if matches!(what, What::Island(_)) { cx.st.cfg.look.dock_glow } else { 100 })?;
+        if other {
+            Self::outline(&self.glass, &cx.st.cfg.look, what)?;
         }
         self.what = what.clone();
         let sized = (px(r, cx.scale).w, px(r, cx.scale).h) != (self.page.size.w, self.page.size.h);
@@ -1347,23 +1345,29 @@ impl Surface {
         self.rect = r;
         self.glass.move_to(self.shape(cx, r), spring)
     }
-    fn dock_finish(glass: &Glass, cx: &Cx, style: &GlassStyle) -> Result<()> {
+    fn outline(glass: &Glass, look: &smooth_core::config::Look, what: &What) -> Result<()> {
+        match what {
+            What::Start | What::StartFolder(_) => glass.panel_edge(look.start_border, true),
+            What::Island(_) => glass.panel_edge(look.dock_glow, false),
+            _ => glass.panel_edge(100, false),
+        }
+    }
+    pub fn refresh_outline(&self, look: &smooth_core::config::Look) -> Result<()> {
+        Self::outline(&self.glass, look, &self.what)
+    }
+    fn finish(glass: &Glass, cx: &Cx, style: &GlassStyle, what: &What) -> Result<()> {
         let look = &cx.st.cfg.look;
-        if look.dock_refraction != 0 && matches!(style.backdrop, smooth_compose::Backdrop::Live) {
+        if matches!(what, What::Island(_)) && look.dock_refraction != 0 && matches!(style.backdrop, smooth_compose::Backdrop::Live) {
             let _ = glass.liquid(look.dock_refraction, cx.scale, cx.st.pal.dark, None);
         }
-        glass.edge_glow(look.dock_glow)
+        Self::outline(glass, look, what)
     }
     /// Colours or sizes changed: start over, without a transition.
     pub fn redo(&mut self, cx: &Cx, style: &GlassStyle) -> Result<()> {
         self.home_key = None;
         self.spare = None;
         self.glass.style(style, &crate::desk::palette(cx.st,&self.what))?;
-        if matches!(self.what, What::Island(_)) {
-            Self::dock_finish(&self.glass, cx, style)?;
-        } else {
-            self.glass.edge_glow(100)?;
-        }
+        Self::finish(&self.glass, cx, style, &self.what)?;
         for (p, _) in self.old.drain(..) {
             p.remove(&self.glass);
         }

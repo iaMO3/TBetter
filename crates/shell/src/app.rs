@@ -4270,13 +4270,10 @@ impl App {
         let mut previous = was.look.clone();
         // Dragging this slider only changes the compositor rim, across all monitors.
         previous.dock_glow = now.look.dock_glow;
-        if was.look.dock_glow != now.look.dock_glow {
+        previous.start_border = now.look.start_border;
+        if was.look.dock_glow != now.look.dock_glow || was.look.start_border != now.look.start_border {
             for screen in &self.screens {
-                for (_, section) in &screen.bar {
-                    if matches!(section.what, What::Island(_)) {
-                        let _ = section.glass.edge_glow(now.look.dock_glow);
-                    }
-                }
+                screen.refresh_outlines(&now.look);
             }
         }
         previous.menu_liquid = now.look.menu_liquid;

@@ -162,7 +162,8 @@ pub struct Glass {
     fade_until: Cell<Option<Instant>>,
     /// Blurs what other glass of the same window shows underneath.
     frost: RefCell<Option<SpriteVisual>>,
-    lens: RefCell<Option<ContainerVisual>>,
+    lens: RefCell<Option<(ContainerVisual, f32)>>,
+    rim_strength: Cell<f32>,
 }
 
 const NAMES: [&HSTRING; 5] = [h!("px"), h!("py"), h!("w"), h!("h"), h!("r")];
@@ -246,6 +247,7 @@ impl Glass {
             fade_until: Cell::new(None),
             frost: RefCell::new(None),
             lens: RefCell::new(None),
+            rim_strength: Cell::new(1.),
         })
     }
 
@@ -268,7 +270,7 @@ impl Glass {
 
     pub fn style(&self, s: &GlassStyle, p: &Palette) -> Result<()> {
         let c = &self.gfx.compositor;
-        if let Some(old) = self.lens.take() {
+        if let Some((old, _)) = self.lens.take() {
             self.tint.Parent()?.Children()?.Remove(&old)?;
         }
         match &s.backdrop {
@@ -435,12 +437,27 @@ impl Glass {
         }
         layer.SetOpacity(amount * 0.78)?;
         self.tint.Parent()?.Children()?.InsertBelow(&layer, &self.tint)?;
-        self.lens.replace(Some(layer));
+        self.lens.replace(Some((layer, amount * 0.78)));
         Ok(())
     }
 
     pub fn edge_glow(&self, percent: u8) -> Result<()> {
-        self.rim.SetOpacity(percent.min(100) as f32 / 100.)
+        let strength = percent.min(100) as f32 / 100.;
+        self.rim_strength.set(strength);
+        if !self.bare.get() {
+            self.rim.SetOpacity(strength)?;
+        }
+        Ok(())
+    }
+
+    /// When Start grows from a dock island it borrows the same lens. Dim
+    /// both the sampled lip and the outline, keeping the live center intact.
+    pub fn panel_edge(&self, percent: u8, start: bool) -> Result<()> {
+        self.edge_glow(percent)?;
+        if let Some((layer, original)) = self.lens.borrow().as_ref() {
+            layer.SetOpacity(if start { original * self.rim_strength.get() } else { *original })?;
+        }
+        Ok(())
     }
     pub fn resize_overlay(&self, w: f32, h: f32) -> Result<()> {
         let s = Vector2 { X: w, Y: h };
@@ -545,8 +562,9 @@ impl Glass {
         if self.bare.replace(on) == on {
             return Ok(());
         }
-        let parts: [Visual; 4] = [self.shadow.cast()?, self.backdrop.cast()?, self.tint.cast()?, self.rim.cast()?];
-        parts.iter().try_for_each(|v| fade(v, None, if on { 0.0 } else { 1.0 }, time, Duration::ZERO))
+        let parts: [Visual; 3] = [self.shadow.cast()?, self.backdrop.cast()?, self.tint.cast()?];
+        parts.iter().try_for_each(|v| fade(v, None, if on { 0.0 } else { 1.0 }, time, Duration::ZERO))?;
+        fade(&self.rim, None, if on { 0. } else { self.rim_strength.get() }, time, Duration::ZERO)
     }
     /// It ends where windows begin, so it throws no shadow on them.
     pub fn flat(&self) -> Result<()> {
