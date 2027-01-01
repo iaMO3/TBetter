@@ -1060,3 +1060,7 @@ Tile windows = Подреждане на прозорци
 Tray arrow = Стрелка в трея
 ½ night = ½ нощ
 ⅐ night = ⅐ нощ
+Liquid glass menus = Менюта от течно стъкло
+Color refraction = Пречупване на цветовете
+Menu border = Рамка на менюто
+Rounded hover = Заоблено осветяване

@@ -472,6 +472,10 @@ pub struct Look {
     pub classic_menus: bool,
     pub menu_radius: f32,
     pub menu_opacity: u8,
+    pub menu_liquid: bool,
+    pub menu_refraction: u8,
+    pub menu_border: u8,
+    pub menu_hover: bool,
     /// Edge light on collapsed dock sections, independent of the backdrop.
     pub dock_glow: u8,
     /// 0.3 (clear) – 0.95 (nearly solid).
@@ -1246,6 +1250,10 @@ impl Default for Look {
             classic_menus: false,
             menu_radius: 10.0,
             menu_opacity: 82,
+            menu_liquid: false,
+            menu_refraction: 80,
+            menu_border: 65,
+            menu_hover: true,
             dock_glow: 100,
             tint: 0.62,
             shadows: 100.0,
@@ -1590,6 +1598,8 @@ impl Config {
         self.look.panel_designs.retain(|_,d| *d<=60);
         self.look.menu_opacity = self.look.menu_opacity.clamp(60, 100);
         self.look.dock_glow = self.look.dock_glow.min(100);
+        self.look.menu_refraction = self.look.menu_refraction.min(100);
+        self.look.menu_border = self.look.menu_border.min(100);
         self.look.menu_radius = if self.look.menu_radius.is_finite() { self.look.menu_radius.clamp(0., 18.).round() } else { 10. };
         self.look.tint = if self.look.tint.is_finite() { self.look.tint.clamp(0.3, 0.95) } else { 0.62 };
         self.bar.corner_radius = if self.bar.corner_radius.is_finite() { self.bar.corner_radius.clamp(0., 23.).round() } else { 14. };
@@ -1960,6 +1970,15 @@ mod tests {
         assert_eq!(saved, c);
         assert_eq!((saved.look.glass, saved.look.menu_opacity), (Glass::Live, 83));
         assert_eq!(Config::parse("[look]\ndock_glow = 245\n").look.dock_glow, 100);
+    }
+    #[test]
+    fn liquid_menu_settings_are_optional_and_bounded() {
+        let legacy = Config::parse("[look]\nclassic_menus = true\n");
+        assert!(legacy.look.classic_menus && !legacy.look.menu_liquid);
+        let cfg = Config::parse("[look]\nmenu_liquid = true\nmenu_refraction = 205\nmenu_border = 0\nmenu_hover = false\n");
+        let saved = Config::parse(&toml::to_string(&cfg).unwrap());
+        assert!(saved.look.menu_liquid && !saved.look.menu_hover);
+        assert_eq!((saved.look.menu_refraction, saved.look.menu_border), (100, 0));
     }
     #[test]
     fn menu_radius_is_independent_and_persistent() {

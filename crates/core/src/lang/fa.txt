@@ -1062,3 +1062,7 @@ Tile windows = چیدمان کاشی‌وار پنجره‌ها
 Tray arrow = پیکان سینی سیستم
 ½ night = نیمه‌شب
 ⅐ night = یک هفتم شب
+Liquid glass menus = منوهای شیشهٔ مایع
+Color refraction = شکست رنگ
+Menu border = حاشیهٔ منو
+Rounded hover = برجسته‌سازی گرد

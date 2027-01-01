@@ -1059,3 +1059,7 @@ Tile windows = Mosaïque de fenêtres
 Tray arrow = Flèche de la zone de notification
 ½ night = ½ nuit
 ⅐ night = ⅐ nuit
+Liquid glass menus = Menus en verre liquide
+Color refraction = Réfraction des couleurs
+Menu border = Bordure du menu
+Rounded hover = Surbrillance arrondie

@@ -1059,3 +1059,7 @@ Tile windows = Razporedi okna
 Tray arrow = Puščica sistemske vrstice
 ½ night = ½ noči
 ⅐ night = ⅐ noči
+Liquid glass menus = Meniji iz tekočega stekla
+Color refraction = Lom barv
+Menu border = Obroba menija
+Rounded hover = Zaobljeno označevanje

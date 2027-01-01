@@ -1058,3 +1058,7 @@ Tile windows = Xếp cửa sổ
 Tray arrow = Mũi tên khay
 ½ night = ½ đêm
 ⅐ night = ⅐ đêm
+Liquid glass menus = Menu kính lỏng
+Color refraction = Khúc xạ màu
+Menu border = Viền menu
+Rounded hover = Vùng tô sáng bo tròn

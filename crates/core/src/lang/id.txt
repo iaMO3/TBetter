@@ -1056,3 +1056,7 @@ Tile windows = Susun jendela
 Tray arrow = Panah baki
 ½ night = ½ malam
 ⅐ night = ⅐ malam
+Liquid glass menus = Menu kaca cair
+Color refraction = Pembiasan warna
+Menu border = Bingkai menu
+Rounded hover = Sorotan membulat

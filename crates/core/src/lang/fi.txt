@@ -1058,3 +1058,7 @@ Tile windows = Järjestä ikkunat
 Tray arrow = Ilmaisinalueen nuoli
 ½ night = ½ yöstä
 ⅐ night = ⅐ yöstä
+Liquid glass menus = Nestelasivalikot
+Color refraction = Värien taittuminen
+Menu border = Valikon reunus
+Rounded hover = Pyöristetty korostus

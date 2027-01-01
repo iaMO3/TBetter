@@ -326,6 +326,21 @@ impl Glass {
         self.shadow.StartAnimation(h!("Size"), &expr(&HSTRING::from(format!("Vector2(g.w + {}, g.h + {})", r * 2.0, r * 2.0)))?)
     }
 
+    /// Install only after the complete graph is accepted. Older compositors
+    /// keep their regular host backdrop if an optional effect is unavailable.
+    pub fn refract(&self, sigma: f32) -> Result<()> {
+        let c = &self.gfx.compositor;
+        let red = CompositionEffectSourceParameter::Create(h!("red"))?;
+        let cyan = CompositionEffectSourceParameter::Create(h!("cyan"))?;
+        let split = Effect::prism(red.cast()?, cyan.cast()?, sigma)?;
+        let fx = Effect::saturation(split.cast()?, 1.85);
+        let brush = c.CreateEffectFactory(&fx)?.CreateBrush()?;
+        let behind = c.CreateHostBackdropBrush()?;
+        brush.SetSourceParameter(h!("red"), &behind)?;
+        brush.SetSourceParameter(h!("cyan"), &behind)?;
+        self.backdrop.SetBrush(&brush)
+    }
+
     pub fn edge_glow(&self, percent: u8) -> Result<()> {
         self.rim.SetOpacity(percent.min(100) as f32 / 100.)
     }

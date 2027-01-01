@@ -1033,6 +1033,8 @@ impl App {
             }
             Slide::Tint => self.set(|c| c.look.tint = 0.3 + 0.65 * v),
             Slide::DockGlow => self.set(|c| c.look.dock_glow = (v * 100.).round() as u8),
+            Slide::MenuRefraction => self.set(|c| c.look.menu_refraction = (v * 100.).round() as u8),
+            Slide::MenuBorder => self.set(|c| c.look.menu_border = (v * 100.).round() as u8),
             Slide::MenuOpacity => self.set(|c| c.look.menu_opacity = 60 + (v * 40.).round() as u8),
             Slide::MenuRadius => self.set(|c| c.look.menu_radius = (v * 18.).round()),
             Slide::BarRadius => self.set(|c| c.bar.corner_radius = (v * 23.).round()),

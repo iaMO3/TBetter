@@ -1061,3 +1061,7 @@ Tile windows = Finestres en mosaic
 Tray arrow = Fletxa de la safata
 ½ night = ½ nit
 ⅐ night = ⅐ nit
+Liquid glass menus = Menús de vidre líquid
+Color refraction = Refracció del color
+Menu border = Vora del menú
+Rounded hover = Ressaltat arrodonit

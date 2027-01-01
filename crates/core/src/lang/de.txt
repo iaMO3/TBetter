@@ -1053,3 +1053,7 @@ Tile windows = Fenster kacheln
 Tray arrow = Infobereichspfeil
 ½ night = ½ Nacht
 ⅐ night = ⅐ Nacht
+Liquid glass menus = Menüs aus flüssigem Glas
+Color refraction = Farbbrechung
+Menu border = Menürand
+Rounded hover = Abgerundete Hervorhebung

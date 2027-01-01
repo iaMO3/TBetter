@@ -1057,3 +1057,7 @@ Tile windows = Organizar janelas em mosaico
 Tray arrow = Seta da bandeja
 ½ night = ½ noite
 ⅐ night = ⅐ noite
+Liquid glass menus = Menus de vidro líquido
+Color refraction = Refração de cores
+Menu border = Borda do menu
+Rounded hover = Realce arredondado

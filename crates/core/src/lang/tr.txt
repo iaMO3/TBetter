@@ -1057,3 +1057,7 @@ Tile windows = Pencereleri döşe
 Tray arrow = Tepsi oku
 ½ night = ½ gece
 ⅐ night = ⅐ gece
+Liquid glass menus = Sıvı cam menüler
+Color refraction = Renk kırılması
+Menu border = Menü kenarlığı
+Rounded hover = Yuvarlatılmış vurgu

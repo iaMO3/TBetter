@@ -1060,3 +1060,7 @@ Tile windows = Posloži prozore
 Tray arrow = Strelica sistemske trake
 ½ night = ½ noći
 ⅐ night = ⅐ noći
+Liquid glass menus = Izbornici od tekućeg stakla
+Color refraction = Lom boja
+Menu border = Rub izbornika
+Rounded hover = Zaobljeno isticanje

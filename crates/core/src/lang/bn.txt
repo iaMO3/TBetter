@@ -1056,3 +1056,7 @@ Tile windows = উইন্ডো সাজান
 Tray arrow = ট্রে তীর
 ½ night = অর্ধরাত
 ⅐ night = ⅐ রাত
+Liquid glass menus = তরল কাচের মেনু
+Color refraction = রঙের প্রতিসরণ
+Menu border = মেনুর সীমানা
+Rounded hover = গোলাকার হাইলাইট

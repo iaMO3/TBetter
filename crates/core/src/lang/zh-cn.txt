@@ -1056,3 +1056,7 @@ Tile windows = 平铺窗口
 Tray arrow = 托盘箭头
 ½ night = 半夜
 ⅐ night = 七分之一夜
+Liquid glass menus = 液态玻璃菜单
+Color refraction = 色彩折射
+Menu border = 菜单边框
+Rounded hover = 圆角高亮

@@ -1058,3 +1058,7 @@ Tile windows = Vensters tegelen
 Tray arrow = Systeemvakpijl
 ½ night = ½ nacht
 ⅐ night = ⅐ nacht
+Liquid glass menus = Menu’s van vloeibaar glas
+Color refraction = Kleurbreking
+Menu border = Menurand
+Rounded hover = Afgeronde markering

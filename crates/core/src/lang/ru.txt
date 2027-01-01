@@ -1054,3 +1054,7 @@ Tile windows = Окна плиткой
 Tray arrow = Стрелка трея
 ½ night = ½ ночи
 ⅐ night = ⅐ ночи
+Liquid glass menus = Меню из жидкого стекла
+Color refraction = Преломление цветов
+Menu border = Рамка меню
+Rounded hover = Скруглённая подсветка

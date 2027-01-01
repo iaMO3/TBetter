@@ -4271,6 +4271,10 @@ impl App {
                 }
             }
         }
+        previous.menu_liquid = now.look.menu_liquid;
+        previous.menu_refraction = now.look.menu_refraction;
+        previous.menu_border = now.look.menu_border;
+        previous.menu_hover = now.look.menu_hover;
         previous.menu_radius = now.look.menu_radius;
         previous.menu_opacity = now.look.menu_opacity;
         previous.classic_menus = now.look.classic_menus;

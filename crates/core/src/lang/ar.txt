@@ -1062,3 +1062,7 @@ Tile windows = تجانب النوافذ
 Tray arrow = سهم علبة النظام
 ½ night = نصف الليل
 ⅐ night = سُبع الليل
+Liquid glass menus = قوائم الزجاج السائل
+Color refraction = انكسار الألوان
+Menu border = حدود القائمة
+Rounded hover = تمييز مستدير عند المرور

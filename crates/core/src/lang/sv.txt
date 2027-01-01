@@ -1057,3 +1057,7 @@ Tile windows = Ordna fönster
 Tray arrow = Pil i meddelandefältet
 ½ night = ½ natt
 ⅐ night = ⅐ natt
+Liquid glass menus = Menyer i flytande glas
+Color refraction = Färgbrytning
+Menu border = Menykant
+Rounded hover = Avrundad markering

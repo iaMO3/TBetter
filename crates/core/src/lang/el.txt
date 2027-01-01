@@ -1057,3 +1057,7 @@ Tile windows = Παράθεση παραθύρων
 Tray arrow = Βέλος ειδοποιήσεων
 ½ night = ½ νύχτας
 ⅐ night = ⅐ νύχτας
+Liquid glass menus = Μενού από υγρό γυαλί
+Color refraction = Διάθλαση χρωμάτων
+Menu border = Περίγραμμα μενού
+Rounded hover = Στρογγυλεμένη επισήμανση

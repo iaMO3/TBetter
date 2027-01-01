@@ -1052,3 +1052,7 @@ Tile windows = Kafelkuj okna
 Tray arrow = Strzałka zasobnika
 ½ night = ½ nocy
 ⅐ night = ⅐ nocy
+Liquid glass menus = Menu z płynnego szkła
+Color refraction = Załamanie kolorów
+Menu border = Obramowanie menu
+Rounded hover = Zaokrąglone podświetlenie

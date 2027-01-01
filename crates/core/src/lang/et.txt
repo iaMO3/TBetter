@@ -1057,3 +1057,7 @@ Tile windows = Paiguta aknad
 Tray arrow = Salve nool
 ½ night = ½ ööst
 ⅐ night = ⅐ ööst
+Liquid glass menus = Vedelklaasist menüüd
+Color refraction = Värvide murdumine
+Menu border = Menüü ääris
+Rounded hover = Ümar esiletõst

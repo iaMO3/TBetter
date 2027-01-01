@@ -1055,3 +1055,7 @@ Tile windows = Aranjează ferestrele
 Tray arrow = Săgeata din zona de notificare
 ½ night = ½ noapte
 ⅐ night = ⅐ noapte
+Liquid glass menus = Meniuri din sticlă lichidă
+Color refraction = Refracția culorilor
+Menu border = Marginea meniului
+Rounded hover = Evidențiere rotunjită

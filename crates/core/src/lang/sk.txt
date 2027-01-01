@@ -1059,3 +1059,7 @@ Tile windows = Usporiadať okná
 Tray arrow = Šípka oblasti oznámení
 ½ night = ½ noci
 ⅐ night = ⅐ noci
+Liquid glass menus = Ponuky z tekutého skla
+Color refraction = Lom farieb
+Menu border = Okraj ponuky
+Rounded hover = Zaoblené zvýraznenie

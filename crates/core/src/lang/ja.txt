@@ -1056,3 +1056,7 @@ Tile windows = ウィンドウを並べる
 Tray arrow = トレイの矢印
 ½ night = 夜の½
 ⅐ night = 夜の⅐
+Liquid glass menus = 液体ガラス風メニュー
+Color refraction = 色の屈折
+Menu border = メニューの枠線
+Rounded hover = 角丸のハイライト

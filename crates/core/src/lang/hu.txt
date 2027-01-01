@@ -1054,3 +1054,7 @@ Tile windows = Ablakok mozaikban
 Tray arrow = Tálcanyíl
 ½ night = ½ éj
 ⅐ night = ⅐ éj
+Liquid glass menus = Folyékony üveg menük
+Color refraction = Színtörés
+Menu border = Menüszegély
+Rounded hover = Lekerekített kiemelés

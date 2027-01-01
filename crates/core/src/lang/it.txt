@@ -1052,3 +1052,7 @@ Tile windows = Affianca finestre
 Tray arrow = Freccia area notifiche
 ½ night = ½ notte
 ⅐ night = ⅐ notte
+Liquid glass menus = Menu in vetro liquido
+Color refraction = Rifrazione dei colori
+Menu border = Bordo del menu
+Rounded hover = Evidenziazione arrotondata

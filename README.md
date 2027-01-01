@@ -1,7 +1,7 @@
 <p align="center"><a href="https://iamo3.github.io/Smooth-Enhanced/"><img src="docs/assets/overview.jpg" width="100%" alt="Smooth Enhanced. A floating glass dock with media, apps and quick settings on Windows 11."></a></p>
 
 <p align="center">
-  <a href="https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.11/smooth.exe"><b>Download for Windows x64</b></a>　·　
+  <a href="https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.12/smooth.exe"><b>Download for Windows x64</b></a>　·　
   <a href="https://iamo3.github.io/Smooth-Enhanced/">Explore the website</a>　·　
   <a href="https://iamo3.github.io/Smooth-Enhanced/assets/launch.mp4">Watch the launch film</a>　·　
   <a href="https://iamo3.github.io/Smooth-Enhanced/#studio">Try the design gallery</a>
@@ -11,9 +11,24 @@
 
 A Windows 11 shell written in Rust. Keep Start, media, quick settings and your running apps on a floating dock, with live glass that follows what’s behind it. Use it across landscape and portrait screens while Windows handles resizing and snapping.
 
-**v0.7.11** is an experimental, unsigned x64 release. This independent fork builds on [Smooth by fursonek and contributors](https://github.com/fursonek/smooth). It shares Smooth’s settings directory and installation path. Back up `%LOCALAPPDATA%\Smooth` and quit any other copy before switching.
+**v0.7.12** is an experimental, unsigned x64 release. This independent fork builds on [Smooth by fursonek and contributors](https://github.com/fursonek/smooth). It shares Smooth’s settings directory and installation path. Back up `%LOCALAPPDATA%\Smooth` and quit any other copy before switching.
 
-## New in 0.7.11
+## New in 0.7.12
+
+### Liquid glass for classic Windows menus
+
+Open **Settings → Appearance**, choose **Live**, then enable **Glass menus** and **Liquid glass menus**. Existing menu settings stay as they are until you opt in.
+
+- Adjust **Color refraction** and **Menu border** separately. Set either to zero to remove it.
+- Turn **Rounded hover** on to add a soft highlight behind the selected row. It follows mouse and keyboard selection. Windows keeps its own highlight, text, icons, shortcuts and commands.
+- Adjust opacity from 60% to 100% and corner radius from 0 to 18 px. Lower the opacity to see more of the glass and highlight.
+- The new controls are available in all 40 interface languages. Tracking runs only while a supported popup is open.
+
+This works with classic Windows menus and submenus. Apps that draw their own menus, the modern Windows 11 panel, high contrast and protected windows can keep their original appearance. To try a classic Explorer menu, choose **Show more options**.
+
+On one three-display Windows 11 PC, the light and dark menu tests opened 12 classic popups and all six submenu commands returned the expected result. With liquid glass enabled and menus closed, the two Smooth processes averaged 0.0081% total-system CPU and 10.91 MiB of combined working set over 60 seconds. This is a single idle sample. Opening menus and other activity can use more memory.
+
+## Introduced in 0.7.11
 
 ### Less work in the background
 
@@ -51,7 +66,7 @@ Open **Settings → Prayer times**. Choose your city and calculation method, the
 |:---:|:---:|:---:|
 | ![Apps grouped in Start](docs/assets/v077/start-folder.png) | ![Bar position and auto-hide controls](docs/assets/v077/settings-bar.png) | ![Screenshot and text history](docs/assets/v077/clips-picture.png) |
 
-[Explore eight app previews](https://iamo3.github.io/Smooth-Enhanced/#new) · [Release notes](https://github.com/iaMO3/Smooth-Enhanced/releases/tag/v0.7.11) · [Installation guide](https://iamo3.github.io/Smooth-Enhanced/guide.html)
+[Explore eight app previews](https://iamo3.github.io/Smooth-Enhanced/#new) · [Release notes](https://github.com/iaMO3/Smooth-Enhanced/releases/tag/v0.7.12) · [Installation guide](https://iamo3.github.io/Smooth-Enhanced/guide.html)
 
 ### Performance on three displays · 0.7.6 and 0.7.7
 
@@ -150,7 +165,7 @@ Open **Desktop tools → Features** to hide unused tools or turn on download pro
 | Feature | What you can do |
 | --- | --- |
 | Dock edge glow | Open Appearance → Glass and drag Dock edge glow to 0% for a borderless dock. The default is 100%. The glass and menu settings stay independent. |
-| Glass menus | Adjust opacity from 60–100% and corner radius from 0–18 px independently of the bar. Windows still handles menu actions and keyboard navigation. |
+| Glass menus | Choose liquid glass, refraction, border, rounded hover, opacity and radius independently of the bar. Windows still handles menu actions and keyboard navigation. |
 | Start and search | Type to rank apps immediately. Obsolete file searches are cancelled as you edit. |
 | Pins | Keep matching windows grouped with an existing executable pin, including apps that report a Windows app ID. |
 | Multiple monitors | Use the dock on each screen, choose which apps appear, and adjust how it hides. |
@@ -190,7 +205,7 @@ The gallery offers 61 glass finishes and eight accent presets. Apply a finish gl
 
 ## Try it first
 
-1. Download [smooth.exe](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.11/smooth.exe) and the [SHA-256 checksum](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.11/SHA256SUMS.txt).
+1. Download [smooth.exe](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.12/smooth.exe) and the [SHA-256 checksum](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.12/SHA256SUMS.txt).
 2. In the download folder, open PowerShell. Compare the hash to the release checksum, then run the preview.
 
 ```powershell
@@ -216,7 +231,7 @@ Use the script’s `-Restore` option to switch to ordinary startup. Turning **St
 
 ### Turn on glass menus
 
-Enable Windows transparency effects. Open **Smooth Settings → Appearance**, choose **Live** and turn on **Glass menus**. Start with **82% opacity** and **10 px** corners. The [interactive preview](https://iamo3.github.io/Smooth-Enhanced/#studio) lets you try other values in a browser.
+Enable Windows transparency effects. Open **Smooth Settings → Appearance**, choose **Live** and turn on **Glass menus**. Enable **Liquid glass menus** for the colored edges. Try **65% opacity** and **6 px** corners. Increase opacity for stronger contrast. The [interactive preview](https://iamo3.github.io/Smooth-Enhanced/#studio) lets you try other values in a browser.
 
 This option targets classic Windows popup menus. Protected windows, custom interfaces and already-layered menus may keep their original appearance. Turn off Glass menus to opt out. No Explorer restart is needed.
 

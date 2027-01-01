@@ -1055,3 +1055,7 @@ Tile windows = 창 바둑판식 배열
 Tray arrow = 트레이 화살표
 ½ night = 밤의 ½
 ⅐ night = 밤의 ⅐
+Liquid glass menus = 액체 유리 메뉴
+Color refraction = 색상 굴절
+Menu border = 메뉴 테두리
+Rounded hover = 둥근 강조 표시

@@ -1058,3 +1058,7 @@ Tile windows = Терезелерді қатарлау
 Tray arrow = Науа көрсеткісі
 ½ night = ½ түн
 ⅐ night = ⅐ түн
+Liquid glass menus = Сұйық шыны мәзірлері
+Color refraction = Түстердің сынуы
+Menu border = Мәзір жиегі
+Rounded hover = Дөңгеленген бөлектеу

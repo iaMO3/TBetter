@@ -1058,3 +1058,7 @@ Tile windows = Ordne vinduer
 Tray arrow = Pil i systemstatusfeltet
 ½ night = ½ natt
 ⅐ night = ⅐ natt
+Liquid glass menus = Menyer i flytende glass
+Color refraction = Fargebrytning
+Menu border = Menykant
+Rounded hover = Avrundet markering

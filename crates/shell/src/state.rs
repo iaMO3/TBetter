@@ -208,6 +208,8 @@ pub enum Slide {
     BarRadius,
     MenuRadius,
     MenuOpacity,
+    MenuRefraction,
+    MenuBorder,
     DockGlow,
     Growth,
     Recent,

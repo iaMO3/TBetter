@@ -1058,3 +1058,7 @@ Tile windows = เรียงหน้าต่าง
 Tray arrow = ลูกศรถาดระบบ
 ½ night = ½ คืน
 ⅐ night = ⅐ คืน
+Liquid glass menus = เมนูกระจกเหลว
+Color refraction = การหักเหของสี
+Menu border = ขอบเมนู
+Rounded hover = ไฮไลต์มุมมน

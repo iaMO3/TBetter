@@ -1053,3 +1053,7 @@ Tile windows = विंडो व्यवस्थित करें
 Tray arrow = ट्रे का तीर
 ½ night = आधी रात
 ⅐ night = ⅐ रात
+Liquid glass menus = तरल काँच के मेन्यू
+Color refraction = रंगों का अपवर्तन
+Menu border = मेन्यू की सीमा
+Rounded hover = गोल किनारों वाला हाइलाइट

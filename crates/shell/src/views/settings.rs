@@ -350,7 +350,7 @@ fn keys_of(p: Page) -> &'static [&'static str] {
             "tools.file_manager",
             "tools.settings",
         ],
-        Page::Look => &["look.dock_glow", "look.classic_menus", "look.menu_radius", "look.menu_opacity", "look.no_animation",
+        Page::Look => &["look.dock_glow", "look.classic_menus", "look.menu_radius", "look.menu_opacity", "look.menu_liquid", "look.menu_refraction", "look.menu_border", "look.menu_hover", "look.no_animation",
             "look.theme",
             "look.glass",
             "look.tint",
@@ -649,6 +649,7 @@ fn look(l: &mut List) {
     }
     l.toggle(super::enhanced::Label::GlassMenus.text(), super::enhanced::Label::MenuHelp.text(), cfg.look.classic_menus, |c| c.look.classic_menus ^= true);
     if cfg.look.classic_menus {
+        l.toggle(tr("Liquid glass menus"), "", cfg.look.menu_liquid, |c| c.look.menu_liquid ^= true);
         let opacity = cfg.look.menu_opacity;
         if let Some(q) = l.row(super::enhanced::Label::MenuOpacity.text(), super::enhanced::Label::Contrast.text(), 220.) {
             let r = rect(q.right() - 198., q.cy() - 14., 132., 28.);
@@ -661,13 +662,35 @@ fn look(l: &mut List) {
             let c = l.ui.c;
             l.ui.p.fill(preview, radius, c.accent.alpha(0.78));
             l.ui.p.fill(preview, radius, c.solid.alpha(opacity as f32 / 100.));
-            l.ui.p.stroke(preview, radius, 1., c.rim.0);
+            if cfg.look.menu_liquid {
+                let strength = cfg.look.menu_refraction as f32 / 100.;
+                l.ui.p.stroke(preview, radius, 3., c.accent.alpha(strength * 0.65));
+                l.ui.p.stroke(preview, radius, 1., c.text.alpha(cfg.look.menu_border as f32 / 100.));
+                if cfg.look.menu_hover {
+                    l.ui.p.fill(rect(preview.x + 5., preview.y + 14., 42., 8.), 4., c.text.alpha(0.23));
+                }
+            } else {
+                l.ui.p.stroke(preview, radius, 1., c.rim.0);
+            }
             for i in 0..3 {
                 l.ui.p.fill(rect(preview.x + 11., preview.y + 10. + i as f32 * 7., [25., 30., 20.][i], 2.), 1., c.text.alpha(0.72));
             }
             let r = rect(q.right() - 198., q.cy() - 14., 132., 28.);
             l.ui.slider(r, radius / 18., None, super::enhanced::Label::MenuRadius.text(), Slide::MenuRadius);
             l.ui.right(&format!("{} px", radius as u32), rect(q.right() - 58., q.y, 58., q.h), 12.5, 400, c.text);
+        }
+        if cfg.look.menu_liquid {
+            for (label, amount, slide) in [
+                (tr("Color refraction"), cfg.look.menu_refraction, Slide::MenuRefraction),
+                (tr("Menu border"), cfg.look.menu_border, Slide::MenuBorder),
+            ] {
+                if let Some(q) = l.row(label, "", 220.) {
+                    let r = rect(q.right() - 198., q.cy() - 14., 132., 28.);
+                    l.ui.slider(r, amount as f32 / 100., None, label, slide);
+                    l.ui.right(&format!("{}%", amount), rect(q.right() - 58., q.y, 58., q.h), 12.5, 400, l.ui.c.text);
+                }
+            }
+            l.toggle(tr("Rounded hover"), "", cfg.look.menu_hover, |c| c.look.menu_hover ^= true);
         }
     }
     l.button("Desktop features", "Tools, integrations and background activity", "Manage", Act::Open(What::Desk(crate::desk::Tool::Features)));

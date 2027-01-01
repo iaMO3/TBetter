@@ -1059,3 +1059,7 @@ Tile windows = Sakārtot logus
 Tray arrow = Paplātes bultiņa
 ½ night = ½ nakts
 ⅐ night = ⅐ nakts
+Liquid glass menus = Šķidrā stikla izvēlnes
+Color refraction = Krāsu laušana
+Menu border = Izvēlnes apmale
+Rounded hover = Noapaļots izcēlums

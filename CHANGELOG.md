@@ -1,5 +1,18 @@
 # Enhanced releases
 
+## Smooth Enhanced 0.7.12
+
+### Liquid glass for classic Windows menus
+
+Open **Settings → Appearance**, choose **Live**, then enable **Glass menus** and **Liquid glass menus**. Existing menu settings stay as they are until you opt in.
+
+- Adjust **Color refraction** and **Menu border** separately. Set either to zero to remove it.
+- Turn **Rounded hover** on to add a soft highlight behind the selected row. It follows mouse and keyboard selection. Windows keeps its own highlight, text, icons, shortcuts and commands.
+- Adjust opacity from 60% to 100% and corner radius from 0 to 18 px. Lower the opacity to see more of the glass and highlight.
+- The new controls are available in all 40 interface languages. Tracking runs only while a supported popup is open.
+
+This works with classic Windows menus and submenus. Apps that draw their own menus, the modern Windows 11 panel, high contrast and protected windows can keep their original appearance. To try a classic Explorer menu, choose **Show more options**.
+
 ## Smooth Enhanced 0.7.11
 
 ### Less work in the background

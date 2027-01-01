@@ -1,5 +1,7 @@
 //! A click-through piece of Smooth glass immediately behind a native popup.
 //! Windows owns the menu, its input, text, icons, hover, accessibility and commands.
+mod liquid;
+use liquid::{Finish, Hover};
 use crate::state::State;
 use smooth_compose::{Backdrop, Gfx, Glass, GlassStyle, Shape};
 use smooth_core::rect;
@@ -42,6 +44,8 @@ pub struct Plate {
     host: Host,
     size: (i32, i32),
     scale: f32,
+    finish: Option<Finish>,
+    hover: Option<windows::UI::Composition::ShapeVisual>,
 }
 
 #[derive(Default)]
@@ -133,8 +137,11 @@ impl Menu {
         let (width, height) = (w + 2 * pad, hgt + 2 * pad);
         let size = (width, height);
         let alpha = menu_alpha(st.cfg.look.menu_opacity);
-        let reuse = spare.iter().position(|v| v.scale == scale && v.size == size).or_else(|| spare.iter().position(|v| v.scale == scale));
-        let plate = if let Some(i) = reuse {
+        let look = &st.cfg.look;
+        let finish = look.menu_liquid.then_some(Finish { radius: r, refraction: look.menu_refraction, border: look.menu_border });
+        let reuse = spare.iter().position(|v| v.scale == scale && v.size == size && v.finish == finish)
+            .or_else(|| spare.iter().position(|v| v.scale == scale && v.finish.is_none() && finish.is_none()));
+        let mut plate = if let Some(i) = reuse {
             let mut plate = spare.swap_remove(i);
             if plate.size != size {
                 plate.glass.resize_overlay(width as f32, height as f32)?;
@@ -162,9 +169,23 @@ impl Menu {
             glass.style(&style, &pal)?;
             glass.show()?;
             target.SetRoot(&glass.root)?;
-            Plate { glass, _target: target, host, size, scale }
+            if let Some(style) = finish {
+                let _ = style.decorate(gfx, &glass, size, pad as f32, scale);
+            }
+            Plate { glass, _target: target, host, size, scale, finish, hover: None }
         };
-        let edge = scale.ceil();
+        // Each worker owns its own geometry, even for a quickly reopened menu.
+        if let Some(old) = plate.hover.take() {
+            plate.glass.content.Children()?.Remove(&old)?;
+        }
+        let mut hover = None;
+        if finish.is_some() && look.menu_hover && alpha < 255 {
+            if let Ok((row, layer)) = Hover::new(gfx, &plate.glass, size, pad as f32, scale, st.pal.dark) {
+                plate.hover = Some(layer);
+                hover = Some(row);
+            }
+        }
+        let edge = if finish.is_some_and(|f| f.border == 0) { 0. } else { scale.ceil() };
         let origin = pad as f32 - edge;
         plate.glass.move_to(Shape { rect: rect(origin, origin, w as f32 + 2. * edge, hgt as f32 + 2. * edge), radius: if r == 0 { 0. } else { r as f32 + edge } }, None)?;
 
@@ -177,12 +198,12 @@ impl Menu {
         // Style changes can synchronously call the menu's owning thread. Never
         // wait for that application on the taskbar or search input thread.
         let (lifetime, rx) = channel();
-        let worker = Builder::new().name("menu".into()).stack_size(256 * 1024).spawn(move || apply(menu, thread, bounds, r, alpha, rx)).map_err(|_| Error::empty())?;
+        let worker = Builder::new().name("menu".into()).stack_size(256 * 1024).spawn(move || apply(menu, thread, bounds, r, alpha, rx, hover)).map_err(|_| Error::empty())?;
         Ok(Self { id: menu, thread, bounds, plate, _lifetime: lifetime, worker })
     }
 }
 
-fn apply(menu: isize, thread: u32, bounds: RECT, r: i32, alpha: u8, rx: Receiver<()>) {
+fn apply(menu: isize, thread: u32, bounds: RECT, r: i32, alpha: u8, rx: Receiver<()>, hover: Option<Hover>) {
     let h = hwnd(menu);
     let layered = WS_EX_LAYERED.0 as i32;
     // Windows briefly owns the layered style while fading a popup in. Leave
@@ -227,7 +248,11 @@ fn apply(menu: isize, thread: u32, bounds: RECT, r: i32, alpha: u8, rx: Receiver
                 }
             }
             let _ = RedrawWindow(Some(h), None, None, RDW_INVALIDATE | RDW_FRAME | RDW_ERASE);
-            let _ = rx.recv();
+            if let Some(row) = hover {
+                row.follow(h, thread, bounds, &rx);
+            } else {
+                let _ = rx.recv();
+            }
         }
         // Normally the popup has already been destroyed. If Smooth is switched
         // off mid-menu, give Windows back exactly the region we borrowed.
@@ -250,6 +275,23 @@ fn apply(menu: isize, thread: u32, bounds: RECT, r: i32, alpha: u8, rx: Receiver
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn live_prism_graph_builds() -> Result<()> {
+        use windows::Win32::System::WinRT::*;
+        static STAYS: std::sync::Once = std::sync::Once::new();
+        STAYS.call_once(|| { let _ = unsafe { windows::Win32::System::Com::CoIncrementMTAUsage() }; });
+        let _queue = unsafe { CreateDispatcherQueueController(DispatcherQueueOptions {
+            dwSize: size_of::<DispatcherQueueOptions>() as u32, threadType: DQTYPE_THREAD_CURRENT, apartmentType: DQTAT_COM_STA,
+        })? };
+        let gfx = Gfx::new()?;
+        let glass = Glass::new(&gfx, (320., 440.))?;
+        glass.refract(6.)?;
+        let f = Finish { radius: 6, refraction: 85, border: 55 };
+        f.decorate(&gfx, &glass, (320, 440), 20., 1.)?;
+        let (hover, _) = Hover::new(&gfx, &glass, (320, 440), 20., 1., true)?;
+        drop(hover);
+        Ok(())
+    }
     #[test]
     fn opacity_percent_preserves_contrast_and_can_be_fully_opaque() {
         assert_eq!(menu_alpha(60), 153);

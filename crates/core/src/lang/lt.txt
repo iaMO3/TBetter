@@ -1059,3 +1059,7 @@ Tile windows = Išdėstyti langus
 Tray arrow = Dėklo rodyklė
 ½ night = ½ nakties
 ⅐ night = ⅐ nakties
+Liquid glass menus = Skysto stiklo meniu
+Color refraction = Spalvų lūžis
+Menu border = Meniu kraštinė
+Rounded hover = Suapvalintas paryškinimas
