@@ -4,15 +4,17 @@ param([switch]$Restore)
 $ErrorActionPreference = 'Stop'
 $who = [Security.Principal.WindowsIdentity]::GetCurrent()
 $sid = $who.User.Value
-$name = "Smooth Enhanced - $sid"
+$name = "TBetter - $sid"
 $exe = Join-Path $env:LOCALAPPDATA 'Programs\Smooth\smooth.exe'
+if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { $exe = Join-Path $env:LOCALAPPDATA 'Programs\TBetter\TBetter.exe' }
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $key = 'HKCU:\Software\Smooth\SignIn'
-if (!(Test-Path -LiteralPath $exe -PathType Leaf)) {throw 'Install Smooth Enhanced first.'}
+if (!(Test-Path -LiteralPath $exe -PathType Leaf)) {throw 'Install TBetter first.'}
 $svc = New-Object -ComObject Schedule.Service
 $svc.Connect()
 $root = $svc.GetFolder('\')
 $prior = (Get-ItemProperty -LiteralPath $key -Name Task -ErrorAction SilentlyContinue).Task
+if ($prior -eq "Smooth Enhanced - $sid") { $name = $prior }
 if ($Restore) {
     if ($prior -ne $name) { throw 'No early start registered for this user.' }
     New-ItemProperty -LiteralPath $run -Name Smooth -Value ('"' + $exe + '"') -PropertyType String -Force | Out-Null
@@ -24,7 +26,7 @@ if ($prior) { throw 'Early start already configured. Use -Restore first.' }
 $previous = (Get-ItemProperty -LiteralPath $run -Name Smooth -ErrorAction SilentlyContinue).Smooth
 if ($previous -and $previous.Trim('"') -ne $exe) {throw 'Another startup path is configured.'}
 $task = $svc.NewTask(0)
-$task.RegistrationInfo.Description = 'Start Smooth Enhanced at sign-in. Turn off Start with Windows in Smooth to remove this task.'
+$task.RegistrationInfo.Description = 'Start TBetter at sign-in. Turn off Start with Windows in TBetter to remove this task.'
 $task.RegistrationInfo.Author = $who.Name
 $task.Principal.UserId = $sid
 $task.Principal.LogonType = 3

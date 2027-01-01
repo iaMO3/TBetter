@@ -478,6 +478,7 @@ pub struct Look {
     pub menu_hover: bool,
     /// Edge light on collapsed dock sections, independent of the backdrop.
     pub dock_glow: u8,
+    pub dock_refraction: u8,
     /// 0.3 (clear) – 0.95 (nearly solid).
     pub tint: f32,
     /// How dark the shadows are, in per cent. At 0 there are none.
@@ -1255,6 +1256,7 @@ impl Default for Look {
             menu_border: 65,
             menu_hover: true,
             dock_glow: 100,
+            dock_refraction: 0,
             tint: 0.62,
             shadows: 100.0,
             corners: 100.0,
@@ -1596,6 +1598,7 @@ impl Config {
         self.look.switcher = self.look.switcher.min(5);
         self.look.design = self.look.design.min(60);
         self.look.panel_designs.retain(|_,d| *d<=60);
+        self.look.dock_refraction = self.look.dock_refraction.min(100);
         self.look.menu_opacity = self.look.menu_opacity.clamp(60, 100);
         self.look.dock_glow = self.look.dock_glow.min(100);
         self.look.menu_refraction = self.look.menu_refraction.min(100);

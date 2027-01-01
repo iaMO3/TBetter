@@ -10,48 +10,14 @@ pub(super) struct Finish {
     pub radius: i32,
     pub refraction: u8,
     pub border: u8,
+    pub dark: bool,
+    pub opacity: u8,
 }
 
 impl Finish {
-    pub fn decorate(self, gfx: &Gfx, glass: &Glass, size: (i32, i32), pad: f32, scale: f32) -> Result<()> {
+    pub fn decorate(self, glass: &Glass, scale: f32) -> Result<()> {
         glass.edge_glow(self.border)?;
-        if self.refraction == 0 {
-            return Ok(());
-        }
-        let amount = self.refraction as f32 / 100.;
-        let _ = glass.refract(8. * amount * scale);
-        // Narrow bevel. The blue and amber highlights fade into the live
-        // backdrop, even on systems with no support for channel separation.
-        let c = &gfx.compositor;
-        let (w, h) = (size.0 as f32, size.1 as f32);
-        let brush = c.CreateLinearGradientBrush()?;
-        brush.SetStartPoint(Vector2 { X: 0., Y: 0.15 })?;
-        brush.SetEndPoint(Vector2 { X: 1., Y: 0.85 })?;
-        for (offset, (r, g, b)) in [
-            (0., (29, 140, 211)), (0.27, (20, 50, 112)), (0.48, (93, 183, 212)),
-            (0.67, (246, 149, 74)), (0.86, (111, 69, 151)), (1., (255, 190, 111)),
-        ] {
-            let color = Color { A: 255, R: r, G: g, B: b };
-            brush.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(offset, color)?)?;
-        }
-        for (width, opacity) in [(12., 0.12), (6., 0.24), (2., 0.52)] {
-            let width = (width * scale).min((w.min(h) - 2. * pad) * 0.5);
-            let inset = pad + width * 0.5;
-            let r = (self.radius as f32 - width * 0.5).max(0.);
-            let geo = c.CreateRoundedRectangleGeometry()?;
-            geo.SetOffset(Vector2 { X: inset, Y: inset })?;
-            geo.SetSize(Vector2 { X: w - inset * 2., Y: h - inset * 2. })?;
-            geo.SetCornerRadius(Vector2 { X: r, Y: r })?;
-            let stroke = c.CreateSpriteShapeWithGeometry(&geo)?;
-            stroke.SetStrokeBrush(&brush)?;
-            stroke.SetStrokeThickness(width)?;
-            let layer = c.CreateShapeVisual()?;
-            layer.SetSize(Vector2 { X: w, Y: h })?;
-            layer.SetOpacity(amount * opacity)?;
-            layer.Shapes()?.Append(&stroke)?;
-            glass.content.Children()?.InsertAtTop(&layer)?;
-        }
-        Ok(())
+        glass.liquid(self.refraction, scale, self.dark, Some(self.opacity))
     }
 }
 

@@ -162,6 +162,7 @@ pub struct Glass {
     fade_until: Cell<Option<Instant>>,
     /// Blurs what other glass of the same window shows underneath.
     frost: RefCell<Option<SpriteVisual>>,
+    lens: RefCell<Option<ContainerVisual>>,
 }
 
 const NAMES: [&HSTRING; 5] = [h!("px"), h!("py"), h!("w"), h!("h"), h!("r")];
@@ -244,6 +245,7 @@ impl Glass {
             lifted: Cell::new((0.0, 0.0)),
             fade_until: Cell::new(None),
             frost: RefCell::new(None),
+            lens: RefCell::new(None),
         })
     }
 
@@ -266,6 +268,9 @@ impl Glass {
 
     pub fn style(&self, s: &GlassStyle, p: &Palette) -> Result<()> {
         let c = &self.gfx.compositor;
+        if let Some(old) = self.lens.take() {
+            self.tint.Parent()?.Children()?.Remove(&old)?;
+        }
         match &s.backdrop {
             Backdrop::Live => {
                 if let Ok(behind) = c.CreateHostBackdropBrush() {
@@ -339,6 +344,99 @@ impl Glass {
         brush.SetSourceParameter(h!("red"), &behind)?;
         brush.SetSourceParameter(h!("cyan"), &behind)?;
         self.backdrop.SetBrush(&brush)
+    }
+
+    /// One optical finish for the dock and native popups. Reuse the live
+    /// backdrop and the animated outline, including while an island expands.
+    pub fn liquid(&self, strength: u8, scale: f32, dark: bool, menu_opacity: Option<u8>) -> Result<()> {
+        use windows::UI::Color as Pixel;
+        let c = &self.gfx.compositor;
+        let amount = strength.min(100) as f32 / 100.;
+        if amount > 0. {
+            let _ = self.refract(10. * amount * scale);
+        }
+        let gradient = |start: Vector2, end: Vector2, stops: &[(f32, u32, f32)]| -> Result<CompositionLinearGradientBrush> {
+            let brush = c.CreateLinearGradientBrush()?;
+            brush.SetStartPoint(start)?;
+            brush.SetEndPoint(end)?;
+            let colors = brush.ColorStops()?;
+            for &(at, rgb, opacity) in stops {
+                let color = Pixel { A: (opacity * 255.).round() as u8, R: (rgb >> 16) as u8, G: (rgb >> 8) as u8, B: rgb as u8 };
+                colors.Append(&c.CreateColorGradientStopWithOffsetAndColor(at, color)?)?;
+            }
+            Ok(brush)
+        };
+        let top = Vector2 { X: 0.1, Y: 0. };
+        let bottom = Vector2 { X: 0.87, Y: 1. };
+        // Keep the center neutral and let chromatic highlights gather at the corners.
+        let tint = if dark { [0x05172b, 0x030c19, 0x09101e] } else { [0xdeedff, 0xe9f3ff, 0xf6efff] };
+        // Windows already supplies the menu surface at the requested opacity.
+        let opacity = menu_opacity.map_or(0.63 - 0.22 * amount, |_| 0.22);
+        self.tint.SetBrush(&gradient(top, bottom, &[
+            (0., tint[0], opacity * 0.94), (0.56, tint[1], opacity), (1., tint[2], opacity * 0.91),
+        ])?)?;
+        let shapes = self.rim.Shapes()?;
+        let beams = [
+            (0., 0x7bd8ff, 0.52), (0.065, 0x134eb8, 0.12), (0.19, 0x00030b, 0.62),
+            (0.34, 0x147dc4, 0.11), (0.54, 0x050911, 0.65), (0.68, 0xcb307b, 0.20),
+            (0.80, 0xf6a044, 0.42), (0.91, 0x050b1c, 0.66), (1., 0x4ccfff, 0.54),
+        ];
+        for (index, (width, gain)) in [(13., 0.23), (7., 0.45), (3.5, 0.72), (1.8, 0.90)].into_iter().enumerate() {
+            let shape = shapes.GetAt(index as u32)?.cast::<CompositionSpriteShape>()?;
+            let offset = index as f32 * 0.07;
+            let stops = beams.map(|(at, rgb, a)| (at, rgb, amount * gain * a));
+            shape.SetStrokeBrush(&gradient(Vector2 { X: offset, Y: 0.04 }, Vector2 { X: 1., Y: 0.86 - offset }, &stops)?)?;
+            shape.SetStrokeThickness(width * scale)?;
+        }
+        let rim = shapes.GetAt(4)?.cast::<CompositionSpriteShape>()?;
+        rim.SetStrokeThickness(scale.max(1.))?;
+        rim.SetStrokeBrush(&gradient(top, bottom, &[
+            (0., 0xd5f2ff, 0.71), (0.19, 0x879aa5, 0.25), (0.55, 0xadc1d3, 0.31),
+            (0.8, 0xf8dfbb, 0.44), (1., 0xd4efff, 0.64),
+        ])?)?;
+        if amount > 0. {
+            // Magnify the live visual at the lip, then ease back to 1:1.
+            // Only the edge is resampled. Text and icons live above this layer.
+            self.lens_edge(amount, scale)?;
+        }
+        Ok(())
+    }
+
+    fn lens_edge(&self, amount: f32, scale: f32) -> Result<()> {
+        let c = &self.gfx.compositor;
+        let sample = c.CreateVisualSurface()?;
+        sample.SetSourceVisual(&self.backdrop)?;
+        let size = self.expr(h!("Vector2(Max(g.w, 1), Max(g.h, 1))"))?;
+        sample.StartAnimation(h!("SourceSize"), &size)?;
+        let layer = c.CreateContainerVisual()?;
+        layer.StartAnimation(h!("Offset"), &self.expr(h!("Vector3(g.px - g.w * g.ax, g.py - g.h * g.ay, 0)"))?)?;
+        let center = self.expr(h!("Vector2(g.w * 0.5, g.h * 0.5)"))?;
+        for (inset, zoom) in [(0., 1.46), (2., 1.17), (5., 1.05), (9., 1.)] {
+            let strip = c.CreateSpriteVisual()?;
+            strip.StartAnimation(h!("Size"), &size)?;
+            if zoom == 1. {
+                strip.SetBrush(&self.backdrop.Brush()?)?;
+            } else {
+                let texture = c.CreateSurfaceBrushWithSurface(&sample)?;
+                texture.SetStretch(CompositionStretch::Fill)?;
+                texture.StartAnimation(h!("CenterPoint"), &center)?;
+                texture.SetScale(Vector2 { X: zoom, Y: zoom })?;
+                strip.SetBrush(&texture)?;
+            }
+            if inset > 0. {
+                let d = inset * scale;
+                let geo = c.CreateRoundedRectangleGeometry()?;
+                geo.SetOffset(Vector2 { X: d, Y: d })?;
+                geo.StartAnimation(h!("Size"), &self.expr(&HSTRING::from(format!("Vector2(Max(g.w - {0}, 0), Max(g.h - {0}, 0))", 2. * d)))?)?;
+                geo.StartAnimation(h!("CornerRadius"), &self.expr(&HSTRING::from(format!("Vector2(Max(g.r - {d}, 0), Max(g.r - {d}, 0))")))?)?;
+                strip.SetClip(&c.CreateGeometricClipWithGeometry(&geo)?)?;
+            }
+            layer.Children()?.InsertAtTop(&strip)?;
+        }
+        layer.SetOpacity(amount * 0.78)?;
+        self.tint.Parent()?.Children()?.InsertBelow(&layer, &self.tint)?;
+        self.lens.replace(Some(layer));
+        Ok(())
     }
 
     pub fn edge_glow(&self, percent: u8) -> Result<()> {

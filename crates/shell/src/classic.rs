@@ -138,7 +138,7 @@ impl Menu {
         let size = (width, height);
         let alpha = menu_alpha(st.cfg.look.menu_opacity);
         let look = &st.cfg.look;
-        let finish = look.menu_liquid.then_some(Finish { radius: r, refraction: look.menu_refraction, border: look.menu_border });
+        let finish = look.menu_liquid.then_some(Finish { radius: r, refraction: look.menu_refraction, border: look.menu_border, dark: st.pal.dark, opacity: look.menu_opacity });
         let reuse = spare.iter().position(|v| v.scale == scale && v.size == size && v.finish == finish)
             .or_else(|| spare.iter().position(|v| v.scale == scale && v.finish.is_none() && finish.is_none()));
         let mut plate = if let Some(i) = reuse {
@@ -170,7 +170,7 @@ impl Menu {
             glass.show()?;
             target.SetRoot(&glass.root)?;
             if let Some(style) = finish {
-                let _ = style.decorate(gfx, &glass, size, pad as f32, scale);
+                let _ = style.decorate(&glass, scale);
             }
             Plate { glass, _target: target, host, size, scale, finish, hover: None }
         };
@@ -229,6 +229,7 @@ fn apply(menu: isize, thread: u32, bounds: RECT, r: i32, alpha: u8, rx: Receiver
         }
         let mut old = None;
         let mut clipped = false;
+        // A color key would turn menu backgrounds into click-through holes.
         if SetLayeredWindowAttributes(h, COLORREF(0), alpha, LWA_ALPHA).is_ok() {
             let saved = CreateRectRgn(0, 0, 0, 0);
             if !saved.is_invalid() {
@@ -286,8 +287,8 @@ mod tests {
         let gfx = Gfx::new()?;
         let glass = Glass::new(&gfx, (320., 440.))?;
         glass.refract(6.)?;
-        let f = Finish { radius: 6, refraction: 85, border: 55 };
-        f.decorate(&gfx, &glass, (320, 440), 20., 1.)?;
+        let f = Finish { radius: 6, refraction: 85, border: 55, dark: true, opacity: 65 };
+        f.decorate(&glass, 1.)?;
         let (hover, _) = Hover::new(&gfx, &glass, (320, 440), 20., 1., true)?;
         drop(hover);
         Ok(())

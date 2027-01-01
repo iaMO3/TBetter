@@ -35,7 +35,7 @@ fn wrong(m: impl std::fmt::Display) -> Error {
 const START: &str = r"Software\Smooth\SignIn";
 pub fn early_task() -> Option<String> {
     util::reg_text(HKEY_CURRENT_USER, START, "Task").filter(|name| {
-        name.strip_prefix("Smooth Enhanced - S-1-").is_some_and(|id| {
+        name.strip_prefix("TBetter - S-1-").or_else(|| name.strip_prefix("Smooth Enhanced - S-1-")).is_some_and(|id| {
             !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit() || b == b'-')
         })
     })
@@ -93,11 +93,16 @@ fn set_startup(on: bool, path: &Path) -> Done {
 fn folder(var: &str, rest: &str) -> PathBuf {
     PathBuf::from(std::env::var_os(var).unwrap_or_default()).join(rest)
 }
+// Existing sign-in tasks, pins and updater rollbacks reference the original path.
+fn install_path() -> PathBuf {
+    let legacy = folder("LOCALAPPDATA", r"Programs\Smooth\smooth.exe");
+    if legacy.is_file() { legacy } else { folder("LOCALAPPDATA", r"Programs\TBetter\TBetter.exe") }
+}
 fn home() -> PathBuf {
-    folder("LOCALAPPDATA", r"Programs\Smooth")
+    install_path().parent().unwrap().to_path_buf()
 }
 fn shortcut() -> PathBuf {
-    folder("APPDATA", r"Microsoft\Windows\Start Menu\Programs\Smooth Enhanced.lnk")
+    folder("APPDATA", r"Microsoft\Windows\Start Menu\Programs\TBetter.lnk")
 }
 
 /// Ask the running copy to leave, and wait until its file is free.
@@ -109,7 +114,7 @@ fn stop(file: &Path) -> Done {
         }
         std::thread::sleep(Duration::from_millis(100));
     }
-    Err(wrong(tr("Smooth is still running").replace("Smooth", smooth_core::APP)))
+    Err(wrong(tr("TBetter is still running").replace("Smooth", smooth_core::APP)))
 }
 
 /// Use the installed battery monitor when present. Otherwise install the verified
@@ -146,15 +151,15 @@ fn install_battery() -> Done {
 pub fn setup(confirm: bool) -> Done {
     use smooth_core::config::{Config, Hide, Island, MotionSpeed, MotionStyle};
     if confirm {
-        let message = w!("Install Smooth Enhanced and BatteryHub for this Windows account?\n\nSmooth Enhanced will replace the Windows taskbar. BatteryHub supplies wireless device readings. Both start at sign-in. Existing Wireless Battery installations are kept.\n\nMove the pointer to the bottom edge to reveal the dock. You can remove the apps in Settings > Apps > Installed apps.");
-        if unsafe { MessageBoxW(None, message, w!("Smooth Enhanced Setup"), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_SETFOREGROUND) } != IDYES {
+        let message = w!("Install TBetter and BatteryHub for this Windows account?\n\nTBetter will replace the Windows taskbar. BatteryHub supplies wireless device readings. Both start at sign-in. Existing Wireless Battery installations are kept.\n\nMove the pointer to the bottom edge to reveal the dock. You can remove the apps in Settings > Apps > Installed apps.");
+        if unsafe { MessageBoxW(None, message, w!("TBetter Setup"), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_SETFOREGROUND) } != IDYES {
             return Ok(());
         }
         install_battery()?;
     }
     if let Some(pid) = call(Call::Quit) {
         if !crate::guard::ended(pid, Duration::from_secs(10)) {
-            return Err(wrong(tr("Smooth is still running").replace("Smooth", smooth_core::APP)));
+            return Err(wrong(tr("TBetter is still running").replace("Smooth", smooth_core::APP)));
         }
     }
     let config = util::data_dir().join("config.toml");
@@ -173,12 +178,12 @@ pub fn setup(confirm: bool) -> Done {
     cfg.bar.reserve_portrait = false;
     cfg.save(&config).map_err(wrong)?;
     install()?;
-    set_startup(true, &home().join("smooth.exe"))
+    set_startup(true, &install_path())
 }
 
 /// Whether this is the installed copy, and not one that runs from where it was downloaded to.
 pub fn installed() -> bool {
-    exe() == home().join("smooth.exe")
+    exe() == install_path()
 }
 /// Install from inside the running program. A second process does it, as this one has to leave for the installed copy.
 pub fn begin() -> Done {
@@ -188,7 +193,7 @@ pub fn begin() -> Done {
 pub fn install() -> Done {
     // Shortcuts are written by a COM object.
     unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()? };
-    let (from, to) = (exe(), home().join("smooth.exe"));
+    let (from, to) = (exe(), install_path());
     if from != to {
         stop(&to)?;
         std::fs::create_dir_all(home()).map_err(wrong)?;
@@ -196,6 +201,10 @@ pub fn install() -> Done {
     }
     let path = to.to_string_lossy();
     apps::write_link(&shortcut(), &path, "", tr("A shell for Windows 11"))?;
+    let old = shortcut().with_file_name("Smooth Enhanced.lnk");
+    if apps::link_target(&old.to_string_lossy()).is_some_and(|target| target.eq_ignore_ascii_case(&path)) {
+        let _ = std::fs::remove_file(old);
+    }
     let size = to.metadata().map(|m| m.len() / 1024).unwrap_or(0) as u32;
     for (k, v) in [
         ("DisplayName", APP),
@@ -224,11 +233,12 @@ pub fn install() -> Done {
 
 /// After an update: *Installed apps* in Windows should show the version that is there now.
 pub fn refresh() {
-    let to = home().join("smooth.exe");
+    let to = install_path();
     if exe() != to || util::reg_text(HKEY_CURRENT_USER, REMOVE, "DisplayVersion").is_none() {
         return;
     }
     let size = to.metadata().map(|m| m.len() / 1024).unwrap_or(0) as u32;
+    let _ = util::reg_set_text(HKEY_CURRENT_USER, REMOVE, "DisplayName", APP);
     let _ = util::reg_set_text(HKEY_CURRENT_USER, REMOVE, "DisplayVersion", env!("CARGO_PKG_VERSION"));
     let _ = util::reg_set_u32(HKEY_CURRENT_USER, REMOVE, "EstimatedSize", size);
 }
@@ -236,10 +246,10 @@ pub fn refresh() {
 /// Undo all of it. Settings and lists are deleted only when the user says so.
 pub fn uninstall() -> Done {
     let ask = |text: &str, kind| unsafe { MessageBoxW(None, &HSTRING::from(text), &HSTRING::from(APP), kind | MB_SETFOREGROUND) };
-    if ask(&tr("Remove Smooth from this computer?").replace("Smooth", smooth_core::APP), MB_YESNO | MB_ICONQUESTION) != IDYES {
+    if ask(&tr("Remove TBetter from this computer?").replace("Smooth", smooth_core::APP), MB_YESNO | MB_ICONQUESTION) != IDYES {
         return Ok(());
     }
-    let to = home().join("smooth.exe");
+    let to = install_path();
     call(Call::Quit);
     std::thread::sleep(Duration::from_millis(1500));
     taskbar::restore();
@@ -260,7 +270,7 @@ pub fn uninstall() -> Done {
     } else if ours {
         smooth_core::store::forget(&util::data_dir());
     }
-    ask(&tr("Smooth has been removed.").replace("Smooth", smooth_core::APP), MB_OK | MB_ICONINFORMATION);
+    ask(&tr("TBetter has been removed.").replace("Smooth", smooth_core::APP), MB_OK | MB_ICONINFORMATION);
     if exe() == to {
         // A running program cannot delete itself, so a command does it a moment later:
         // this one file, and its folder if nothing else is in it.
@@ -278,7 +288,7 @@ pub fn failed(e: &Error) {
         return eprintln!("{e}");
     }
     unsafe {
-        MessageBoxW(None, &HSTRING::from(e.message()), w!("Smooth Enhanced"), MB_OK | MB_ICONERROR);
+        MessageBoxW(None, &HSTRING::from(e.message()), w!("TBetter"), MB_OK | MB_ICONERROR);
     }
 }
 

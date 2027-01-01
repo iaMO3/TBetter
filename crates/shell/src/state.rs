@@ -211,6 +211,7 @@ pub enum Slide {
     MenuRefraction,
     MenuBorder,
     DockGlow,
+    DockRefraction,
     Growth,
     Recent,
     Distance,

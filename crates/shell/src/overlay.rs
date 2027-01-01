@@ -1397,7 +1397,7 @@ impl Overlay {
     pub fn sync_edge(&mut self, st: &State, allowed: bool) {
         let was = self.edge_fill.is_some();
         let on = allowed && st.cfg.general.replace_taskbar && st.bar_on(self.m.id).edge == Edge::Bottom
-            && st.bar_on(self.m.id).hide == Hide::Always;
+            && st.hide_on(self.m.id) != Hide::Never;
         smooth_platform::wins::EdgeFill::sync(&mut self.edge_fill, self.input, &self.m, on);
         if was != self.edge_fill.is_some() { self.mask(st); }
     }

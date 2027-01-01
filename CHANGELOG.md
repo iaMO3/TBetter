@@ -1,4 +1,20 @@
-# Enhanced releases
+# TBetter releases
+
+## TBetter 0.7.14
+
+### TBetter for Windows 11
+
+Smooth Enhanced is now **TBetter**. This release adds a live glass finish to the taskbar and updates classic Windows menus with a thinner edge and a darker center.
+
+- In **Settings → Appearance**, use **Taskbar · Color refraction** to change the effect. Set it to zero for the previous taskbar finish. **Dock edge glow** controls the outline separately.
+- Choose **Live**, enable **Glass menus** and **Liquid glass menus**, then set the opacity, corner radius, refraction and border. Windows still handles commands, keyboard selection and submenus.
+- The two-pixel gap below maximized Chromium windows is now covered in **When in the way** mode as well as **Always**.
+
+### Upgrading from Smooth Enhanced
+
+Download [TBetter.exe](https://github.com/iaMO3/TBetter/releases/download/v0.7.14/TBetter.exe) once and verify it against [SHA256SUMS.txt](https://github.com/iaMO3/TBetter/releases/download/v0.7.14/SHA256SUMS.txt). Run `.\TBetter.exe --install` from the download folder in PowerShell. Existing settings, pins and sign-in paths carry over. Older versions checked the previous repository address, so this first upgrade is manual. Future releases are available in **Settings → General → Check for updates**.
+
+This experimental x64 build is unsigned.
 
 ## Smooth Enhanced 0.7.13
 
@@ -124,20 +140,20 @@ See [Benchmarks](BENCHMARKS.md) for test conditions and results.
 - Show Quick settings using cached audio and power data while Windows refreshes devices in the background.
 - Give panels and search temporary memory headroom during interaction. General now offers a 16 MB idle budget alongside the existing 10 MB option.
 - Combine redundant media notifications. Defer some AI usage checks while the bar is hidden.
-- Rebuild workspace, restore and tiling previews with independently sized windows and animated content. [Try them here](https://iamo3.github.io/Smooth-Enhanced/#sets).
+- Rebuild workspace, restore and tiling previews with independently sized windows and animated content. [Try them here](https://iamo3.github.io/TBetter/#sets).
 
 See [Benchmarks](BENCHMARKS.md) for measurements and limitations.
 
 ## Smooth Enhanced 0.7.0
 
-[Watch the launch film](https://iamo3.github.io/Smooth-Enhanced/assets/launch.mp4) · [Explore the interactive tour](https://iamo3.github.io/Smooth-Enhanced/) · [Read the test notes](https://github.com/iaMO3/Smooth-Enhanced/blob/main/BENCHMARKS.md)
+[Watch the launch film](https://iamo3.github.io/TBetter/assets/launch.mp4) · [Explore the interactive tour](https://iamo3.github.io/TBetter/) · [Read the test notes](https://github.com/iaMO3/TBetter/blob/main/BENCHMARKS.md)
 
 - Open **Desktop tools → Features** to choose tools, show download progress on the dock, enable online lyrics or opt into idle updates.
 - Adjust **Dock edge glow** from 100% to 0% in Appearance. A zero setting removes the outline while keeping the live backdrop.
 - Set a background picture behind the glass, choose individual panel finishes and adjust menu corners and opacity.
 - Browse a month and a selected day together. Add plans with natural dates, find gaps and hear an alert when a reminder is due.
 - Preview plain-text mail over IMAPS. Use quick replies with compatible Android notifications through KDE Connect and qdbus.
-- The optional [Early Start script](https://github.com/iaMO3/Smooth-Enhanced/blob/main/Enable-EarlyStart.ps1) replaces the installed app’s normal Windows startup entry with a per-user sign-in trigger. There is no added delay. Windows controls the order in which applications appear.
+- The optional [Early Start script](https://github.com/iaMO3/TBetter/blob/main/Enable-EarlyStart.ps1) replaces the installed app’s normal Windows startup entry with a per-user sign-in trigger. There is no added delay. Windows controls the order in which applications appear.
 
 ## Smooth Enhanced 0.6.0
 
@@ -151,7 +167,7 @@ Right-click the dock and open **Desktop tools**, or type a tool name in Start. P
 
 **Windows 11 x64 · experimental · unsigned.** Verify the SHA-256 file before use. Run `smooth.exe --try` to preview alongside Windows. Back up existing settings and quit other copies before installing.
 
-[Tour and interactive previews](https://iamo3.github.io/Smooth-Enhanced/) · [Setup, privacy and limitations](https://github.com/iaMO3/Smooth-Enhanced/tree/v0.6.0#desktop-tools)
+[Tour and interactive previews](https://iamo3.github.io/TBetter/) · [Setup, privacy and limitations](https://github.com/iaMO3/TBetter/tree/v0.6.0#desktop-tools)
 
 207 automated tests passed plus a separate compositor test across the connected displays. Mail was checked with simulated data. Live provider authentication, Android actions and Discord hang-up were not exercised.
 
@@ -165,7 +181,7 @@ Right-click the dock and open **Desktop tools**, or type a tool name in Start. P
 
 Download **smooth.exe** for Windows 11 x64. This is an unsigned build. Compare its SHA-256 against **SHA256SUMS.txt**. Try it with `./smooth.exe --try` before using it as your taskbar. Native glass menus require normal mode. Smooth Enhanced shares the original Smooth configuration and installation location.
 
-[Website](https://iamo3.github.io/Smooth-Enhanced/) · [Silent film](https://iamo3.github.io/Smooth-Enhanced/assets/smooth.mp4) · [Measurements](https://github.com/iaMO3/Smooth-Enhanced/blob/main/BENCHMARKS.md)
+[Website](https://iamo3.github.io/TBetter/) · [Silent film](https://iamo3.github.io/TBetter/assets/smooth.mp4) · [Measurements](https://github.com/iaMO3/TBetter/blob/main/BENCHMARKS.md)
 
 Derived from [Smooth](https://github.com/fursonek/smooth) under GPL-3.0-only.
 

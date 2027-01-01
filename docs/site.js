@@ -165,7 +165,7 @@ function play(src,poster,description,loop) {
 }
 for (const link of [$('#watch'),$('.endFilm')]) link.onclick=e=>{
   e.preventDefault()
-  play(link.href,'assets/film.jpg','Introducing Smooth Enhanced',false)
+  play(link.href,'assets/film.jpg','Introducing TBetter',false)
 }
 for (const button of document.querySelectorAll('.expand')) {
   const v=button.previousElementSibling

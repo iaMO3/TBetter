@@ -350,7 +350,7 @@ fn keys_of(p: Page) -> &'static [&'static str] {
             "tools.file_manager",
             "tools.settings",
         ],
-        Page::Look => &["look.dock_glow", "look.classic_menus", "look.menu_radius", "look.menu_opacity", "look.menu_liquid", "look.menu_refraction", "look.menu_border", "look.menu_hover", "look.no_animation",
+        Page::Look => &["look.dock_glow", "look.dock_refraction", "look.classic_menus", "look.menu_radius", "look.menu_opacity", "look.menu_liquid", "look.menu_refraction", "look.menu_border", "look.menu_hover", "look.no_animation",
             "look.theme",
             "look.glass",
             "look.tint",
@@ -552,7 +552,7 @@ fn general(l: &mut List) {
     l.select(tr("Second calendar"), tr("Such as lunar days, below those of the month"), calendar_name(second), widest, Menu::SecondCalendar);
     l.section("Windows");
     if !st.installed {
-        l.button(tr("Install Smooth"), tr("Copies it to your programs and adds it to Start and to Installed apps"), tr("Install"), Act::Install);
+        l.button(tr("Install TBetter"), tr("Copies it to your programs and adds it to Start and to Installed apps"), tr("Install"), Act::Install);
     }
     l.switch(tr("Start with Windows"), "", st.autostart, Act::Autostart(!st.autostart));
     l.toggle(tr("Replace the taskbar"), tr("The Windows taskbar hides while this runs"), cfg.general.replace_taskbar, |c| c.general.replace_taskbar ^= true);
@@ -646,6 +646,13 @@ fn look(l: &mut List) {
         let r = rect(q.right() - 198., q.cy() - 14., 132., 28.);
         l.ui.slider(r, glow as f32 / 100., None, super::enhanced::Label::Glow.text(), Slide::DockGlow);
         l.ui.right(&format!("{}%", glow), rect(q.right() - 58., q.y, 58., q.h), 12.5, 400, l.ui.c.text);
+    }
+    let refraction = format!("{} · {}", tr("Taskbar"), tr("Color refraction"));
+    if let Some(q) = l.row(&refraction, "", 220.) {
+        let r = rect(q.right() - 198., q.cy() - 14., 132., 28.);
+        let level = cfg.look.dock_refraction;
+        l.ui.slider(r, level as f32 / 100., None, &refraction, Slide::DockRefraction);
+        l.ui.right(&format!("{}%", level), rect(q.right() - 58., q.y, 58., q.h), 12.5, 400, l.ui.c.text);
     }
     l.toggle(super::enhanced::Label::GlassMenus.text(), super::enhanced::Label::MenuHelp.text(), cfg.look.classic_menus, |c| c.look.classic_menus ^= true);
     if cfg.look.classic_menus {
@@ -1434,9 +1441,9 @@ fn asked(o: Outcome, who: Who) -> String {
         Outcome::Missing if who == Who::Claude => tr("Claude Code was not found on this computer"),
         Outcome::Missing => tr("Codex was not found on this computer"),
         Outcome::Old => tr("Your Claude Code is too old for this. Please update it"),
-        Outcome::Silent => return tr("{} did not answer. Smooth will try again").replace("{}", if who == Who::Claude { "Claude Code" } else { "Codex" }),
+        Outcome::Silent => return tr("{} did not answer. TBetter will try again").replace("{}", if who == Who::Claude { "Claude Code" } else { "Codex" }),
         Outcome::Nothing => tr("It named no limits. Is it up to date and signed in with a plan?"),
-        Outcome::Spent => tr("Stopped until Smooth restarts, as asking was not free"),
+        Outcome::Spent => tr("Stopped until TBetter restarts, as asking was not free"),
     }
     .into()
 }
@@ -1699,7 +1706,7 @@ fn privacy(l: &mut List) {
     let cfg = &st.cfg;
     l.section(tr("What stays here"));
     l.note(tr("There is no account and no tracking. Notes, clipboard and screen time live in one folder on this PC and are never sent anywhere."));
-    l.note(tr("Login codes are forgotten when Smooth closes, unless you pin one. Notifications are only read while the home panel, the pill or login codes need them."));
+    l.note(tr("Login codes are forgotten when TBetter closes, unless you pin one. Notifications are only read while the home panel, the pill or login codes need them."));
     l.toggle(tr("Remember what I copy"), tr("Passwords from password managers are always skipped"), cfg.feeds.clipboard, |c| c.feeds.clipboard ^= true);
     if cfg.feeds.clipboard {
         l.toggle(tr("Leave out keys and tokens"), tr("Text that looks like an access key or a private key is not remembered"), cfg.feeds.skip_secrets, |c| c.feeds.skip_secrets ^= true);
@@ -1732,7 +1739,7 @@ fn update_row(l: &mut List) {
         (Stage::Failed(e), Some(_)) => l.button(&title, e, tr("Try again"), Act::Open(What::Update)),
         (Stage::Failed(e), None) => l.button(&title, e, tr("Try again"), Act::LookForUpdate),
         (Stage::Rest, Some(r)) => {
-            let sub = tr("Smooth {} is here").replace("Smooth", smooth_core::APP).replace("{}", &r.version.to_string());
+            let sub = tr("TBetter {} is here").replace("Smooth", smooth_core::APP).replace("{}", &r.version.to_string());
             l.button(&title, &sub, tr("Update now"), Act::Update);
         }
         (Stage::Rest, None) => {

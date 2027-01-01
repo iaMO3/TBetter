@@ -172,7 +172,7 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
             if !t.enabled(st) {continue}
             let title=t.name();
             if title.to_ascii_lowercase().contains(&needle) {
-                v.push(hit(title, "Smooth Enhanced", IconRef::Glyph(g::APPS), "Tool", Act::Open(What::Desk(t)), 720));
+                v.push(hit(title, "TBetter", IconRef::Glyph(g::APPS), "Tool", Act::Open(What::Desk(t)), 720));
             }
         }
     }

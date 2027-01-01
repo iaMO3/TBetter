@@ -75,7 +75,7 @@ fn network_answers() {
 fn releases() {
     feed(
         &[
-            r##"{"tag_name":"v0.3.0","html_url":"https://github.com/iaMO3/Smooth-Enhanced/releases/tag/v0.3.0","body":"Hi\n## New\n- **a** [b](c) `d`\n  e","assets":[{"name":"smooth.exe","size":3000000,"digest":"sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","url":"https://api.github.com/repos/iaMO3/Smooth-Enhanced/releases/assets/1","browser_download_url":"https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.3.0/smooth.exe"}]}"##,
+            r##"{"tag_name":"v0.3.0","html_url":"https://github.com/iaMO3/TBetter/releases/tag/v0.3.0","body":"Hi\n## New\n- **a** [b](c) `d`\n  e","assets":[{"name":"TBetter.exe","size":3000000,"digest":"sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","url":"https://api.github.com/repos/iaMO3/TBetter/releases/assets/1","browser_download_url":"https://github.com/iaMO3/TBetter/releases/download/v0.3.0/TBetter.exe"}]}"##,
         ],
         |t| drop(release::read(t)),
     );

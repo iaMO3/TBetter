@@ -1,4 +1,28 @@
-# Smooth Enhanced benchmarks
+# TBetter benchmarks
+
+## TBetter 0.7.14 · Three displays on Windows 11 x64
+
+Live glass, the prayer widget and liquid menus were enabled. The taskbar refraction setting was 85%. The three displays ran at 1920 × 1080, 1680 × 1050 and 900 × 1600.
+
+### Idle
+
+The shell and recovery process used 109.375 ms of CPU time over 105.6 seconds on 16 logical processors. That averages **0.0065% of machine CPU**. The combined working set averaged **10.23 MiB** and peaked at **11.40 MiB** across 101 samples. Average private commit was 39.66 MiB. Playback was paused, all three bars were hidden and no menus were open.
+
+These are observations from one PC. Opening panels can temporarily increase memory usage. The idle memory setting applies to the working set. Private commit and graphics memory are separate.
+
+### Search and motion
+
+After one warm-up per display, 24 searches completed without a timeout. The timer ran from the first keystroke until the expanded results pane accepted input. It excludes background file results and physical display latency.
+
+| Display | Searches | Mean first key | Median first key |
+|---|---:|---:|---:|
+| Main, 1920 × 1080 | 8 | 2.83 ms | 2.91 ms |
+| Left, 1680 × 1050 | 8 | 2.76 ms | 2.74 ms |
+| Portrait, 900 × 1600 | 8 | 2.37 ms | 2.41 ms |
+| Combined | 24 | 2.65 ms | 2.60 ms |
+
+The DWM animation test passed on each display. A separate screen sampling pass detected movement in nine Start panel openings. Those samples do not measure every presented frame.
+
 
 ## 0.7.7 · Three displays on Windows 11 x64
 

@@ -248,7 +248,7 @@ body:has(dialog[open]){overflow:hidden}
 @media (prefers-reduced-motion:reduce){.mini,.arrived,.smooth *{animation:none;transition:none}}
 
 
-/* Smooth Enhanced • midnight */
+/* TBetter • midnight */
 :root{--paper:#050509;--ink:#f9fafb;--line:#ffffff25;--sub:#a5a6b6;--pad:max(5vw,(100vw - 1220px)/2);--gap:clamp(70px,8vw,155px);--radius:clamp(18px,2vw,38px);color-scheme:dark;scroll-padding-top:64px}
 body{background:#050509;color:#f8f9ff}
 header,footer{padding:23px var(--pad);font-size:14px;color:#d9dae4}

@@ -67,7 +67,7 @@ fn main() {
     let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     smooth_core::i18n::set_language(util::system_look().language);
     let setup = first.is_empty() && std::env::current_exe().ok()
-        .is_some_and(|p| util::file_stem(&p.to_string_lossy()).eq_ignore_ascii_case("Smooth-Setup"));
+        .is_some_and(|p| ["Smooth-Setup", "TBetter-Setup"].iter().any(|name| util::file_stem(&p.to_string_lossy()).eq_ignore_ascii_case(name)));
     if setup {
         end(install::setup(true));
         return;

@@ -635,7 +635,7 @@ pub fn behind_desktop() -> Vec<isize> {
 }
 
 /// A maximized Chromium window can leave two non-client rows for Explorer's
-/// auto-hide handle. DWM can extend the last client row onto those rows without
+/// auto-hide handle. DWM can copy the last two client rows at 1:1 without
 /// a bitmap, screen capture, timer, or another window.
 pub struct EdgeFill {
     source: isize,
@@ -650,7 +650,7 @@ impl Drop for EdgeFill {
 fn edge_rows(client: (i32, i32, i32, i32), screen: (i32, i32, i32, i32)) -> Option<(RECT, RECT)> {
     let (x,y,w,h) = screen;
     if h < 4 || client != (x,y,w,h-2) { return None; }
-    Some((RECT { left: 0, top: h-3, right: w, bottom: h-2 },
+    Some((RECT { left: 0, top: h-4, right: w, bottom: h-2 },
           RECT { left: 0, top: h-2, right: w, bottom: h }))
 }
 
@@ -659,7 +659,7 @@ fn edge_fill_only_matches_two_missing_rows() {
     for (x,y,w,h) in [(0,0,1920,1080), (-1680,0,1680,1050), (1920,-292,900,1600)] {
         let screen = (x,y,w,h);
         let (src,dst) = edge_rows((x,y,w,h-2), screen).unwrap();
-        assert_eq!((src.bottom, dst.top, dst.bottom), (h-2,h-2,h));
+        assert_eq!((src.top, src.bottom, dst.top, dst.bottom), (h-4,h-2,h-2,h));
         for other in [screen,(x,y,w,h-1),(x,y,w,h-40),(x,y,w/2,h-2),(x+1,y,w,h-2)] {
             assert!(edge_rows(other, screen).is_none());
         }

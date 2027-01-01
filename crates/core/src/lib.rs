@@ -48,6 +48,6 @@ pub mod wheel;
 pub use smooth_shapes::{color, geom, rect, Rect};
 
 /// The one place the product name lives.
-pub const APP: &str = "Smooth Enhanced";
+pub const APP: &str = "TBetter";
 /// Stable storage and startup key across branding changes.
 pub const APP_ID: &str = "Smooth";

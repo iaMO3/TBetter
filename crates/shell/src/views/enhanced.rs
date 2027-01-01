@@ -1,4 +1,4 @@
-//! Labels for controls specific to Smooth Enhanced. The upstream catalog remains
+//! Labels for controls specific to TBetter. The upstream catalog remains
 //! the source of translations for shared controls, including the update prompts.
 use smooth_core::i18n::{find, language_code};
 
@@ -71,7 +71,7 @@ labels! {
     CheckUpdates => "Check for updates", "التحقق من وجود تحديثات", "بررسی به‌روزرسانی‌ها";
     TrayArrow => "Tray arrow", "سهم علبة النظام", "پیکان سینی سیستم";
     InlineHelp => "Turn off to open All apps in a separate list", "عطّل الخيار لفتح كل التطبيقات في قائمة منفصلة", "برای باز کردن همهٔ برنامه‌ها در فهرستی جداگانه، این گزینه را خاموش کنید";
-    CursorHelp => "Use Smooth Enhanced pointers across the desktop", "استخدم مؤشرات Smooth Enhanced على سطح المكتب بأكمله", "استفاده از نشانگرهای Smooth Enhanced در سراسر دسکتاپ";
+    CursorHelp => "Use TBetter pointers across the desktop", "استخدم مؤشرات TBetter على سطح المكتب بأكمله", "استفاده از نشانگرهای TBetter در سراسر دسکتاپ";
     MenuHelp => "Use live glass for classic Windows menus and submenus", "استخدم الزجاج الحي لقوائم Windows الكلاسيكية وقوائمها الفرعية", "استفاده از شیشهٔ زنده برای منوها و زیرمنوهای کلاسیک ویندوز";
     Weekday => "Weekday", "يوم الأسبوع", "روز هفته";
 }

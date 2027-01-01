@@ -1032,6 +1032,7 @@ impl App {
                 self.dirty |= topic::VIEW;
             }
             Slide::Tint => self.set(|c| c.look.tint = 0.3 + 0.65 * v),
+            Slide::DockRefraction => self.set(|c| c.look.dock_refraction = (v * 100.).round() as u8),
             Slide::DockGlow => self.set(|c| c.look.dock_glow = (v * 100.).round() as u8),
             Slide::MenuRefraction => self.set(|c| c.look.menu_refraction = (v * 100.).round() as u8),
             Slide::MenuBorder => self.set(|c| c.look.menu_border = (v * 100.).round() as u8),
