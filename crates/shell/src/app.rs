@@ -150,6 +150,7 @@ pub enum Tick {
     SearchRest,
     Towns,
     PrayerTowns,
+    PrayerClockChanged,
     Rescan,
     /// Switch night light, once the clicks have stopped.
     Night,
@@ -1384,6 +1385,10 @@ impl App {
                 }
             }
             Tick::PrayerTowns => self.prayer_search(),
+            Tick::PrayerClockChanged => {
+                self.reset_prayers();
+                self.after(Tick::Minute, 0);
+            }
             Tick::Towns => {
                 let q = self.st.draft(Field::Town).trim().to_string();
                 if q.chars().count() >= 2 {
@@ -1602,6 +1607,9 @@ impl App {
             }
             Ev::Display => self.after(Tick::Display, 400),
             Ev::Plugged => self.after(Tick::Drives, 500),
+            // Windows broadcasts to every top-level window. Rebuild the
+            // timetable once, even when there are several monitors.
+            Ev::TimeChanged => self.later(Tick::PrayerClockChanged, 100),
             Ev::Resumed => {
                 self.after(Tick::Display, 800);
                 self.after(Tick::Minute, 0);

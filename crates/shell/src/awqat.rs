@@ -19,16 +19,31 @@ use windows::Win32::Globalization::*;
 
 pub const NAME: &str = "Prayer times";
 
-/// ICU in Windows supplies the IANA zone rules. All handles stay on the
-/// schedule worker, never in the render state.
-struct Zone(*mut *mut c_void);
+/// The Windows clock and the bundled ICU calendar can receive time-zone
+/// updates at different times. Match by zone identity, never by today's offset.
+enum Zone {
+    Local,
+    Iana(*mut *mut c_void),
+}
 impl Drop for Zone {
     fn drop(&mut self) {
-        unsafe { ucal_close(self.0) }
+        if let Self::Iana(cal) = self {
+            unsafe { ucal_close(*cal) }
+        }
     }
 }
 impl Zone {
     fn open(zone: &str) -> Option<Self> {
+        use windows::Win32::System::Time::{GetDynamicTimeZoneInformation, DYNAMIC_TIME_ZONE_INFORMATION};
+        let mut local = DYNAMIC_TIME_ZONE_INFORMATION::default();
+        let key = if unsafe { GetDynamicTimeZoneInformation(&mut local) } == u32::MAX {
+            &[][..]
+        } else {
+            local.TimeZoneKeyName.split(|&ch| ch == 0).next().unwrap_or_default()
+        };
+        Self::with_local_key(zone, key)
+    }
+    fn with_local_key(zone: &str, key: &[u16]) -> Option<Self> {
         let id = zone.encode_utf16().collect::<Vec<_>>();
         if id.is_empty() || id.len() > 100 {
             return None;
@@ -41,19 +56,31 @@ impl Zone {
             if status.0 > 0 || known == 0 {
                 return None;
             }
+            if !key.is_empty() {
+                let mut win = [0u16; 128];
+                let mut mapping = U_ZERO_ERROR;
+                let n = ucal_getWindowsTimeZoneID(id.as_ptr(), id.len() as i32, win.as_mut_ptr(), win.len() as i32, &mut mapping);
+                if mapping.0 <= 0 && n > 0 && win.get(..n as usize) == Some(key) {
+                    return Some(Self::Local);
+                }
+            }
             let cal = ucal_open(id.as_ptr(), id.len() as i32, windows::core::s!("en_US"), UCAL_GREGORIAN, &mut status);
             if cal.is_null() {
                 return None;
             }
-            let result = Self(cal);
+            let result = Self::Iana(cal);
             (status.0 <= 0).then_some(result)
         }
     }
     fn offset(&self, utc: i64) -> Option<i64> {
+        let Self::Iana(cal) = self else {
+            // Convert each instant independently, including on a clock-change day.
+            return Some(util::to_local(utc) - utc);
+        };
         let mut status = U_ZERO_ERROR;
         unsafe {
-            ucal_setMillis(self.0, utc as f64 * 1000., &mut status);
-            let offset = ucal_get(self.0.cast(), UCAL_ZONE_OFFSET, &mut status) + ucal_get(self.0.cast(), UCAL_DST_OFFSET, &mut status);
+            ucal_setMillis(*cal, utc as f64 * 1000., &mut status);
+            let offset = ucal_get(cal.cast(), UCAL_ZONE_OFFSET, &mut status) + ucal_get(cal.cast(), UCAL_DST_OFFSET, &mut status);
             (status.0 <= 0).then_some(offset as i64 / 1000)
         }
     }
@@ -506,12 +533,42 @@ mod tests {
             ("Australia/Sydney", 660),
             ("Pacific/Kiritimati", 840),
         ] {
-            assert_eq!(Zone::open(id).unwrap().offset(now), Some(off * 60), "{id}");
+            assert_eq!(Zone::with_local_key(id, &[]).unwrap().offset(now), Some(off * 60), "{id}");
         }
-        let london = Zone::open("Europe/London").unwrap();
+        let london = Zone::with_local_key("Europe/London", &[]).unwrap();
         let start = Date::new(2026, 3, 29);
         assert_eq!(london.midnight(start.add(1)).unwrap() - london.midnight(start).unwrap(), 23 * 3600);
         assert!(Zone::open("Invalid/Town").is_none());
+    }
+    #[test]
+    fn local_prayer_zone_uses_windows_rules_only_for_matching_cities() {
+        let key = "Morocco Standard Time".encode_utf16().collect::<Vec<_>>();
+        let home = Zone::with_local_key("Africa/Casablanca", &key).unwrap();
+        assert!(matches!(home, Zone::Local));
+        for month in [1, 2, 7] {
+            let at = Date::new(2027, month, 15).at(720);
+            assert_eq!(home.offset(at), Some(util::to_local(at) - at));
+        }
+        // Winter offsets can coincide. London must still use its own summer rules.
+        let london = Zone::with_local_key("Europe/London", &key).unwrap();
+        assert!(matches!(london, Zone::Iana(_)));
+        assert_eq!(london.offset(Date::new(2027, 7, 15).at(720)), Some(3600));
+        assert!(matches!(Zone::with_local_key("Africa/Casablanca", &[]), Some(Zone::Iana(_))));
+    }
+    #[test]
+    fn casablanca_prayer_labels_and_alerts_share_the_same_instants() {
+        let cfg = Settings { site: Site::coordinates("33.57,-7.59,Africa/Casablanca").unwrap(), method: prayer::Method::Morocco, ..Default::default() };
+        let now = Date::new(2027, 1, 1).at(720);
+        let zone = Zone::open(&cfg.site.zone).unwrap();
+        let t = Table::build(&cfg, now).unwrap();
+        let today = t.days[1];
+        assert_eq!(today.schedule.date, Date::of(now + zone.offset(now).unwrap()));
+        assert_eq!(today.schedule.utc, prayer::calculate(&cfg, today.schedule.date, 0).utc);
+        for (i, utc) in today.schedule.utc.into_iter().enumerate() {
+            let utc = utc.unwrap();
+            assert_eq!(today.local[i], Some(minutes(utc + zone.offset(utc).unwrap())));
+            assert_eq!(t.next(utc - 1, true), Some((1, i, utc)));
+        }
     }
     #[test]
     fn date_rollover_and_next() {

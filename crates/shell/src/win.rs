@@ -68,6 +68,7 @@ pub enum Ev {
     Shell(u32, isize),
     Clipboard((i32, i32)),
     Settings(u32),
+    TimeChanged,
     Display,
     /// A drive was plugged in or pulled out.
     Plugged,
@@ -347,6 +348,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 let pos = GetMessagePos();
                 push(Ev::Clipboard((pos as i16 as i32, (pos >> 16) as i16 as i32)));
             }
+            WM_TIMECHANGE => push(Ev::TimeChanged),
             WM_SETTINGCHANGE => {
                 LINES.set(None);
                 push(Ev::Settings(w.0 as u32));

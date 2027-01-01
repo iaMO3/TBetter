@@ -1,7 +1,7 @@
 <p align="center"><a href="https://iamo3.github.io/Smooth-Enhanced/"><img src="docs/assets/overview.jpg" width="100%" alt="Smooth Enhanced. A floating glass dock with media, apps and quick settings on Windows 11."></a></p>
 
 <p align="center">
-  <a href="https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.12/smooth.exe"><b>Download for Windows x64</b></a>　·　
+  <a href="https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.13/smooth.exe"><b>Download for Windows x64</b></a>　·　
   <a href="https://iamo3.github.io/Smooth-Enhanced/">Explore the website</a>　·　
   <a href="https://iamo3.github.io/Smooth-Enhanced/assets/launch.mp4">Watch the launch film</a>　·　
   <a href="https://iamo3.github.io/Smooth-Enhanced/#studio">Try the design gallery</a>
@@ -11,9 +11,21 @@
 
 A Windows 11 shell written in Rust. Keep Start, media, quick settings and your running apps on a floating dock, with live glass that follows what’s behind it. Use it across landscape and portrait screens while Windows handles resizing and snapping.
 
-**v0.7.12** is an experimental, unsigned x64 release. This independent fork builds on [Smooth by fursonek and contributors](https://github.com/fursonek/smooth). It shares Smooth’s settings directory and installation path. Back up `%LOCALAPPDATA%\Smooth` and quit any other copy before switching.
+**v0.7.13** is an experimental, unsigned x64 release. This independent fork builds on [Smooth by fursonek and contributors](https://github.com/fursonek/smooth). It shares Smooth’s settings directory and installation path. Back up `%LOCALAPPDATA%\Smooth` and quit any other copy before switching.
 
-## New in 0.7.12
+## New in 0.7.13
+
+### Prayer times hotfix
+
+Fixes an issue that could show prayer times one hour late in Casablanca when Windows and the prayer calendar used different time-zone rules.
+
+- When the selected city shares your Windows time zone, Smooth uses the same clock rules as the taskbar. Cities in other time zones keep their own local schedules.
+- Smooth refreshes the timetable when Windows reports a clock or time-zone change.
+- Your city, calculation method, language and manual adjustments stay as you set them.
+
+If you subtracted 60 minutes to work around this issue, undo only that adjustment in **Settings → Prayer times**. Otherwise, no settings changes are needed.
+
+## Introduced in 0.7.12
 
 ### Liquid glass for classic Windows menus
 
@@ -66,7 +78,7 @@ Open **Settings → Prayer times**. Choose your city and calculation method, the
 |:---:|:---:|:---:|
 | ![Apps grouped in Start](docs/assets/v077/start-folder.png) | ![Bar position and auto-hide controls](docs/assets/v077/settings-bar.png) | ![Screenshot and text history](docs/assets/v077/clips-picture.png) |
 
-[Explore eight app previews](https://iamo3.github.io/Smooth-Enhanced/#new) · [Release notes](https://github.com/iaMO3/Smooth-Enhanced/releases/tag/v0.7.12) · [Installation guide](https://iamo3.github.io/Smooth-Enhanced/guide.html)
+[Explore eight app previews](https://iamo3.github.io/Smooth-Enhanced/#new) · [Release notes](https://github.com/iaMO3/Smooth-Enhanced/releases/tag/v0.7.13) · [Installation guide](https://iamo3.github.io/Smooth-Enhanced/guide.html)
 
 ### Performance on three displays · 0.7.6 and 0.7.7
 
@@ -205,7 +217,7 @@ The gallery offers 61 glass finishes and eight accent presets. Apply a finish gl
 
 ## Try it first
 
-1. Download [smooth.exe](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.12/smooth.exe) and the [SHA-256 checksum](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.12/SHA256SUMS.txt).
+1. Download [smooth.exe](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.13/smooth.exe) and the [SHA-256 checksum](https://github.com/iaMO3/Smooth-Enhanced/releases/download/v0.7.13/SHA256SUMS.txt).
 2. In the download folder, open PowerShell. Compare the hash to the release checksum, then run the preview.
 
 ```powershell

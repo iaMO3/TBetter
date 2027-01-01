@@ -1,5 +1,17 @@
 # Enhanced releases
 
+## Smooth Enhanced 0.7.13
+
+### Prayer times hotfix
+
+Fixes an issue that could show prayer times one hour late in Casablanca when Windows and the prayer calendar used different time-zone rules.
+
+- When the selected city shares your Windows time zone, Smooth uses the same clock rules as the taskbar. Cities in other time zones keep their own local schedules.
+- Smooth refreshes the timetable when Windows reports a clock or time-zone change.
+- Your city, calculation method, language and manual adjustments stay as you set them.
+
+If you subtracted 60 minutes to work around this issue, undo only that adjustment in **Settings → Prayer times**. Otherwise, no settings changes are needed.
+
 ## Smooth Enhanced 0.7.12
 
 ### Liquid glass for classic Windows menus
