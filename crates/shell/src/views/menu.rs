@@ -2,16 +2,16 @@
 use crate::search;
 use crate::state::*;
 use crate::ui::*;
-use smooth_compose::painter::Shared;
-use smooth_core::config::{AtRest, Bar, Calendar, Config, DateShows, Detail, Engine};
-use smooth_core::i18n::tr;
-use smooth_core::jumps;
-use smooth_core::removal::{self, Remove};
-use smooth_core::start::Tile;
-use smooth_core::stash::StashKind;
-use smooth_core::{rect, Rect};
-use smooth_platform::stats::{may_end, Process};
-use smooth_platform::util;
+use tbetter_compose::painter::Shared;
+use tbetter_core::config::{AtRest, Bar, Calendar, Config, DateShows, Detail, Engine};
+use tbetter_core::i18n::tr;
+use tbetter_core::jumps;
+use tbetter_core::removal::{self, Remove};
+use tbetter_core::start::Tile;
+use tbetter_core::stash::StashKind;
+use tbetter_core::{rect, Rect};
+use tbetter_platform::stats::{may_end, Process};
+use tbetter_platform::util;
 
 struct Item {
     glyph: char,
@@ -94,7 +94,7 @@ fn items(st: &State, ctx: Ctx, m: &Menu) -> Vec<Option<Item>> {
             if open {
                 v.push(None);
                 // Explorer is also the desktop.
-                if !id.eq_ignore_ascii_case(smooth_core::tasks::EXPLORER) {
+                if !id.eq_ignore_ascii_case(tbetter_core::tasks::EXPLORER) {
                     v.push(bad(g::STOP, tr("End task"), Act::EndTask(id.clone())));
                 }
                 // Last, where Windows has it.
@@ -136,7 +136,7 @@ fn items(st: &State, ctx: Ctx, m: &Menu) -> Vec<Option<Item>> {
         }
         Menu::Letters => vec![],
         Menu::StartFolder(id) => {
-            vec![i(g::FOLDER, tr("Open folder"), Act::StartTile(smooth_core::start::Tile::Folder(*id))), i(g::EDIT, tr("Rename"), Act::EditFolder(*id)), i(g::APPS, tr("Ungroup"), Act::Ungroup(*id))]
+            vec![i(g::FOLDER, tr("Open folder"), Act::StartTile(tbetter_core::start::Tile::Folder(*id))), i(g::EDIT, tr("Rename"), Act::EditFolder(*id)), i(g::APPS, tr("Ungroup"), Act::Ungroup(*id))]
         }
         Menu::Uninstall(id) => {
             // The question comes first, right under the pointer, so a second click hits nothing.
@@ -170,7 +170,7 @@ fn items(st: &State, ctx: Ctx, m: &Menu) -> Vec<Option<Item>> {
         Menu::Bar => {
             let mut v = vec![];
             if st.update.newer().is_some() {
-                v = vec![i(g::DOWNLOAD, &tr("Update TBetter").replace("Smooth", smooth_core::APP), Act::Open(What::Update)), None];
+                v = vec![i(g::DOWNLOAD, tr("Update TBetter"), Act::Open(What::Update)), None];
             }
             if !super::bar::opens_quick(st) {
                 v.extend([i(g::WIFI[4], tr("Quick settings"), Act::Open(What::Quick(Quick::Main))), None]);
@@ -182,7 +182,7 @@ fn items(st: &State, ctx: Ctx, m: &Menu) -> Vec<Option<Item>> {
                 i(g::ISLANDS, tr("What is on the bar"), Act::Open(What::Settings(Page::Islands))),
                 i(g::CLOCK, tr("Clock and status"), Act::Open(What::Settings(Page::Status))),
                 None,
-                i(g::SPEED, tr("Task Manager"), Act::Url(smooth_platform::util::system("taskmgr.exe"))),
+                i(g::SPEED, tr("Task Manager"), Act::Url(tbetter_platform::util::system("taskmgr.exe"))),
                 i(g::RESTART, tr("Restart Explorer"), Act::RestartExplorer),
                 None,
                 i(g::CLOSE, tr("Quit"), Act::Quit),
@@ -202,7 +202,7 @@ fn items(st: &State, ctx: Ctx, m: &Menu) -> Vec<Option<Item>> {
             }
             v
         }
-        Menu::PrayerMethod => smooth_core::prayer::Method::ALL.iter().map(|&method| {
+        Menu::PrayerMethod => tbetter_core::prayer::Method::ALL.iter().map(|&method| {
             let act = Act::Set(std::rc::Rc::new(move |c: &mut Config| c.prayer.method=method));
             i(if st.cfg.prayer.method==method {g::CHECK}else{NONE},tr(method.title()),act)
         }).collect(),
@@ -213,8 +213,8 @@ fn items(st: &State, ctx: Ctx, m: &Menu) -> Vec<Option<Item>> {
                 let act = Act::Set(std::rc::Rc::new(move |c: &mut Config| c.general.language = chosen.clone()));
                 i(if now == code { g::CHECK } else { NONE }, label, act)
             };
-            let mut v = vec![line(smooth_core::i18n::AUTO, tr("Auto"))];
-            v.extend(smooth_core::i18n::locales().iter().map(|l| line(l.code, l.name())));
+            let mut v = vec![line(tbetter_core::i18n::AUTO, tr("Auto"))];
+            v.extend(tbetter_core::i18n::locales().iter().map(|l| line(l.code, l.name())));
             v
         }
         Menu::Calendar => {
@@ -275,7 +275,7 @@ fn items(st: &State, ctx: Ctx, m: &Menu) -> Vec<Option<Item>> {
         }
         Menu::Date => {
             let line = |d: DateShows| {
-                let act = Act::Set(std::rc::Rc::new(move |c: &mut smooth_core::config::Config| c.status.date = d));
+                let act = Act::Set(std::rc::Rc::new(move |c: &mut tbetter_core::config::Config| c.status.date = d));
                 i(if st.cfg.status.date == d { g::CHECK } else { NONE }, &super::settings::date_name(st, d), act)
             };
             DateShows::ALL.iter().map(|d| line(*d)).collect()

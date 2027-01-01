@@ -1,11 +1,11 @@
-//! A click-through piece of Smooth glass immediately behind a native popup.
+//! A click-through piece of TBetter glass immediately behind a native popup.
 //! Windows owns the menu, its input, text, icons, hover, accessibility and commands.
 mod liquid;
 use liquid::{Finish, Hover};
 use crate::state::State;
-use smooth_compose::{Backdrop, Gfx, Glass, GlassStyle, Shape};
-use smooth_core::rect;
-use smooth_platform::util::{hwnd, id};
+use tbetter_compose::{Backdrop, Gfx, Glass, GlassStyle, Shape};
+use tbetter_core::rect;
+use tbetter_platform::util::{hwnd, id};
 use std::rc::Rc;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::thread::{Builder, JoinHandle};
@@ -255,7 +255,7 @@ fn apply(menu: isize, thread: u32, bounds: RECT, r: i32, alpha: u8, rx: Receiver
                 let _ = rx.recv();
             }
         }
-        // Normally the popup has already been destroyed. If Smooth is switched
+        // Normally the popup has already been destroyed. If TBetter is switched
         // off mid-menu, give Windows back exactly the region we borrowed.
         if same(h, thread) {
             if clipped && SetWindowRgn(h, old, true) != 0 {

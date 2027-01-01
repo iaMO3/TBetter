@@ -3,18 +3,18 @@ resolver = "2"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.7.15"
+version = "0.7.16"
 edition = "2021"
 rust-version = "1.90"
 license = "GPL-3.0-only"
-authors = ["Smooth contributors"]
+authors = ["TBetter contributors"]
 
 [workspace.dependencies]
-smooth-shapes = { path = "crates/shapes" }
-smooth-core = { path = "crates/core" }
-smooth-motion = { path = "crates/motion" }
-smooth-compose = { path = "crates/compose" }
-smooth-platform = { path = "crates/platform" }
+tbetter-shapes = { path = "crates/shapes" }
+tbetter-core = { path = "crates/core" }
+tbetter-motion = { path = "crates/motion" }
+tbetter-compose = { path = "crates/compose" }
+tbetter-platform = { path = "crates/platform" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 toml = "0.9"
@@ -74,8 +74,8 @@ strip = false
 incremental = true
 
 # Keep the first input and view update on the speed-optimized path.
-[profile.release.package.smooth-shell]
+[profile.release.package.tbetter-shell]
 opt-level = 2
 
-[profile.release.package.smooth-core]
+[profile.release.package.tbetter-core]
 opt-level = 2

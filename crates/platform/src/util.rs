@@ -1,5 +1,5 @@
 //! Small helpers shared by the other modules.
-use smooth_core::color::{rgb, Contrast};
+use tbetter_core::color::{rgb, Contrast};
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -54,13 +54,35 @@ pub fn take(p: PWSTR) -> String {
     }
 }
 
-/// `%LOCALAPPDATA%\Smooth`, or `SMOOTH_HOME` for tests and portable use.
+/// `%LOCALAPPDATA%\TBetter`, or `TBETTER_HOME` for tests and portable use.
 pub fn data_dir() -> PathBuf {
-    if let Some(p) = std::env::var_os("SMOOTH_HOME") {
+    if let Some(p) = portable_home() {
         return p.into();
     }
     let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    base.join(smooth_core::APP_ID)
+    // Resolve once so creating a folder cannot switch a running session.
+    static HOME: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    HOME.get_or_init(|| local_home(&base)).clone()
+}
+pub fn portable_home() -> Option<std::ffi::OsString> {
+    std::env::var_os("TBETTER_HOME").or_else(|| std::env::var_os(tbetter_core::legacy::HOME))
+}
+fn local_home(base: &std::path::Path) -> PathBuf {
+    let current = base.join(tbetter_core::APP);
+    let previous = base.join(tbetter_core::legacy::ID);
+    if !current.is_dir() && previous.is_dir() { previous } else { current }
+}
+#[test]
+fn clean_installs_and_existing_settings_use_distinct_roots() {
+    let base = std::env::temp_dir().join(format!("tbetter-paths-{}", std::process::id()));
+    let current = base.join(tbetter_core::APP);
+    let previous = base.join(tbetter_core::legacy::ID);
+    assert_eq!(local_home(&base), current);
+    std::fs::create_dir_all(&previous).unwrap();
+    assert_eq!(local_home(&base), previous);
+    std::fs::create_dir(&current).unwrap();
+    assert_eq!(local_home(&base), current);
+    for dir in [current, previous, base] { std::fs::remove_dir(dir).unwrap(); }
 }
 
 pub fn now() -> i64 {
@@ -231,7 +253,7 @@ pub fn first_day() -> usize {
 }
 
 /// A date the way Windows writes it on its own taskbar, with the changes the user made to that.
-pub fn short_date(d: smooth_core::date::Date) -> String {
+pub fn short_date(d: tbetter_core::date::Date) -> String {
     let day = SYSTEMTIME { wYear: d.y as u16, wMonth: d.m as u16, wDay: d.d as u16, ..Default::default() };
     let mut b = [0u16; 128];
     unsafe { GetDateFormatEx(PCWSTR::null(), DATE_SHORTDATE, Some(&day), PCWSTR::null(), Some(&mut b), PCWSTR::null()) };
@@ -305,7 +327,7 @@ pub fn system_look() -> SystemLook {
             transparency: reg_u32(HKEY_CURRENT_USER, PERSONALIZE, "EnableTransparency") != Some(0),
             animations: anim.as_bool(),
             h24,
-            language: smooth_core::i18n::detect(&ui_language()),
+            language: tbetter_core::i18n::detect(&ui_language()),
             // Kept as 0xaabbggrr.
             accent: reg_u32(HKEY_CURRENT_USER, r"Software\Microsoft\Windows\DWM", "AccentColor").map(|c| c.swap_bytes() >> 8),
         }
@@ -472,7 +494,7 @@ pub fn files() -> String {
     home.filter(|_| taken("Folder") || taken("Directory")).unwrap_or_else(explorer)
 }
 fn by_explorer(command: &str) -> bool {
-    let program = smooth_core::removal::split(command, |p| Path::new(p).is_file()).0.to_lowercase();
+    let program = tbetter_core::removal::split(command, |p| Path::new(p).is_file()).0.to_lowercase();
     program.is_empty() || program.rsplit(['\\', '/']).next() == Some("explorer.exe")
 }
 /// Show a file selected in its folder.
@@ -760,7 +782,7 @@ mod tests {
     }
     #[test]
     fn a_file_that_is_too_long_is_not_read() {
-        let p = std::env::temp_dir().join(format!("smooth-read-{}", std::process::id()));
+        let p = std::env::temp_dir().join(format!("tbetter-read-{}", std::process::id()));
         std::fs::write(&p, "12345").unwrap();
         assert_eq!((super::read_up_to(&p, 5).as_deref(), super::read_up_to(&p, 4)), (Some("12345"), None));
         std::fs::remove_file(&p).unwrap();

@@ -6,18 +6,18 @@ use crate::state::*;
 use crate::surface::{Poke, STEP};
 use crate::views::topic;
 use crate::win;
-use smooth_core::agents::Maker;
-use smooth_core::config::{Island, Several, Tool, Tools};
-use smooth_core::edit::TextBox;
-use smooth_core::i18n::tr;
-use smooth_core::layout::Seat;
-use smooth_core::removal::Remove;
-use smooth_core::start::{StartPins, Tile};
-use smooth_core::stash::StashKind;
-use smooth_core::store::{OwnEvent, Todo};
-use smooth_core::toast::Click;
-use smooth_core::{feeds, quickadd, rect, Rect};
-use smooth_platform::{apps, audio, clipboard, desks, media, net, notify, power, stats, taskbar, tray, util, vault, wallpaper, wins};
+use tbetter_core::agents::Maker;
+use tbetter_core::config::{Island, Several, Tool, Tools};
+use tbetter_core::edit::TextBox;
+use tbetter_core::i18n::tr;
+use tbetter_core::layout::Seat;
+use tbetter_core::removal::Remove;
+use tbetter_core::start::{StartPins, Tile};
+use tbetter_core::stash::StashKind;
+use tbetter_core::store::{OwnEvent, Todo};
+use tbetter_core::toast::Click;
+use tbetter_core::{feeds, quickadd, rect, Rect};
+use tbetter_platform::{apps, audio, clipboard, desks, media, net, notify, power, stats, taskbar, tray, util, vault, wallpaper, wins};
 use std::time::{Duration, Instant};
 use windows::Win32::UI::Input::KeyboardAndMouse::VK_SHIFT;
 
@@ -112,7 +112,7 @@ impl App {
             Act::RefreshKeyboard => self.check_keyboard(),
             Act::CalibrateKeyboard(n) => {
                 self.st.key_est.calibrate(n);
-                let _ = smooth_core::store::save(&crate::app::file("ak820.json"), &self.st.key_est);
+                let _ = tbetter_core::store::save(&crate::app::file("ak820.json"), &self.st.key_est);
                 self.dirty |= topic::TRAY;
                 self.check_keyboard();
             }
@@ -160,10 +160,10 @@ impl App {
                 if self.is_open(&w, at.monitor) && !self.soft {
                     self.close(true)
                 } else {
-                    if w == What::Home && at.slot == Slot::Bar(smooth_core::config::Island::Status) && self.st.cfg.home.notifications {
+                    if w == What::Home && at.slot == Slot::Bar(tbetter_core::config::Island::Status) && self.st.cfg.home.notifications {
                         self.st.tab = Tab::Notes;
                     }
-                    let from = (floats(&self.st, &w) || matches!(w, What::Widget(smooth_core::config::Island::Apps))).then_some(at.from);
+                    let from = (floats(&self.st, &w) || matches!(w, What::Widget(tbetter_core::config::Island::Apps))).then_some(at.from);
                     self.open(w, Some(at.monitor), from)
                 }
             }
@@ -191,7 +191,7 @@ impl App {
             Act::Playing(id) => {
                 let own: Vec<(isize, &str)> = self.st.wins.iter().filter(|w| self.st.owner.get(&w.hwnd) == Some(&id)).map(|w| (w.hwnd, w.title.as_str())).collect();
                 let song = self.st.track.as_ref().map_or("", |t| &t.title);
-                self.bring(&id, smooth_core::tasks::playing(song, &own, self.st.active));
+                self.bring(&id, tbetter_core::tasks::playing(song, &own, self.st.active));
             }
             Act::One(id, w) => self.turn_to(&self.st.icon_of(&id, w), &[w]),
             Act::Windows(id) => self.open(What::Windows(id), Some(at.monitor), Some(at.from)),
@@ -441,14 +441,14 @@ impl App {
                 let session = self.st.agents.iter().flatten().find(|a| a.id == id && a.by != Maker::T3);
                 let shows = self.st.app_by(Maker::OpenCode).filter(|_| session.is_some_and(|a| a.by == Maker::OpenCode));
                 if let Some(app) = shows {
-                    self.act(Act::Url(smooth_platform::opencode::link(&app.name, &id)), at);
+                    self.act(Act::Url(tbetter_platform::opencode::link(&app.name, &id)), at);
                 } else if let Some(a) = session {
                     let (window, title) = (self.st.window(a).map(|w| w.hwnd), a.title.clone());
                     match window {
                         Some(h) => self.act(Act::Window(h), at),
                         None => self.say(tr("Its window was not found"), &title),
                     }
-                } else if let Some(link) = smooth_platform::agents::root().and_then(|r| smooth_platform::agents::link(&r, &id)) {
+                } else if let Some(link) = tbetter_platform::agents::root().and_then(|r| tbetter_platform::agents::link(&r, &id)) {
                     self.act(Act::Url(link), at);
                 }
             }
@@ -891,7 +891,7 @@ impl App {
     }
     /// The window of it that comes first, or a new one.
     pub fn bring_any(&mut self, id: &str) {
-        self.bring(id, smooth_core::tasks::to_show(&self.windows_behind(id), self.st.active));
+        self.bring(id, tbetter_core::tasks::to_show(&self.windows_behind(id), self.st.active));
     }
     /// Bring back a program that runs without a window: a click on its icon in the notification area. If nothing comes of
     /// it, it is started like any other.
@@ -912,7 +912,7 @@ impl App {
         let all = of(&|o| o == id);
         if all.is_empty() {
             // A browser does not say which of its profiles it was.
-            return of(&|o| smooth_core::tasks::is_profile(o, id));
+            return of(&|o| tbetter_core::tasks::is_profile(o, id));
         }
         all
     }
@@ -947,7 +947,7 @@ impl App {
         let (link, name, profile) = (self.link.clone(), self.st.app_name(&id), self.st.profile(&id).cloned());
         util::thread("open", move || {
             let opened =
-                if let Some((program, own)) = profile.map(|p| p.start()) { util::run(&program, &smooth_core::tasks::arguments(&own, &files), false) } else { apps::open_files(&id, &exe, &files) };
+                if let Some((program, own)) = profile.map(|p| p.start()) { util::run(&program, &tbetter_core::tasks::arguments(&own, &files), false) } else { apps::open_files(&id, &exe, &files) };
             if !opened {
                 link.send(crate::jobs::Msg::NotOpened(name));
             }
@@ -1067,7 +1067,7 @@ impl App {
                     (_, m) => {
                         let mut at=day.at(m.unwrap_or(0));
                         if e.title.to_ascii_lowercase().starts_with("alarm") && day==today && at<=util::local_now(){at+=86400;}
-                        if self.panel()==Some(&What::Desk(crate::desk::Tool::Agenda)){self.st.day=smooth_core::date::Date::of(at);self.st.desk.page=0;}
+                        if self.panel()==Some(&What::Desk(crate::desk::Tool::Agenda)){self.st.day=tbetter_core::date::Date::of(at);self.st.desk.page=0;}
                         self.st.own.push(OwnEvent { title: e.title, start: at });
                         self.events_changed();
                         if f == Field::Todo {
@@ -1106,7 +1106,7 @@ impl App {
             }
             Field::Calendar => {
                 let from = text.trim().trim_matches('"').to_string();
-                if let Some(url) = smooth_core::feeds::calendar(&from).or_else(|| smooth_core::feeds::calendar_file(&from)) {
+                if let Some(url) = tbetter_core::feeds::calendar(&from).or_else(|| tbetter_core::feeds::calendar_file(&from)) {
                     clear(self);
                     self.set_field(None);
                     self.set(|c| {
@@ -1164,7 +1164,7 @@ impl App {
     }
 
     /// The colour under the pointer, and the click that takes it.
-    pub fn picked(&mut self, p: Option<(smooth_core::color::Color, i32, i32, bool)>) {
+    pub fn picked(&mut self, p: Option<(tbetter_core::color::Color, i32, i32, bool)>) {
         self.shown.picker = None;
         self.dirty |= topic::VIEW;
         let Some((c, x, y, taken)) = p else { return };

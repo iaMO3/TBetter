@@ -4,15 +4,15 @@ use super::welcome::mark;
 use crate::ask::{Outcome, Who};
 use crate::state::*;
 use crate::ui::*;
-use smooth_core::config::*;
-use smooth_core::date::minutes;
-use smooth_core::i18n::{capital, english, percent, plural, tr, weekday_alone};
-use smooth_core::release::Version;
-use smooth_core::search::mentions;
-use smooth_core::stash::Stash;
-use smooth_core::tasks::Aside;
-use smooth_core::usage::seats;
-use smooth_core::{rect, Rect};
+use tbetter_core::config::*;
+use tbetter_core::date::minutes;
+use tbetter_core::i18n::{capital, english, percent, plural, tr, weekday_alone};
+use tbetter_core::release::Version;
+use tbetter_core::search::mentions;
+use tbetter_core::stash::Stash;
+use tbetter_core::tasks::Aside;
+use tbetter_core::usage::seats;
+use tbetter_core::{rect, Rect};
 use std::rc::Rc;
 
 pub const W: f32 = 880.0;
@@ -50,7 +50,7 @@ pub fn draw(ui: &mut Ui, p: Page) {
     top.cut_left(8.0);
     mark(ui, top.cut_left(22.0).center(20.0, 20.0));
     top.cut_left(10.0);
-    ui.text(smooth_core::APP, top, 15.0, 600, c.text);
+    ui.text(tbetter_core::APP, top, 15.0, 600, c.text);
     nav.cut_top(4.0);
     ui.field(nav.cut_top(34.0), Field::Find, tr("Find a setting"), Some(g::SEARCH), 13.0);
     nav.cut_top(8.0);
@@ -535,8 +535,8 @@ fn general(l: &mut List) {
     let cfg = &st.cfg;
     if l.find.is_none() { update_row(l); }
     l.section(tr("Basics"));
-    let all = smooth_core::i18n::locales();
-    let label = smooth_core::i18n::find(&cfg.general.language).map_or(tr("Auto"), |l| l.name());
+    let all = tbetter_core::i18n::locales();
+    let label = tbetter_core::i18n::find(&cfg.general.language).map_or(tr("Auto"), |l| l.name());
     let widest = all.iter().map(|l| l.name()).chain([tr("Auto")]).map(|n| l.ui.p.measure(n, 13.0, 600)).fold(0.0, f32::max);
     l.select(tr("Language"), "", label, widest, Menu::Language);
     l.field(tr("What to call you"), "", Field::Name, st.user.split(' ').next().unwrap_or(""));
@@ -558,7 +558,7 @@ fn general(l: &mut List) {
     l.toggle(tr("Replace the taskbar"), tr("The Windows taskbar hides while this runs"), cfg.general.replace_taskbar, |c| c.general.replace_taskbar ^= true);
     l.toggle(super::enhanced::Label::LimitMemory.text(), super::enhanced::Label::PagingRisk.text(), cfg.general.limit_ram, |c| c.general.limit_ram ^= true);
     if cfg.general.limit_ram {
-        use smooth_core::config::IdleBudget::*;
+        use tbetter_core::config::IdleBudget::*;
         let budget = cfg.general.idle_budget();
         l.pick(super::enhanced::Label::Budget.text(), super::enhanced::Label::Paging.text(), &[
             ("10 MB", budget == Small, Rc::new(|c| c.general.set_idle_budget(Small))),
@@ -610,10 +610,10 @@ fn look(l: &mut List) {
         if st.look.transparency {
             l.pick(
                 tr("Background"),
-                tr("Live blurs what is behind; wallpaper costs less"),
-                picks!(cfg.look.glass, look.glass; tr("Live") => Glass::Live, tr("Wallpaper") => Glass::Wallpaper, tr("Solid") => Glass::Solid),
+                if cfg.look.glass == Glass::HyperGlass { super::enhanced::Label::Hyper.text() } else { super::enhanced::Label::Material.text() },
+                picks!(cfg.look.glass, look.glass; tr("Live") => Glass::Live, "HyperGlass" => Glass::HyperGlass, tr("Wallpaper") => Glass::Wallpaper, tr("Solid") => Glass::Solid),
             );
-            if cfg.look.glass == Glass::Live && st.saving() {
+            if cfg.look.glass.live() && st.saving() {
                 l.note(tr("Power is being saved, so the glass is made from the wallpaper for now."));
             }
         } else {
@@ -832,7 +832,7 @@ fn has_bar(l: &mut List, key: &str) -> bool {
 }
 fn hiding(l: &mut List, now: Hide, set: impl Fn(Hide) -> Change) {
     let items = [(tr("Never"), Hide::Never), (tr("When in the way"), Hide::Covered), (tr("Always"), Hide::Always)];
-    let title = match smooth_core::i18n::language_code() {
+    let title = match tbetter_core::i18n::language_code() {
         "en" => "Auto-hide taskbar",
         _ => tr("Hide by itself"),
     };
@@ -1189,7 +1189,7 @@ fn apps(l: &mut List) {
     l.toggle(tr("Magnify icons"), "", cfg.bar.magnify, |c| c.bar.magnify ^= true);
     if cfg.bar.magnify {
         let v = (cfg.bar.growth - Bar::GROWTH_MIN) / (Bar::GROWTH_MAX - Bar::GROWTH_MIN);
-        l.amount(tr("How much they grow"), &smooth_core::i18n::percent((cfg.bar.growth * 100.0).round() as u8), v, Slide::Growth);
+        l.amount(tr("How much they grow"), &tbetter_core::i18n::percent((cfg.bar.growth * 100.0).round() as u8), v, Slide::Growth);
     }
     if cfg.look.style == MotionStyle::Springy {
         l.toggle(tr("Let icons hop"), tr("On a click, while an app starts and when it wants attention"), cfg.bar.hop, |c| c.bar.hop ^= true);
@@ -1300,7 +1300,7 @@ fn search(l: &mut List) {
     let look = |to: StartButton| Act::Set(Rc::new(move |c: &mut Config| c.bar.start_button = to));
     let now = cfg.bar.start_button;
     let mut buttons = vec![
-        (smooth_core::APP.to_string(), now == StartButton::Smooth, look(StartButton::Smooth)),
+        (tbetter_core::APP.to_string(), now == StartButton::TBetter, look(StartButton::TBetter)),
         (tr("Squares").into(), now == StartButton::Squares, look(StartButton::Squares)),
         // Choosing it again is the way to another one.
         (tr("Picture…").into(), now == StartButton::Picture, Act::ChooseIcon(super::bar::START.into())),
@@ -1498,7 +1498,7 @@ fn ai(l: &mut List) {
         c.ai.codex |= c.ai.ask_codex;
     });
     for (i, s) in cfg.ai.sources.iter().enumerate() {
-        let name = if s.starts_with("https://") { short_url(s) } else { smooth_platform::util::file_stem(s) };
+        let name = if s.starts_with("https://") { short_url(s) } else { tbetter_platform::util::file_stem(s) };
         let sub = match st.found.own.get(i) {
             Some(0) => tr("No limits in there").to_string(),
             Some(n) => plural(*n as u64, "account with limits", "accounts with limits"),
@@ -1517,7 +1517,7 @@ fn ai(l: &mut List) {
                 [w] => limit(&cfg.ai, w.used),
                 all => all.iter().map(|w| super::bar::percent(cfg.ai.shown(w.used / 100.0))).collect::<Vec<_>>().join(" · "),
             };
-            let sub = [&p.maker, &left].into_iter().filter(|s| !s.is_empty() && **s != p.name).cloned().collect::<Vec<_>>().join(smooth_core::i18n::comma());
+            let sub = [&p.maker, &left].into_iter().filter(|s| !s.is_empty() && **s != p.name).cloned().collect::<Vec<_>>().join(tbetter_core::i18n::comma());
             if let Some(q) = l.row(super::enhanced::Label::Ring.text(), "", 310.0) {
                 use super::bar::{CHATGPT, CLAUDE};
                 let key = format!("ai:{}", p.id);
@@ -1567,7 +1567,7 @@ fn ai(l: &mut List) {
 }
 
 fn prayers(l: &mut List) {
-    use smooth_core::prayer::{Display, Language, Latitude, Method, Site};
+    use tbetter_core::prayer::{Display, Language, Latitude, Method, Site};
     let st = l.ui.st;
     let cfg = &st.cfg.prayer;
     let on = st.cfg.bar.zone(Island::Awqat).is_some();
@@ -1583,7 +1583,7 @@ fn prayers(l: &mut List) {
         "",
         picks!(cfg.language,prayer.language;tr("Automatic")=>Language::Auto,"English"=>Language::English,"العربية"=>Language::Arabic),
     );
-    if cfg.language == Language::Arabic || cfg.language == Language::Auto && smooth_core::i18n::language_code() == "ar" {
+    if cfg.language == Language::Arabic || cfg.language == Language::Auto && tbetter_core::i18n::language_code() == "ar" {
         l.toggle(tr("Arabic digits"), "١٢٣", cfg.arabic_digits, |c| c.prayer.arabic_digits = !c.prayer.arabic_digits);
     }
     if cfg.site.valid() {
@@ -1728,7 +1728,7 @@ fn privacy(l: &mut List) {
     l.section(tr("What goes online"));
     l.note(tr("GitHub is asked for new versions, unless you switch that off. The rest only if you switch it on: weather (Open-Meteo), calendars at the addresses you add, public contributions from GitHub. Web searches open in your browser."));
     l.note(tr("Lyrics come from lrclib.net, also only if you switch them on. It is told the title and the artist of each song, once."));
-    l.button(tr("Your data"), "", tr("Open folder"), Act::Url(smooth_platform::util::data_dir().to_string_lossy().into_owned()));
+    l.button(tr("Your data"), "", tr("Open folder"), Act::Url(tbetter_platform::util::data_dir().to_string_lossy().into_owned()));
     l.button(tr("Settings in a file"), tr("For another PC or to be safe. The addresses of your calendars are in it too"), tr("Save…"), Act::KeepSettings);
     l.button(tr("Settings from a file"), tr("Takes the place of what is set now"), tr("Load…"), Act::LoadSettings);
 }
@@ -1737,7 +1737,7 @@ fn privacy(l: &mut List) {
 fn update_row(l: &mut List) {
     let st = l.ui.st;
     let u = &st.update;
-    let title = format!("{} · {} {}", smooth_core::APP, tr("Version"), Version::own());
+    let title = format!("{} · {} {}", tbetter_core::APP, tr("Version"), Version::own());
     let check = super::enhanced::Label::CheckUpdates.text();
     match (&u.stage, u.newer()) {
         (Stage::Looking, _) => drop(l.row(&title, tr("Looking for a new version…"), 0.0)),
@@ -1746,7 +1746,7 @@ fn update_row(l: &mut List) {
         (Stage::Failed(e), Some(_)) => l.button(&title, e, tr("Try again"), Act::Open(What::Update)),
         (Stage::Failed(e), None) => l.button(&title, e, tr("Try again"), Act::LookForUpdate),
         (Stage::Rest, Some(r)) => {
-            let sub = tr("TBetter {} is here").replace("Smooth", smooth_core::APP).replace("{}", &r.version.to_string());
+            let sub = tr("TBetter {} is here").replace("{}", &r.version.to_string());
             l.button(&title, &sub, tr("Update now"), Act::Update);
         }
         (Stage::Rest, None) => {
@@ -1762,7 +1762,7 @@ fn update_row(l: &mut List) {
 fn about(l: &mut List) {
     let st = l.ui.st;
     let cfg = &st.cfg;
-    l.section(smooth_core::APP);
+    l.section(tbetter_core::APP);
     update_row(l);
     if st.update.newer().is_some() && !st.update.busy() {
         l.button(tr("See what is new"), "", tr("See what is new"), Act::Open(What::Update));
@@ -1791,15 +1791,15 @@ fn accent(l: &mut List) {
             "windows" => "W",
             _ => "",
         };
-        let own = st.look.accent.filter(|_| *hex == "windows").map(|c| smooth_core::color::readable(smooth_core::color::rgb(c)));
-        let col = own.or(smooth_core::color::Color::parse(hex)).unwrap_or(st.accent);
+        let own = st.look.accent.filter(|_| *hex == "windows").map(|c| tbetter_core::color::readable(tbetter_core::color::rgb(c)));
+        let col = own.or(tbetter_core::color::Color::parse(hex)).unwrap_or(st.accent);
         l.ui.p.circle(r.cx(), r.cy(), 10.0, col);
         if *hex == "#ffffff" {
             // It would be lost on light glass.
             l.ui.p.ring(r.cx(), r.cy(), 9.6, 1.0, 1.0, c.faint, c.faint);
         }
         if !letter.is_empty() {
-            l.ui.center(letter, r, 11.0, 600, smooth_core::color::rgb(0x101014));
+            l.ui.center(letter, r, 11.0, 600, tbetter_core::color::rgb(0x101014));
         }
         if *hex == cur {
             l.ui.p.ring(r.cx(), r.cy(), 12.6, 1.8, 1.0, c.text, c.text);
@@ -1884,7 +1884,7 @@ mod tests {
     #[test]
     fn manual_update_is_available_without_background_checks() {
         use crate::ui::tests::{screen, state, Easel};
-        use smooth_core::release::Release;
+        use tbetter_core::release::Release;
         let mut st = state();
         st.cfg.general.updates = false;
         let easel = Easel::new();

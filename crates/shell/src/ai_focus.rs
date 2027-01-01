@@ -1,7 +1,7 @@
 //! Match a foreground app or a branded tab title locally. Keep one shared selection for all screens.
 use crate::state::State;
-use smooth_core::config::Showing;
-use smooth_core::usage::Plan;
+use tbetter_core::config::Showing;
+use tbetter_core::usage::Plan;
 
 const BRANDS: &[(&str, &str)] = &[
     ("ChatGPT", "ChatGPT"), ("OpenAI Codex", "Codex"), ("Codex", "Codex"),

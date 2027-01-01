@@ -1,7 +1,7 @@
 //! Every parser gets damaged versions of what it expects. None may panic or run for long: what
 //! they read comes from the network, from other programs and from people.
-use smooth_core::date::Date;
-use smooth_core::*;
+use tbetter_core::date::Date;
+use tbetter_core::*;
 
 /// Small and repeatable (xorshift).
 struct Dice(u64);
@@ -150,10 +150,10 @@ fn plan_limits() {
         ],
         |t| usage::orca(t).into_iter().for_each(look),
     );
-    feed(&[r#"<toast><visual><image placement="appLogoOverride" hint-crop="circle" src="file:///C%3A/a%C4%85.png"/></visual></toast>"#], |t| drop(smooth_core::toast::face(t)));
-    feed(&[r#"<toast><visual><text>a</text><text placement="attribution">www.a.example</text></visual></toast>"#], |t| drop((smooth_core::toast::lines(t, &[]), smooth_core::toast::source(t, &[]))));
-    feed(&[r#"<toast activationType="protocol" launch="ms-settings:a&amp;b"><visual/></toast>"#], |t| drop(smooth_core::toast::click(t)));
-    feed(&[r#"<Application Id="App"><a:ToastNotificationActivation ToastActivatorCLSID="849d5497-0c74-4be8-a4e0-6f1b2a4f2c11"/></Application>"#], |t| drop(smooth_core::toast::listener(t, "App")));
+    feed(&[r#"<toast><visual><image placement="appLogoOverride" hint-crop="circle" src="file:///C%3A/a%C4%85.png"/></visual></toast>"#], |t| drop(tbetter_core::toast::face(t)));
+    feed(&[r#"<toast><visual><text>a</text><text placement="attribution">www.a.example</text></visual></toast>"#], |t| drop((tbetter_core::toast::lines(t, &[]), tbetter_core::toast::source(t, &[]))));
+    feed(&[r#"<toast activationType="protocol" launch="ms-settings:a&amp;b"><visual/></toast>"#], |t| drop(tbetter_core::toast::click(t)));
+    feed(&[r#"<Application Id="App"><a:ToastNotificationActivation ToastActivatorCLSID="849d5497-0c74-4be8-a4e0-6f1b2a4f2c11"/></Application>"#], |t| drop(tbetter_core::toast::listener(t, "App")));
     feed(
         &[
             r#"{"timestamp":"2026-12-24T10:00:00Z","type":"event_msg","payload":{"type":"token_count","rate_limits":{"primary":{"used_percent":81.0,"window_minutes":300,"resets_at":1782300000},"secondary":{"used_percent":61.0,"window_minutes":10080,"resets_in_seconds":4000},"plan_type":"plus"}}}"#,
@@ -201,7 +201,7 @@ fn typed_text() {
 }
 
 fn toml_of(c: &config::Config) -> String {
-    let p = std::env::temp_dir().join(format!("smooth-garbage-{}.toml", std::process::id()));
+    let p = std::env::temp_dir().join(format!("tbetter-garbage-{}.toml", std::process::id()));
     c.save(&p).unwrap();
     let t = std::fs::read_to_string(&p).unwrap();
     let _ = std::fs::remove_file(p);

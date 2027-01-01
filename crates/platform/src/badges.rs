@@ -3,7 +3,7 @@
 use crate::notify::{current_stamp, database, inbox, Changes, ChangesDue, Cmd, Commands, EPOCH, SECOND};
 use crate::sqlite::Db;
 use crate::Post;
-use smooth_core::toast::badge;
+use tbetter_core::toast::badge;
 use std::collections::HashMap;
 use std::ffi::CStr;
 use std::sync::mpsc::RecvTimeoutError;

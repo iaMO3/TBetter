@@ -1,6 +1,6 @@
 //! Windows and their messages. A window procedure only writes down what happened; the program
 //! reads it later, so nothing is ever called back in the middle of something else.
-use smooth_platform::util::{hwnd, id};
+use tbetter_platform::util::{hwnd, id};
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicIsize, Ordering};
@@ -208,7 +208,7 @@ pub fn pointer(role: Option<crate::ui::Role>, themed: bool) {
 }
 
 fn call_message() -> u32 {
-    unsafe { RegisterWindowMessageW(w!("SmoothShellCall")) }
+    unsafe { RegisterWindowMessageW(w!("TBetterShellCall")) }
 }
 
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -385,7 +385,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 push(Ev::Ending);
                 return LRESULT(1);
             }
-            WM_ENDSESSION if w.0 != 0 => smooth_platform::taskbar::give_back(std::time::Duration::from_secs(2)),
+            WM_ENDSESSION if w.0 != 0 => tbetter_platform::taskbar::give_back(std::time::Duration::from_secs(2)),
             WM_GETOBJECT => {
                 if let Some(r) = crate::uia::answer(h, w, l) {
                     return r;
@@ -405,8 +405,8 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
     }
 }
 
-pub const CLASS: PCWSTR = w!("SmoothShell");
-const HOST: PCWSTR = w!("SmoothShellHost");
+pub const CLASS: PCWSTR = w!("TBetterShell");
+const HOST: PCWSTR = w!("TBetterShellHost");
 /// GUID_ENERGY_SAVER_STATUS of winnt.h: off, on, or on and strict.
 const ENERGY_SAVER: GUID = GUID::from_u128(0x550e8400_e29b_41d4_a716_446655440000);
 
@@ -426,7 +426,7 @@ pub fn register() -> Result<()> {
 
 /// Instances with different data are different programs.
 fn home() -> HSTRING {
-    smooth_platform::util::data_dir().as_os_str().into()
+    tbetter_platform::util::data_dir().as_os_str().into()
 }
 /// Where windows go when they are minimised: each one, and the place of its icon in pixels of the desktop.
 static ICONS: Mutex<Vec<(isize, [i16; 4])>> = Mutex::new(vec![]);
@@ -478,10 +478,10 @@ fn listen(host: isize) -> bool {
     HEARS.store(host, Ordering::Relaxed);
     let ids = IDS.get();
     let (ready, wait) = std::sync::mpsc::sync_channel(0);
-    smooth_platform::util::thread("shell hook", move || unsafe {
+    tbetter_platform::util::thread("shell hook", move || unsafe {
         IDS.set(ids);
         let Ok(hi) = GetModuleHandleW(None) else { return };
-        let name = w!("SmoothShellHook");
+        let name = w!("TBetterShellHook");
         let wc = WNDCLASSW { lpfnWndProc: Some(listener), hInstance: hi.into(), lpszClassName: name, ..Default::default() };
         RegisterClassW(&wc);
         let Ok(h) = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, name, None, WS_POPUP, 0, 0, 0, 0, None, None, Some(hi.into()), None) else { return };
@@ -514,7 +514,7 @@ pub fn host() -> Result<isize> {
         for m in IDS.get() {
             let _ = ChangeWindowMessageFilterEx(h, m, MSGFLT_ALLOW, None);
         }
-        smooth_platform::clipboard::watch(id(h));
+        tbetter_platform::clipboard::watch(id(h));
         Ok(id(h))
     }
 }
@@ -528,12 +528,12 @@ pub fn pair(x: i32, y: i32, w: i32, h: i32) -> Result<(isize, isize)> {
         let common = WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST;
         let show = CreateWindowExW(common | WS_EX_TRANSPARENT | WS_EX_LAYERED, CLASS, w!(""), WS_POPUP, x, y, w, h, None, None, Some(hi.into()), None)?;
         // On Windows 10 this would take the blur away again.
-        if !smooth_platform::util::see_behind(id(show)) {
+        if !tbetter_platform::util::see_behind(id(show)) {
             let _ = SetLayeredWindowAttributes(show, COLORREF(0), 255, LWA_ALPHA);
         }
         // From Explorer, see `host`.
         let _ = ChangeWindowMessageFilterEx(show, STRIP, MSGFLT_ALLOW, None);
-        let input = CreateWindowExW(common, CLASS, &HSTRING::from(smooth_core::APP), WS_POPUP, x, y, 1, 1, None, None, Some(hi.into()), None).inspect_err(|_| destroy(id(show)))?;
+        let input = CreateWindowExW(common, CLASS, &HSTRING::from(tbetter_core::APP), WS_POPUP, x, y, 1, 1, None, None, Some(hi.into()), None).inspect_err(|_| destroy(id(show)))?;
         SetWindowRgn(input, Some(CreateRectRgn(0, 0, 0, 0)), false);
         for h in [show, input] {
             // They cover the whole screen, but are not a program in full screen. Without this mark Windows takes them for one,
@@ -555,7 +555,7 @@ fn takes_front(h: HWND) -> bool {
 /// click activates, or nothing on the bar could bring another program forward. Windows looks at this before it tells us of
 /// the click.
 fn let_click_take_front(h: HWND) {
-    let wanted = smooth_platform::wins::front_is_locked();
+    let wanted = tbetter_platform::wins::front_is_locked();
     if wanted != takes_front(h) {
         unsafe { SetWindowLongW(h, GWL_EXSTYLE, GetWindowLongW(h, GWL_EXSTYLE) ^ WS_EX_NOACTIVATE.0 as i32) };
     }
@@ -658,7 +658,7 @@ pub fn release_cursor() {
 /// Take the keyboard.
 pub fn focus(h: isize) {
     unsafe {
-        smooth_platform::util::foreground(hwnd(h));
+        tbetter_platform::util::foreground(hwnd(h));
         let _ = SetFocus(Some(hwnd(h)));
     }
 }
@@ -761,16 +761,24 @@ pub fn cancel_ime(h: isize) {
 
 /// Whether an instance is running and has come far enough to be spoken to.
 pub fn there() -> bool {
-    unsafe { FindWindowW(HOST, &home()).is_ok() }
+    host_window().is_some()
 }
 /// Send a request to the instance that is already running.
+fn host_window() -> Option<(HWND, u32)> {
+    let dir = home();
+    unsafe {
+        if let Ok(h) = FindWindowW(HOST, &dir) { return Some((h, call_message())); }
+        let h = FindWindowW(&HSTRING::from(tbetter_core::legacy::HOST), &dir).ok()?;
+        Some((h, RegisterWindowMessageW(&HSTRING::from(tbetter_core::legacy::CALL))))
+    }
+}
 pub fn call(c: Call) -> Option<u32> {
     unsafe {
-        let h = FindWindowW(HOST, &home()).ok()?;
+        let (h, message) = host_window()?;
         let mut pid = 0;
         GetWindowThreadProcessId(h, Some(&mut pid));
         let _ = AllowSetForegroundWindow(pid);
-        PostMessageW(Some(h), call_message(), WPARAM(c as usize), LPARAM(0)).ok().map(|_| pid)
+        PostMessageW(Some(h), message, WPARAM(c as usize), LPARAM(0)).ok().map(|_| pid)
     }
 }
 

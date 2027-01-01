@@ -1,12 +1,12 @@
 //! Start and search are one panel: typing turns the first into the second.
 use crate::state::*;
 use crate::ui::*;
-use smooth_core::applist::{self, Row};
-use smooth_core::color::{rgb, Color};
-use smooth_core::config::{AppsAs, StartAt, StartSize};
-use smooth_core::i18n::tr;
-use smooth_core::start::Tile;
-use smooth_core::{rect, Rect};
+use tbetter_core::applist::{self, Row};
+use tbetter_core::color::{rgb, Color};
+use tbetter_core::config::{AppsAs, StartAt, StartSize};
+use tbetter_core::i18n::tr;
+use tbetter_core::start::Tile;
+use tbetter_core::{rect, Rect};
 
 const PAD: f32 = 18.0;
 const TILE: f32 = 92.0;
@@ -31,7 +31,7 @@ const AZ: &str = "A–Z";
 pub(crate) const APP_ROW: f32 = 44.0;
 const LIBRARY_HEADER: f32 = 40.0;
 pub fn pinned(st: &State) -> Vec<String> {
-    use smooth_core::start::Pin;
+    use tbetter_core::start::Pin;
     let mut ids = vec![];
     if let Some(pins) = &st.cfg.bar.start_pins {
         for pin in &pins.0 {
@@ -68,7 +68,7 @@ pub(crate) fn home_key(st: &State, scale: f32) -> Option<u64> {
             (id, key, st.app_name(id), ready, image(key)).hash(h);
         };
         if let Some(pins) = &st.cfg.bar.start_pins {
-            use smooth_core::start::Pin;
+            use tbetter_core::start::Pin;
             for pin in &pins.0 {
                 std::mem::discriminant(pin).hash(&mut h);
                 match pin {
@@ -93,7 +93,7 @@ pub(crate) fn home_key(st: &State, scale: f32) -> Option<u64> {
 
 #[test]
 fn only_reuse_identical_start_pages() {
-    let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
+    let look = tbetter_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
     let mut st = State::new(Default::default(), look);
     st.cfg.bar.floating_panels = true;
     st.cfg.search.recent = true;
@@ -105,7 +105,7 @@ fn only_reuse_identical_start_pages() {
     assert_ne!(key, recent);
     st.recent[0].1 = "b.txt".into();
     assert_ne!(Some(recent), home_key(&st, 1.));
-    use smooth_core::start::{Folder, Pin, StartPins};
+    use tbetter_core::start::{Folder, Pin, StartPins};
     st.cfg.search.pinned = true;
     st.cfg.bar.start_pins = Some(StartPins(vec![Pin::Folder(Folder { id: 1, name: "Tools".into(), apps: vec!["app".into(), "other".into()] })]));
     let folder = home_key(&st, 1.).unwrap();
@@ -114,13 +114,13 @@ fn only_reuse_identical_start_pages() {
     st.start_library = true;
     assert!(home_key(&st, 1.).is_none());
     st.start_library = false;
-    st.drafts.insert(Field::Search, smooth_core::edit::TextBox::new("hello"));
+    st.drafts.insert(Field::Search, tbetter_core::edit::TextBox::new("hello"));
     assert!(home_key(&st, 1.).is_none());
 }
 
 
 pub(crate) fn group(name: &str) -> char {
-    name.trim_start().chars().next().filter(|c| c.is_alphabetic()).map(smooth_core::search::fold).and_then(|c| c.to_uppercase().next()).unwrap_or('#')
+    name.trim_start().chars().next().filter(|c| c.is_alphabetic()).map(tbetter_core::search::fold).and_then(|c| c.to_uppercase().next()).unwrap_or('#')
 }
 
 fn alphabet(st: &State) -> Vec<(char, bool)> {
@@ -133,7 +133,7 @@ fn alphabet(st: &State) -> Vec<(char, bool)> {
 #[test]
 fn library_switches_keep_the_search_field_but_typing_changes_page() {
     use super::{key, change, Change};
-    let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
+    let look = tbetter_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
     let mut st = State::new(Default::default(), look);
     let home = key(&st, &What::Start, 0);
     st.start_library = true;
@@ -148,12 +148,12 @@ fn library_switches_keep_the_search_field_but_typing_changes_page() {
 
 #[test]
 fn alphabet_jumps_to_first_app_and_marks_missing_letters() {
-    let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
+    let look = tbetter_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
     let mut st = State::new(Default::default(), look);
     st.cfg.search.all_apps = true;
     st.start_library = true;
     st.apps = ["7-Zip", "Arke", "Chrome", "Éditeur", "Explorer", "Zoom", "تقويم"].into_iter()
-        .map(|name| smooth_platform::apps::App { name:name.into(), ..Default::default() }).collect();
+        .map(|name| tbetter_platform::apps::App { name:name.into(), ..Default::default() }).collect();
     let keys = alphabet(&st);
     assert!(keys.contains(&('#', true)) && keys.contains(&('B', false)) && keys.contains(&('ت', true)));
     st.start_jump = Some('E');
@@ -242,8 +242,8 @@ fn shortcuts() -> [(&'static str, &'static str); 4] {
 }
 
 // Called once after Start appears. Results never wait for this preparation.
-pub fn prepare_labels(gfx: &smooth_compose::Gfx) {
-    use smooth_compose::Align;
+pub fn prepare_labels(gfx: &tbetter_compose::Gfx) {
+    use tbetter_compose::Align;
     let sh = &gfx.shared;
     sh.clear_labels();
     sh.prepare_alphabet();
@@ -289,7 +289,7 @@ pub fn cols(st: &State, folder: bool) -> usize {
     }
 }
 /// The apps listed below the pins.
-fn listed(st: &State) -> Vec<&smooth_platform::apps::App> {
+fn listed(st: &State) -> Vec<&tbetter_platform::apps::App> {
     let s = &st.cfg.search;
     st.apps.iter().filter(|a| s.all_apps && !s.hidden.contains(&a.id)).collect()
 }
@@ -617,7 +617,7 @@ fn grid(ui: &mut Ui, a: &mut Rect, folder: Option<u32>) {
         }
     }
     if let Some(d) = drag {
-        if let Some(r) = ui.out.pin_cells.get(d.gap).filter(|_| d.target == smooth_core::start::Target::Insert) {
+        if let Some(r) = ui.out.pin_cells.get(d.gap).filter(|_| d.target == tbetter_core::start::Target::Insert) {
             ui.chosen(r.inset(5.0, 4.0), 16.0, 0.13);
         }
     }
@@ -776,10 +776,10 @@ fn results(ui: &mut Ui, mut a: Rect) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use smooth_core::config::Config;
+    use tbetter_core::config::Config;
 
     fn state(cfg: Config) -> State {
-        State::new(cfg, smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None })
+        State::new(cfg, tbetter_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None })
     }
 
     #[test]
@@ -794,7 +794,7 @@ mod tests {
                 let ctx = Ctx { apps: 0, monitor: 0, w, h };
                 st.drafts.clear();
                 let start = middle(&st, ctx, super::size(&st, ctx));
-                st.drafts.insert(Field::Search, smooth_core::edit::TextBox::new("notes"));
+                st.drafts.insert(Field::Search, tbetter_core::edit::TextBox::new("notes"));
                 let search = middle(&st, ctx, super::size(&st, ctx));
                 assert!(start.x >= 0.0 && start.right() <= w && start.bottom() <= h - 60.0, "{start:?} on {w}x{h}");
                 assert!(search.bottom() <= h && search.y <= start.y, "{search:?} on {w}x{h}");
@@ -805,7 +805,7 @@ mod tests {
     #[test]
     fn a_letter_leads_to_where_its_apps_are() {
         let mut st = state(Config::default());
-        st.apps = ["Alpha", "Beta", "Bravo", "Calc", "Delta", "Echo", "Fax", "Golf"].map(|n| smooth_platform::apps::App { id: n.into(), name: n.into(), ..Default::default() }).into();
+        st.apps = ["Alpha", "Beta", "Bravo", "Calc", "Delta", "Echo", "Fax", "Golf"].map(|n| tbetter_platform::apps::App { id: n.into(), name: n.into(), ..Default::default() }).into();
         let top = pins_height(&st, usize::MAX) + HEADING;
         assert_eq!(letters(&st).iter().find(|l| l.0 == 'G'), Some(&('G', top + TILE)));
         st.cfg.search.apps_as = AppsAs::List;
@@ -838,7 +838,7 @@ mod tests {
 
 /// Prepare likely visible labels in short slices after opening Start. Selection
 /// and sorting still run against the live app list on each key.
-pub fn prepare_titles(st: &State, gfx: &smooth_compose::Gfx, first: usize) -> Option<usize> {
+pub fn prepare_titles(st: &State, gfx: &tbetter_compose::Gfx, first: usize) -> Option<usize> {
     if st.rtl { return None; }
     let now = std::time::Instant::now();
     let mut buckets: [Vec<(usize, usize)>; 26] = Default::default();

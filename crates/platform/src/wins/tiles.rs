@@ -1,7 +1,7 @@
 //! Per-monitor tiling for ordinary, restored application windows.
 use super::{Win, class, from, fullscreen, hwnd, pid};
 use crate::util;
-use smooth_core::{Rect, rect};
+use tbetter_core::{Rect, rect};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::RECT;
@@ -107,7 +107,7 @@ fn frame(id: Id) -> Option<Frame> {
 }
 
 fn eligible(id: Id) -> bool {
-    can_move(id) && !matches!(class(hwnd(id)).as_str(), "#32770" | "SmoothShell" | "Windows.UI.Core.CoreWindow")
+    can_move(id) && !matches!(class(hwnd(id)).as_str(), "#32770" | "TBetterShell" | "Windows.UI.Core.CoreWindow")
 }
 
 // The class was already checked at the start of the transition. Check changing

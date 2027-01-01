@@ -1,5 +1,11 @@
 # TBetter benchmarks
 
+## TBetter 0.7.16 · HyperGlass on three displays
+
+On one Windows 11 PC, nine warm Start searches averaged **2.58 ms** from the first key to the search panel expanding (2.19–2.90 ms). After one warm-up per screen, the test repeated three times each at 1920 × 1080, 1680 × 1050 and 900 × 1600. All nine completed. This measures the window region changing. File indexing, results finishing and monitor scanout are outside the measurement.
+
+The separate Windows compositor test passed on each display. The idle numbers below were collected on earlier builds.
+
 ## TBetter 0.7.14 · Three displays on Windows 11 x64
 
 Live glass, the prayer widget and liquid menus were enabled. The taskbar refraction setting was 85%. The three displays ran at 1920 × 1080, 1680 × 1050 and 900 × 1600.
@@ -84,7 +90,7 @@ Idle figures include the installed shell and recovery process, with the 16 MB se
 
 ---
 
-## Smooth Enhanced 0.7.4 · Idle memory options
+## TBetter 0.7.4 · Idle memory options
 
 The release adds a 12 MB choice to Settings → General → Limit idle memory. The following measurements come from the 12 MB prototype before the budget became selectable. Existing 10 MB and 16 MB settings retain their previous behavior. The limit covers the resident working sets of the shell and its recovery process at rest. Private committed memory can be higher.
 
@@ -115,7 +121,7 @@ In two runs of six All apps openings, one Start opening took 490 ms in the first
 
 ---
 
-# Smooth Enhanced 0.7.3 on three displays
+# TBetter 0.7.3 on three displays
 
 ## Idle with the icon cache populated
 
@@ -128,7 +134,7 @@ On Windows 11, the main 1920 × 1080 and left 1680 × 1050 displays used Auto. T
 | Local icon-cache build · full run | 153.6 s | 0.0280% | 15.10 MiB | 35.38 MiB | 187,717 |
 | 0.7.3 · full run | 153.4 s | 0.0096% | 14.79 MiB | 37.86 MiB | 32,377 |
 
-We sampled roughly once per second. At rest means the two hidden bars exposed only their 2 px edges and the visible bar exposed 45 px at both ends of the sample interval. Full runs include any changes to the bars or panels. The first build already had the icon cache. We restarted Smooth to install 0.7.3 and allowed it to settle before sampling. These short observations vary with uptime, background activity and Windows CPU time accounting. They do not isolate the cost of the cache or establish a fixed saving. No media playback was detected by the meter during these runs.
+We sampled roughly once per second. At rest means the two hidden bars exposed only their 2 px edges and the visible bar exposed 45 px at both ends of the sample interval. Full runs include any changes to the bars or panels. The first build already had the icon cache. We restarted TBetter to install 0.7.3 and allowed it to settle before sampling. These short observations vary with uptime, background activity and Windows CPU time accounting. They do not isolate the cost of the cache or establish a fixed saving. No media playback was detected by the meter during these runs.
 
 CPU is the sum of user and kernel process time divided by elapsed time and 16 logical processors. The idle budget covers resident pages, while private bytes include committed memory outside the working set. Active panels can exceed the idle budget. Page faults include soft faults.
 
@@ -149,7 +155,7 @@ The list timings come from instrumented development builds before final tuning. 
 
 ---
 
-# Smooth Enhanced 0.7.2 on three displays
+# TBetter 0.7.2 on three displays
 
 A Windows 11 PC with 16 logical processors ran the installed shell and its recovery process. The 1920 × 1080 main display and 1680 × 1050 left display used Auto. The 900 × 1600 portrait display on the right used Show. Live glass, Calm motion at Snappy speed, native resizing and the 16 MB idle option were enabled throughout.
 
@@ -190,7 +196,7 @@ Clock-only captures from the portrait display showed the time one pixel below th
 
 ---
 
-# Smooth Enhanced 0.7.1 on three displays
+# TBetter 0.7.1 on three displays
 
 Windows 11 x64 with 16 logical processors, live glass, Calm motion at Snappy speed, automatic hiding and native window resizing. The three displays were 900 × 1600, 1680 × 1050 and 1920 × 1080. The 0.7.1 run used General → Limit idle memory → Prefer low CPU.
 
@@ -216,7 +222,7 @@ Both processes are included. CPU is the change in process CPU time divided by el
 
 The older measurements below came from different sessions. Media events, system notifications and working set pressure can change idle results considerably. This comparison includes a different idle budget as well as code changes. It cannot isolate the cause of the earlier increase.
 
-The optional 16 MB mode lets Windows reclaim the startup or interaction peak once when Smooth returns to rest with panels closed. It gives background callbacks room to run. Startup and interaction can temporarily use up to 40 MiB for the main process. Hidden AI usage alerts can take up to 15 seconds to refresh. Opening the meter requests a fresh reading immediately.
+The optional 16 MB mode lets Windows reclaim the startup or interaction peak once when TBetter returns to rest with panels closed. It gives background callbacks room to run. Startup and interaction can temporarily use up to 40 MiB for the main process. Hidden AI usage alerts can take up to 15 seconds to refresh. Opening the meter requests a fresh reading immediately.
 
 ## Placement and rendering
 
@@ -224,7 +230,7 @@ Tested dragging Settings across three screens, including a portrait display with
 
 ---
 
-# Smooth Enhanced 0.7.0 on three displays
+# TBetter 0.7.0 on three displays
 
 Windows 11 x64, 16 logical processors, live glass, Calm motion, native resizing and the existing RAM limit. Display sizes were 900 × 1600, 1680 × 1050 and 1920 × 1080. Optional background integrations were off.
 
@@ -248,7 +254,7 @@ The preview used a copy of the settings. The separate screen-edge response media
 
 209 automated checks and one Windows compositor test passed. No personal email, paired Android device, live Discord call or unattended update was used to validate external services. The film and site use animated demonstrations with sample data.
 
-## Smooth Enhanced 0.6.0 on three displays
+## TBetter 0.6.0 on three displays
 
 A short check on 27 December 2026 with Windows 11 x64, 16 logical processors, three displays, live glass, Calm animations, native Windows resizing, the existing RAM limit and no tools open.
 
@@ -257,7 +263,7 @@ A short check on 27 December 2026 with Windows 11 x64, 16 logical processors, th
 | 0.5.1 | 45.35 s | 0.134% | 8.37 MiB | 44.34 MiB |
 | 0.6.0 | 45.30 s | 0.019% | 8.29 MiB | 41.36 MiB |
 
-Both samples include Smooth and its recovery process. CPU is the difference in total process CPU time divided by wall time and processor count. Memory is the mean of 45 samples taken about one second apart. The measurements exclude GPU allocations, Windows composition, Explorer, other processes and active integrations. The older build was already running. The new build had about one minute to settle. Dock visibility, desktop activity and background work were uncontrolled. These short runs show similar resident memory and do not establish a CPU improvement. The two samples use MiB. The older menu benchmark below uses decimal MB and stricter idle filtering.
+Both samples include TBetter and its recovery process. CPU is the difference in total process CPU time divided by wall time and processor count. Memory is the mean of 45 samples taken about one second apart. The measurements exclude GPU allocations, Windows composition, Explorer, other processes and active integrations. The older build was already running. The new build had about one minute to settle. Dock visibility, desktop activity and background work were uncontrolled. These short runs show similar resident memory and do not establish a CPU improvement. The two samples use MiB. The older menu benchmark below uses decimal MB and stricter idle filtering.
 
 The workspace suite passed 207 tests, with five environment-specific tests skipped. The Windows compositor test also passed separately across connected displays. Render checks used synthetic data. Live mail accounts, phone actions and call disconnection were not tested.
 
@@ -290,13 +296,13 @@ Idle CPU and resident memory were effectively flat. The observed RAM difference 
 | 95th percentile glass applied | — | 26.85 ms | 23.05 ms |
 | Completed keyboard selections | 18/18 | 18/18 | 18/18 |
 
-With glass enabled, up to two click-through compositor surfaces can be reused during a sequence. Smooth hides each surface on close and drops the spare pool after 1.8 seconds without another return. Native menu handles and worker lifetimes are separate. The menu feature has no repeating cleanup timer while idle.
+With glass enabled, up to two click-through compositor surfaces can be reused during a sequence. TBetter hides each surface on close and drops the spare pool after 1.8 seconds without another return. Native menu handles and worker lifetimes are separate. The menu feature has no repeating cleanup timer while idle.
 
 ## Method and limits
 
 - Each condition used a fresh start. The pin fix was present in all three. The off and original runs used the same executable with the menu option changed. The optimized run used the updated build. There was one matched run per condition, in original, off, optimized order. Early exploratory runs were excluded from this comparison.
 - A separate test window opened native Windows popup menus, sent keyboard events to its own menu and checked the selected command. After two warm-up pairs, it opened 18 root menus and 18 submenus, rotating across the three displays. Each pair took about one second. Both glass runs styled all 36 menus. The off run styled none.
-- Visibility means Windows reported a visible native popup. Glass applied means the menu had the requested alpha and the Smooth backdrop window immediately behind it. These timings include detection intervals and Windows animation time. They do not measure pixel presentation or guarantee the same speed on other hardware.
-- CPU is total process time divided by wall time and 16 logical processors. RAM uses decimal MB. Working sets and private bytes were sampled around every 30 ms during openings. Metrics include Smooth and its recovery process. They exclude the test application, Explorer, Desktop Window Manager, and GPU allocations.
+- Visibility means Windows reported a visible native popup. Glass applied means the menu had the requested alpha and the TBetter backdrop window immediately behind it. These timings include detection intervals and Windows animation time. They do not measure pixel presentation or guarantee the same speed on other hardware.
+- CPU is total process time divided by wall time and 16 logical processors. RAM uses decimal MB. Working sets and private bytes were sampled around every 30 ms during openings. Metrics include TBetter and its recovery process. They exclude the test application, Explorer, Desktop Window Manager, and GPU allocations.
 - Idle sampling used 45 roughly one-second intervals per run and five visibility checks per interval. Intervals with a visible dock and the next three intervals were excluded. Desktop activity and Windows CPU accounting granularity affect short measurements. The search working set can rise temporarily to 40 MiB under the limiter.
 - The measured release profile used size optimization, thin LTO and eight codegen units. The public binary was rebuilt from the same Rust sources with local source paths remapped.

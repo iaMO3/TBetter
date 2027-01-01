@@ -242,7 +242,7 @@ body:has(dialog[open]){overflow:hidden}
 .endFilm span{font-size:3vw}
 .endFilm img{min-height:70vw}
 }
-@media (prefers-reduced-motion:reduce){.mini,.arrived,.smooth *{animation:none;transition:none}}
+@media (prefers-reduced-motion:reduce){.mini,.arrived,.hero *{animation:none;transition:none}}
 
 
 /* TBetter • midnight */

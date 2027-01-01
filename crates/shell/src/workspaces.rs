@@ -1,8 +1,8 @@
 //! Save app identities and normalized monitor coordinates, never titles or command lines.
 use crate::app::{file, App, Tick};
 use serde::{Deserialize, Serialize};
-use smooth_core::{rect, store, Rect};
-use smooth_platform::{apps, util, wins};
+use tbetter_core::{rect, store, Rect};
+use tbetter_platform::{apps, util, wins};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::RECT;
 use windows::Win32::UI::WindowsAndMessaging::{GetWindowRect, IsZoomed};
@@ -104,7 +104,7 @@ impl App {
         let mut manual = self.st.desk.spaces.clone();
         manual[0] = Space::default();
         if store::save(&file("spaces.json"), &manual).is_err() {
-            self.say("Could not save workspace", "Check the Smooth settings folder.");
+            self.say("Could not save workspace", "Check the TBetter settings folder.");
         }
     }
     pub fn workspace(&mut self, n: u8, save: bool) {

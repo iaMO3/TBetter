@@ -2,10 +2,10 @@
 use crate::state::{Pill, State, What};
 use crate::ui::Ctx;
 use crate::views::bar;
-use smooth_compose::painter::Shared;
-use smooth_core::config::{AtRest, Bar, Corner, Edge, Island, Zone};
-use smooth_core::layout::{fit_apps, grow, make_room, rows, Item, Placed, Seat};
-use smooth_core::{rect, Rect};
+use tbetter_compose::painter::Shared;
+use tbetter_core::config::{AtRest, Bar, Corner, Edge, Island, Zone};
+use tbetter_core::layout::{fit_apps, grow, make_room, rows, Item, Placed, Seat};
+use tbetter_core::{rect, Rect};
 use std::cmp::Ordering;
 
 pub const GAP: f32 = 5.0;
@@ -261,12 +261,12 @@ pub fn aside(ctx: Ctx, s: (f32, f32), by: (f32, f32)) -> (Rect, (f32, f32)) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use smooth_compose::Gfx;
-    use smooth_core::config::DiskShows;
-    use smooth_platform::power::Battery;
-    use smooth_platform::stats::{Disk, Stats};
+    use tbetter_compose::Gfx;
+    use tbetter_core::config::DiskShows;
+    use tbetter_platform::power::Battery;
+    use tbetter_platform::stats::{Disk, Stats};
     fn screen(w: f32, h: f32) -> (Ctx, State) {
-        let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
+        let look = tbetter_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
         (Ctx { apps: 0, monitor: 0, w, h }, State::new(Default::default(), look))
     }
     fn shared() -> Shared {
@@ -281,7 +281,7 @@ mod tests {
     }
     #[test]
     fn the_pill_can_rest_in_other_ways() {
-        use smooth_core::config::AtRest;
+        use tbetter_core::config::AtRest;
         let sh = shared();
         let (mut ctx, mut st) = screen(1920.0, 1080.0);
         let width = |st: &State| bar::size(st, &sh, ctx, Island::Pill).0;
@@ -313,7 +313,7 @@ mod tests {
     fn from_right_to_left_the_bar_begins_on_the_right() {
         let sh = shared();
         let (mut ctx, mut st) = screen(1920.0, 1080.0);
-        st.cfg.bar.arrange(smooth_core::config::Layout::Windows);
+        st.cfg.bar.arrange(tbetter_core::config::Layout::Windows);
         let pill = Some((Island::Pill, (456.0, 700.0)));
         for edge in Edge::ALL.iter().copied() {
             st.cfg.bar.edge = edge;
@@ -358,19 +358,19 @@ mod tests {
     }
     #[test]
     fn provider_rings_and_keyboard_fit_landscape_and_portrait() {
-        use smooth_core::{config::Detail, usage::{Plan, Window}};
+        use tbetter_core::{config::Detail, usage::{Plan, Window}};
         let sh = shared();
         for (w, h) in [(1920., 1080.), (1680., 1050.), (900., 1600.)] {
             let (mut ctx, mut st) = screen(w, h);
             st.cfg.bar.order = vec![Island::Pill, Island::Apps, Island::Tray, Island::Status, Island::Ai];
             st.cfg.ai.detail = Detail::Rings;
-            st.tasks = (0..14).map(|i| smooth_core::tasks::Task { id: format!("app{i}"), pinned: true, windows: vec![] }).collect();
-            st.keyboard_charge = smooth_platform::ak820::Status::Unavailable;
+            st.tasks = (0..14).map(|i| tbetter_core::tasks::Task { id: format!("app{i}"), pinned: true, windows: vec![] }).collect();
+            st.keyboard_charge = tbetter_platform::ak820::Status::Unavailable;
             st.key_est.calibrate(Some(10));
-            let mut mouse = smooth_platform::tray::Icon::default();
+            let mut mouse = tbetter_platform::tray::Icon::default();
             mouse.pin_key = "app:wirelessbattery:9".into();
             mouse.tip = "G Pro Wireless Mouse\n48%".into();
-            mouse.image = Some(smooth_platform::image::Pixels { w: 1, h: 1, bgra: vec![255; 4] }.into());
+            mouse.image = Some(tbetter_platform::image::Pixels { w: 1, h: 1, bgra: vec![255; 4] }.into());
             st.tray.push(mouse);
             for name in ["Codex", "Claude"] {
                 let windows = vec![Window { label: String::new(), used: 33., length: 18000, resets_at: 0, worth: None }];
@@ -385,14 +385,14 @@ mod tests {
 
     #[test]
     fn active_meter_switches_data_and_logo_with_no_layout_jump() {
-        use smooth_core::usage::{Plan, Window};
+        use tbetter_core::usage::{Plan, Window};
         use crate::ai_focus::{detect, selected};
         let sh = shared();
         let (mut ctx, mut st) = screen(900., 1600.);
         st.cfg.ai.follow_active = true;
-        st.cfg.ai.detail = smooth_core::config::Detail::Rings;
+        st.cfg.ai.detail = tbetter_core::config::Detail::Rings;
         st.cfg.bar.order = vec![Island::Pill, Island::Apps, Island::Tray, Island::Status, Island::Ai];
-        st.wins.push(smooth_platform::wins::Win {
+        st.wins.push(tbetter_platform::wins::Win {
             hwnd: 123, title: String::new(), exe: "chrome.exe".into(), aumid: String::new(), minimized: false, pid: 1, monitor: 1,
         });
         for (name, used) in [("Codex", 44.), ("Claude", 71.)] {
@@ -431,7 +431,7 @@ mod tests {
             let (mut ctx, mut st) = screen(w,h);
             st.cfg.bar.order = vec![Island::Pill, Island::Apps, Island::Status, Island::Ai];
             let full = bar::size(&st, &sh, ctx, Island::Status).0;
-            st.cfg.bar.status = smooth_core::config::StatusItems {
+            st.cfg.bar.status = tbetter_core::config::StatusItems {
                 background: false, bluetooth: false, network: false, volume: false, battery: false,
                 weather: false, weekday: false, date: false, clock: true, bell: false, microphone: false, camera: false,
             };
@@ -450,9 +450,9 @@ mod tests {
         let original = islands(&st, &sh, &mut ctx, None);
         st.cfg.bar.toggle_tray_pin("app:chat:1");
         assert_eq!(islands(&st, &sh, &mut ctx, None), original);
-        let mut icon = smooth_platform::tray::Icon::default();
+        let mut icon = tbetter_platform::tray::Icon::default();
         icon.pin_key = "app:chat:1".into();
-        icon.image = Some(smooth_platform::image::Pixels { w: 1, h: 1, bgra: vec![255; 4] }.into());
+        icon.image = Some(tbetter_platform::image::Pixels { w: 1, h: 1, bgra: vec![255; 4] }.into());
         st.tray.push(icon);
         let shown = islands(&st, &sh, &mut ctx, None);
         assert!(shown.iter().any(|(i, r)| *i == Island::Tray && r.w > 0.0));
@@ -492,7 +492,7 @@ mod tests {
         let sh = shared();
         for (w,h) in [(1920.,1080.), (1680.,1050.), (900.,1600.)] {
             let (mut ctx, mut st) = screen(w,h);
-            st.track = Some(smooth_platform::media::Track {
+            st.track = Some(tbetter_platform::media::Track {
                 app: "player".into(), title: "A long track title".into(), artist: "Artist".into(),
                 cover: None, playing: true, position: 1., duration: 120., at: std::time::Instant::now(),
                 can_next: true, can_prev: true, can_seek: true, source: None, sources: 1,
@@ -586,7 +586,7 @@ mod tests {
         st.cfg.bar.order = vec![Island::Pill];
         st.cfg.bar.left = vec![Island::Apps];
         st.cfg.bar.right = vec![Island::Disk, Island::Memory, Island::Cpu, Island::Status, Island::ShowDesktop];
-        st.tasks = (0..12).map(|i| smooth_core::tasks::Task { id: i.to_string(), pinned: true, ..Default::default() }).collect();
+        st.tasks = (0..12).map(|i| tbetter_core::tasks::Task { id: i.to_string(), pinned: true, ..Default::default() }).collect();
     }
     #[test]
     fn islands_keep_to_their_ends_on_every_screen() {
@@ -673,7 +673,7 @@ mod tests {
             st.cfg.bar.order = vec![Island::Apps, Island::Pill, i, Island::Status];
             if i == Island::Ai {
                 // An empty usage meter is intentionally absent at every width.
-                use smooth_core::usage::{Plan, Window};
+                use tbetter_core::usage::{Plan, Window};
                 let windows = vec![Window { label: String::new(), used: 33., length: 18000, resets_at: 0, worth: None }];
                 st.accounts.push(Plan { id: "claude".into(), maker: "Claude".into(), name: "Claude".into(), windows, ..Default::default() });
             }
@@ -705,9 +705,9 @@ mod tests {
     fn titles_stand_next_to_the_icons_while_there_is_room() {
         let sh = shared();
         let (mut ctx, mut st) = screen(1920.0, 1080.0);
-        (st.cfg.bar.several, st.cfg.bar.titles) = (smooth_core::config::Several::Apart, true);
+        (st.cfg.bar.several, st.cfg.bar.titles) = (tbetter_core::config::Several::Apart, true);
         let mut wide = |n: isize, on| {
-            st.tasks = vec![smooth_core::tasks::Task { id: "a".into(), windows: (1..=n).collect(), pinned: true }];
+            st.tasks = vec![tbetter_core::tasks::Task { id: "a".into(), windows: (1..=n).collect(), pinned: true }];
             st.cfg.bar.titles = on;
             let all = islands(&st, &sh, &mut ctx, None);
             (all.iter().find(|i| i.0 == Island::Apps).unwrap().1.w, ctx.apps)
@@ -720,7 +720,7 @@ mod tests {
     fn knows_when_there_are_more_apps() {
         let sh = shared();
         let (ctx, mut st) = screen(1366.0, 768.0);
-        let task = |n: usize| smooth_core::tasks::Task { id: n.to_string(), windows: vec![n as isize], pinned: false };
+        let task = |n: usize| tbetter_core::tasks::Task { id: n.to_string(), windows: vec![n as isize], pinned: false };
         st.tasks = (1..40).map(task).collect();
         assert!(more_apps(&st, &sh, ctx));
         // Their windows were closed while the panel with the rest was open.
@@ -853,7 +853,7 @@ mod tests {
         let sh = shared();
         for distance in [0.0, 8.0, 24.0] {
             let (mut ctx, mut st) = screen(1920.0, 1080.0);
-            st.cfg.bar.arrange(smooth_core::config::Layout::Windows);
+            st.cfg.bar.arrange(tbetter_core::config::Layout::Windows);
             st.cfg.bar.distance = distance;
             for edge in Edge::ALL.iter().copied() {
                 st.cfg.bar.edge = edge;

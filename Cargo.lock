@@ -219,67 +219,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e"
 
 [[package]]
-name = "smooth-compose"
-version = "0.7.15"
-dependencies = [
- "smooth-motion",
- "smooth-shapes",
- "windows",
- "windows-core",
- "windows-numerics",
-]
-
-[[package]]
-name = "smooth-core"
-version = "0.7.15"
-dependencies = [
- "miniz_oxide",
- "serde",
- "serde_json",
- "smooth-shapes",
- "toml 0.9.12+spec-1.1.0",
-]
-
-[[package]]
-name = "smooth-motion"
-version = "0.7.15"
-
-[[package]]
-name = "smooth-platform"
-version = "0.7.15"
-dependencies = [
- "smooth-core",
- "windows",
- "windows-collections",
- "windows-core",
- "windows-future",
-]
-
-[[package]]
-name = "smooth-shapes"
-version = "0.7.15"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "smooth-shell"
-version = "0.7.15"
-dependencies = [
- "mailparse",
- "serde",
- "serde_json",
- "smooth-compose",
- "smooth-core",
- "smooth-motion",
- "smooth-platform",
- "windows",
- "windows-core",
- "windows-numerics",
- "winresource",
-]
-
-[[package]]
 name = "syn"
 version = "2.0.119"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -299,6 +238,67 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "tbetter-compose"
+version = "0.7.16"
+dependencies = [
+ "tbetter-motion",
+ "tbetter-shapes",
+ "windows",
+ "windows-core",
+ "windows-numerics",
+]
+
+[[package]]
+name = "tbetter-core"
+version = "0.7.16"
+dependencies = [
+ "miniz_oxide",
+ "serde",
+ "serde_json",
+ "tbetter-shapes",
+ "toml 0.9.12+spec-1.1.0",
+]
+
+[[package]]
+name = "tbetter-motion"
+version = "0.7.16"
+
+[[package]]
+name = "tbetter-platform"
+version = "0.7.16"
+dependencies = [
+ "tbetter-core",
+ "windows",
+ "windows-collections",
+ "windows-core",
+ "windows-future",
+]
+
+[[package]]
+name = "tbetter-shapes"
+version = "0.7.16"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "tbetter-shell"
+version = "0.7.16"
+dependencies = [
+ "mailparse",
+ "serde",
+ "serde_json",
+ "tbetter-compose",
+ "tbetter-core",
+ "tbetter-motion",
+ "tbetter-platform",
+ "windows",
+ "windows-core",
+ "windows-numerics",
+ "winresource",
 ]
 
 [[package]]

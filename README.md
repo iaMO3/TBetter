@@ -1,7 +1,7 @@
-<p align="center"><a href="https://iamo3.github.io/TBetter/"><img src="docs/assets/overview.jpg" width="100%" alt="TBetter. A floating glass dock with media, apps and quick settings on Windows 11."></a></p>
+<p align="center"><a href="https://iamo3.github.io/TBetter/"><img src="docs/assets/overview.jpg?v=16" width="100%" alt="TBetter. A floating glass dock with media, apps and quick settings on Windows 11."></a></p>
 
 <p align="center">
-  <a href="https://github.com/iaMO3/TBetter/releases/download/v0.7.15/TBetter.exe"><b>Download for Windows x64</b></a>　·　
+  <a href="https://github.com/iaMO3/TBetter/releases/download/v0.7.16/TBetter.exe"><b>Download for Windows x64</b></a>　·　
   <a href="https://iamo3.github.io/TBetter/">Explore the website</a>　·　
   <a href="https://iamo3.github.io/TBetter/assets/launch.mp4">Watch the launch film</a>　·　
   <a href="https://iamo3.github.io/TBetter/#studio">Try the design gallery</a>
@@ -11,17 +11,25 @@
 
 A Windows 11 shell written in Rust. Keep Start, media, quick settings and your running apps on a floating dock, with live glass that follows what’s behind it. Use it across landscape and portrait screens while Windows handles resizing and snapping.
 
-**v0.7.15** is an experimental, unsigned x64 release. This independent fork builds on [Smooth by fursonek and contributors](https://github.com/fursonek/smooth). It keeps the original settings directory and reuses an existing installation path. Back up `%LOCALAPPDATA%\Smooth` and quit any other copy before switching.
+**v0.7.16** is an experimental, unsigned x64 release. This independent fork builds on [the work of fursonek and contributors](https://github.com/fursonek/smooth). Upgrades reuse the existing settings and installation directories. For a fresh install the data folder is `%LOCALAPPDATA%\TBetter`. Quit any other copy before switching.
 
-## New in 0.7.15
+## New in 0.7.16
+
+- Choose **Settings → Appearance → Background → HyperGlass** for a frosted live view with light bending around the edges. Use **Tint** to change contrast and **Taskbar · Color refraction** for the dock edge. HyperGlass uses the Windows compositor. Power saving can temporarily switch to wallpaper.
+- Dock highlights now sit inside the glass, with rounded corners that follow the island. The pointer target stays the same size.
+- TBetter now uses the same name across the Rust workspace, Windows resources, documentation and website. Existing installations keep their settings, sign-in tasks and pins.
+
+Nine warm searches with HyperGlass enabled averaged **2.58 ms** from the first key to the panel expanding on a three-display setup. [Test conditions](BENCHMARKS.md)
+
+## Introduced in 0.7.15
 
 - In **Settings → Appearance → Start · Border**, move the slider to soften the colored edge around Start and its folders. At **0%** the edge disappears and live glass stays on. The default is **100%**. Taskbar glow and classic menu borders keep their own settings.
 - **Tools → Features** now shows the name beside each of its 17 switches. You can also reach it from **Settings → Appearance → Desktop features → Manage**.
 - Look for the folded T on the Windows executable and the new TBetter lettering on the website.
 
-### Upgrading from Smooth Enhanced
+### Upgrading from versions before 0.7.14
 
-Download [TBetter.exe](https://github.com/iaMO3/TBetter/releases/download/v0.7.15/TBetter.exe) once and verify it against [SHA256SUMS.txt](https://github.com/iaMO3/TBetter/releases/download/v0.7.15/SHA256SUMS.txt). Run `.\TBetter.exe --install` from the download folder in PowerShell. Existing settings, pins and sign-in paths carry over. Older versions checked the previous repository address, so this first upgrade is manual. Future releases are available in **Settings → General → Check for updates**.
+Download [TBetter.exe](https://github.com/iaMO3/TBetter/releases/download/v0.7.16/TBetter.exe) once and verify it against [SHA256SUMS.txt](https://github.com/iaMO3/TBetter/releases/download/v0.7.16/SHA256SUMS.txt). Run `.\TBetter.exe --install` from the download folder in PowerShell. Existing settings, pins and sign-in paths carry over. Older versions checked the previous repository address, so this first upgrade is manual. Future releases are available in **Settings → General → Check for updates**.
 
 This experimental x64 build is unsigned.
 
@@ -29,7 +37,7 @@ This experimental x64 build is unsigned.
 
 ### TBetter for Windows 11
 
-Smooth Enhanced is now **TBetter**. This release adds a live glass finish to the taskbar and updates classic Windows menus with a thinner edge and a darker center.
+This release adds a live glass finish to the taskbar and updates classic Windows menus with a thinner edge and a darker center.
 
 - In **Settings → Appearance**, use **Taskbar · Color refraction** to change the effect. Set it to zero for the previous taskbar finish. **Dock edge glow** controls the outline separately.
 - Choose **Live**, enable **Glass menus** and **Liquid glass menus**, then set the opacity, corner radius, refraction and border. Windows still handles commands, keyboard selection and submenus.
@@ -55,7 +63,7 @@ If you subtracted 60 minutes to work around this issue, undo only that adjustmen
 
 ### Liquid glass for classic Windows menus
 
-Open **Settings → Appearance**, choose **Live**, then enable **Glass menus** and **Liquid glass menus**. Existing menu settings stay as they are until you opt in.
+Open **Settings → Appearance**, choose **Live** or **HyperGlass**, then enable **Glass menus** and **Liquid glass menus**. Existing menu settings stay as they are until you opt in.
 
 - Adjust **Color refraction** and **Menu border** separately. Set either to zero to remove it.
 - Turn **Rounded hover** on to add a soft highlight behind the selected row. It follows mouse and keyboard selection. Windows keeps its own highlight, text, icons, shortcuts and commands.
@@ -104,7 +112,7 @@ Open **Settings → Prayer times**. Choose your city and calculation method, the
 |:---:|:---:|:---:|
 | ![Apps grouped in Start](docs/assets/v077/start-folder.png) | ![Bar position and auto-hide controls](docs/assets/v077/settings-bar.png) | ![Screenshot and text history](docs/assets/v077/clips-picture.png) |
 
-[Explore eight app previews](https://iamo3.github.io/TBetter/#new) · [Release notes](https://github.com/iaMO3/TBetter/releases/tag/v0.7.15) · [Installation guide](https://iamo3.github.io/TBetter/guide.html)
+[Explore eight app previews](https://iamo3.github.io/TBetter/#new) · [Release notes](https://github.com/iaMO3/TBetter/releases/tag/v0.7.16) · [Installation guide](https://iamo3.github.io/TBetter/guide.html)
 
 ### Performance on three displays · 0.7.6 and 0.7.7
 
@@ -122,7 +130,7 @@ Idle measurements include the shell and recovery process with live glass and the
 
 ### Feature guide
 
-This build incorporates the [upstream changes through Smooth 0.7.1](https://github.com/fursonek/smooth/blob/0b93af734ee2cc3ff02f89d10e24eb874bd22107/CHANGELOG.md) alongside TBetter’s glass menus, workspace tools, icon cache and per-screen controls. Many additions are optional. Use **Find a setting** to locate them.
+This build incorporates the [upstream changes through version 0.7.1](https://github.com/fursonek/smooth/blob/0b93af734ee2cc3ff02f89d10e24eb874bd22107/CHANGELOG.md) alongside TBetter’s glass menus, workspace tools, icon cache and per-screen controls. Many additions are optional. Use **Find a setting** to locate them.
 
 | Area | What you can do |
 |---|---|
@@ -143,10 +151,10 @@ This build incorporates the [upstream changes through Smooth 0.7.1](https://gith
 
 [![Preview of dock magnification and Start with demo content](docs/assets/tour.webp)](https://iamo3.github.io/TBetter/assets/launch.mp4)
 
-The one-minute film combines app-rendered panels, example data and animated illustrations with an original score. [Download the 1080p60 master](https://github.com/iaMO3/TBetter/releases/download/v0.7.0/TBetter.mp4). See [Benchmarks](BENCHMARKS.md) for measured timings.
+The one-minute film combines app-rendered panels, example data and animated illustrations with an original score. [Download the 60 fps film](https://iamo3.github.io/TBetter/assets/launch.mp4). See [Benchmarks](BENCHMARKS.md) for measured timings.
 
 <details>
-<summary>Earlier Enhanced releases, 0.7.0–0.7.6</summary>
+<summary>Earlier releases, 0.7.0–0.7.6</summary>
 
 ## Faster Start search in 0.7.6
 
@@ -168,7 +176,7 @@ The 12 MB prototype averaged 0.0133% CPU at quiet idle on a three-monitor PC. A 
 
 Open **Start → All apps** and scroll, or select **A–Z** to jump to a letter. TBetter builds a local icon cache in the background. On later launches it can draw cached icons together on the first frame. New or changed apps can still take a moment to fill in. Custom icons take priority.
 
-The cache uses up to 6 MiB of disk space. To rebuild it, quit TBetter, delete `%LOCALAPPDATA%\Smooth\cache\app-pictures-v1.bin` and reopen TBetter. [See the timing tests](BENCHMARKS.md).
+The cache uses up to 6 MiB of disk space. To rebuild it, quit TBetter, delete `%LOCALAPPDATA%\TBetter\cache\app-pictures-v1.bin` and reopen TBetter. [See the timing tests](BENCHMARKS.md).
 
 ## One taskbar per display in 0.7.2
 
@@ -188,7 +196,7 @@ Try the eight [workspace demos](https://iamo3.github.io/TBetter/#sets). The new 
 
 ## Desktop tools introduced in 0.7.0
 
-[![Three windows returning to a saved layout](docs/assets/demos/2.jpg)](https://iamo3.github.io/TBetter/#workspaces)
+[![Three windows returning to a saved layout](docs/assets/restore.jpg)](https://iamo3.github.io/TBetter/#workspaces)
 
 Open **Desktop tools → Features** to hide unused tools or turn on download progress, online lyrics and idle updates. Those three background features start off. Design gallery can put a picture behind the glass. Windows + Alt + D brings the month, daily schedule and free time into one view.
 
@@ -228,7 +236,7 @@ The gallery offers 61 glass finishes and eight accent presets. Apply a finish gl
 ### What stays on this PC
 
 - **Workspaces** store launch identities, monitor coordinates, maximized state and any web links you add. Saving the previous session is optional. Restore is manual. Turn off tiling before restoring. A missing display falls back to the primary screen. Some apps ignore positioning, only open one window or require a manual sign-in. Their own session support determines which files and tabs return.
-- **Notebooks** stores plain text in `%LOCALAPPDATA%\Smooth\Notebooks`. It saves after a typing pause or when leaving the panel. Use `# ` for a heading. Calculator tape stores up to 40 results. Automatic copying of notification codes is off by default and can replace your clipboard contents if enabled.
+- **Notebooks** stores plain text in `%LOCALAPPDATA%\TBetter\Notebooks`. It saves after a typing pause or when leaving the panel. Use `# ` for a heading. Calculator tape stores up to 40 results. Automatic copying of notification codes is off by default and can replace your clipboard contents if enabled.
 - **Free time** checks 08:00–20:00 for gaps of at least 15 minutes. Local appointments reserve 30 minutes. Try `Monthly rent tomorrow 15:00`. Daily, Weekly and Monthly prefixes schedule the following occurrence when TBetter is running at the due minute. Reminders can sound while TBetter is running. They cannot wake a sleeping PC.
 - **Music** supports your own timed LRC files. Click the cover in Home for the expected filename and the local folder. Optional online lookup sends track details to LRCLIB when local timed lyrics are missing.
 - **Downloads** checks partial files in the Windows Downloads folder and Steam manifests while the panel is open or when the optional dock ring is enabled. Disk allocation or paused transfers can distort estimates. Progress and time remaining require known totals and a changing byte count.
@@ -243,7 +251,7 @@ The gallery offers 61 glass finishes and eight accent presets. Apply a finish gl
 
 ## Try it first
 
-1. Download [TBetter.exe](https://github.com/iaMO3/TBetter/releases/download/v0.7.15/TBetter.exe) and the [SHA-256 checksum](https://github.com/iaMO3/TBetter/releases/download/v0.7.15/SHA256SUMS.txt).
+1. Download [TBetter.exe](https://github.com/iaMO3/TBetter/releases/download/v0.7.16/TBetter.exe) and the [SHA-256 checksum](https://github.com/iaMO3/TBetter/releases/download/v0.7.16/SHA256SUMS.txt).
 2. In the download folder, open PowerShell. Compare the hash to the release checksum, then run the preview.
 
 ```powershell
@@ -269,7 +277,7 @@ Use the script’s `-Restore` option to switch to ordinary startup. Turning **St
 
 ### Turn on glass menus
 
-Enable Windows transparency effects. Open **TBetter Settings → Appearance**, choose **Live** and turn on **Glass menus**. Enable **Liquid glass menus** for the colored edges. Try **65% opacity** and **6 px** corners. Increase opacity for stronger contrast. The [interactive preview](https://iamo3.github.io/TBetter/#studio) lets you try other values in a browser.
+Enable Windows transparency effects. Open **TBetter Settings → Appearance**, choose **Live** or **HyperGlass** and turn on **Glass menus**. Enable **Liquid glass menus** for the colored edges. Try **65% opacity** and **6 px** corners. Increase opacity for stronger contrast. The [interactive preview](https://iamo3.github.io/TBetter/#studio) lets you try other values in a browser.
 
 This option targets classic Windows popup menus. Protected windows, custom interfaces and already-layered menus may keep their original appearance. Turn off Glass menus to opt out. No Explorer restart is needed.
 
@@ -290,7 +298,7 @@ Use stable Rust for Windows x64 MSVC with Visual Studio C++ Build Tools and the 
 
 ```powershell
 cargo test --workspace --locked
-cargo build --release --locked -p smooth-shell
+cargo build --release --locked -p tbetter-shell
 .\target\release\TBetter.exe --try
 ```
 
@@ -298,4 +306,4 @@ The GitHub Pages site lives in [docs](docs). Its demo controls work locally and 
 
 ## Credits and license
 
-Based on [fursonek/smooth at 0b93af7](https://github.com/fursonek/smooth/tree/0b93af734ee2cc3ff02f89d10e24eb874bd22107). Original credits belong to the Smooth contributors. The TBetter changes are maintained by [iaMO3](https://github.com/iaMO3). See [changes](CHANGELOG.md) and the [GNU GPL v3.0 license](LICENSE). Windows and product icons shown in the interface belong to their respective owners.
+Based on [the upstream project at 0b93af7](https://github.com/fursonek/smooth/tree/0b93af734ee2cc3ff02f89d10e24eb874bd22107). Original credits belong to the upstream contributors. The TBetter changes are maintained by [iaMO3](https://github.com/iaMO3). See [changes](CHANGELOG.md) and the [GNU GPL v3.0 license](LICENSE). Windows and product icons shown in the interface belong to their respective owners.

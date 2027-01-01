@@ -7,13 +7,13 @@ use crate::{
     views::topic,
     workspaces::{Place, Restore, Space},
 };
-use smooth_core::{
+use tbetter_core::{
     calc,
     color::{Color, Palette},
     edit::TextBox,
     store, Rect,
 };
-use smooth_platform::{audio, util};
+use tbetter_platform::{audio, util};
 use std::{fs, path::PathBuf};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -112,7 +112,7 @@ pub struct Data {
     pub response: Response,
     pub ring: Response,
     ring_busy: bool,
-    pub photo: Option<std::rc::Rc<smooth_compose::Bitmap>>,
+    pub photo: Option<std::rc::Rc<tbetter_compose::Bitmap>>,
     pub pending_photo: Option<String>,
     pub generation: u64,
     pub busy: bool,
@@ -206,7 +206,7 @@ pub fn pager(ui: &mut Ui, mut row: Rect, n: usize, per: usize) -> usize {
     page * per
 }
 fn clock(t: i64) -> String {
-    let m = smooth_core::date::minutes(t);
+    let m = tbetter_core::date::minutes(t);
     format!("{:02}:{:02}", m / 60, m % 60)
 }
 fn free(mut spans: Vec<(i64, i64)>, base: i64) -> Vec<String> {
@@ -226,7 +226,7 @@ fn free(mut spans: Vec<(i64, i64)>, base: i64) -> Vec<String> {
     out
 }
 fn agenda(ui: &mut Ui, mut a: Rect) {
-    use smooth_core::{
+    use tbetter_core::{
         date::Date,
         i18n::{month, weekday_short},
     };
@@ -313,7 +313,7 @@ pub fn draw(ui: &mut Ui, t: Tool) {
     if t != Hub {
         go(ui, head.cut_left(85.), "‹ Tools", What::Desk(Hub));
     }
-    ui.text(smooth_core::i18n::tr(t.name()), head.inset(8., 0.), 21., 600, c.text);
+    ui.text(tbetter_core::i18n::tr(t.name()), head.inset(8., 0.), 21., 600, c.text);
     let foot = a.cut_bottom(32.);
     if t != Calls { text(ui, foot, if d.busy { "Working…" } else { &d.info }); }
     a.cut_top(8.);
@@ -343,8 +343,8 @@ pub fn draw(ui: &mut Ui, t: Tool) {
                     } else {
                         ui.p.icon(glyph, r.center(33., 33.).offset(0., -14.), 23., c.accent);
                     }
-                    ui.center(smooth_core::i18n::tr(tool.name()), r.center(r.w - 4., 22.).offset(0., 19.), 14., 600, c.text);
-                    ui.spot(r, smooth_core::i18n::tr(tool.name()), 16., Act::Open(What::Desk(tool)));
+                    ui.center(tbetter_core::i18n::tr(tool.name()), r.center(r.w - 4., 22.).offset(0., 19.), 14., 600, c.text);
+                    ui.spot(r, tbetter_core::i18n::tr(tool.name()), 16., Act::Open(What::Desk(tool)));
                 }
             }
             let mut row = a.cut_top(50.);
@@ -367,7 +367,7 @@ pub fn draw(ui: &mut Ui, t: Tool) {
                 let mut row = a.cut_top(47.);
                 let width = row.w / 3.;
                 for &tool in chunk {
-                    feature_switch(ui, row.cut_left(width).inset(3., 2.), smooth_core::i18n::tr(tool.name()), tool.enabled(st), Visible(tool));
+                    feature_switch(ui, row.cut_left(width).inset(3., 2.), tbetter_core::i18n::tr(tool.name()), tool.enabled(st), Visible(tool));
                 }
             }
             text(ui, a.cut_top(34.), "Optional features · Online lyrics shares track details when you open Lyrics");
@@ -467,8 +467,8 @@ pub fn draw(ui: &mut Ui, t: Tool) {
                     button(ui, row.cut_left(w), k, Key(k.into()));
                 }
             }
-            let comma = smooth_platform::util::decimal_comma();
-            let v = calc::eval(st.draft(Field::Desk(1)), comma, smooth_platform::util::thousand_points()).map(|v| calc::show(v, comma)).unwrap_or_default();
+            let comma = tbetter_platform::util::decimal_comma();
+            let v = calc::eval(st.draft(Field::Desk(1)), comma, tbetter_platform::util::thousand_points()).map(|v| calc::show(v, comma)).unwrap_or_default();
             ui.right(&v, pad.cut_top(48.).inset(10., 0.), 22., 600, c.accent);
             text(ui, body.cut_top(26.), "Recent results · select to reuse");
             let per = ((body.h - 47.) / 46.).floor().max(1.) as usize;
@@ -594,7 +594,7 @@ impl App {
         for event in self.st.own.iter().filter(|e| e.start.div_euclid(60) == now) {
             due.push(event.title.as_str());
             let lower = event.title.to_ascii_lowercase();
-            let day = smooth_core::date::Date::of(event.start);
+            let day = tbetter_core::date::Date::of(event.start);
             let lower = lower.strip_prefix("alarm ").unwrap_or(&lower);
             let next = if lower.starts_with("monthly ") {
                 day.add_months(1)
@@ -605,7 +605,7 @@ impl App {
             } else {
                 continue;
             };
-            let start = next.at(smooth_core::date::minutes(event.start));
+            let start = next.at(tbetter_core::date::minutes(event.start));
             if !self.st.own.iter().any(|e| e.start == start && e.title == event.title) {
                 again.push(store::OwnEvent { title: event.title.clone(), start });
             }
@@ -633,7 +633,7 @@ impl App {
         self.st.desk.pending_photo = Some(path.clone());
         let link = self.link.clone();
         util::thread("panel picture", move || {
-            let p = smooth_platform::image::load(&path, 768).ok();
+            let p = tbetter_platform::image::load(&path, 768).ok();
             link.send(crate::jobs::Msg::ThemePhoto(path, p));
         });
     }
@@ -920,7 +920,7 @@ impl App {
                 let mut created = None;
                 let result = if let Some((p, prior)) = existing {
                     if fs::read_to_string(p).ok().as_ref() != Some(prior) {
-                        self.st.desk.info = "File changed outside Smooth. Reopen Notebooks first.".into();
+                        self.st.desk.info = "File changed outside TBetter. Reopen Notebooks first.".into();
                         return;
                     }
                     store::write_atomic(p, data.as_bytes())
@@ -955,8 +955,8 @@ impl App {
                 if k == "⌫" {
                     t.pop();
                 } else if k == "=" {
-                    let comma = smooth_platform::util::decimal_comma();
-                if let Some(v) = calc::eval(&t, comma, smooth_platform::util::thousand_points()) {
+                    let comma = tbetter_platform::util::decimal_comma();
+                if let Some(v) = calc::eval(&t, comma, tbetter_platform::util::thousand_points()) {
                         let val = calc::show(v, comma);
                         let tape = &mut self.st.desk.tape;
                         tape.insert(0, (t, val.clone()));

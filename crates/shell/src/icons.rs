@@ -1,6 +1,6 @@
 //! Where pictures come from. A key is an app id, a path, or one of these prefixes.
-use smooth_platform::image::Pixels;
-use smooth_platform::{apps, image, vault, wins};
+use tbetter_platform::image::Pixels;
+use tbetter_platform::{apps, image, vault, wins};
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering::Relaxed};
 
 /// Pixels of an app icon; depends on how fine the screens are.
@@ -120,10 +120,10 @@ pub mod library {
         let limit = (LIMIT - 4) / (10 + size as usize * size as usize * 4);
         let list: Vec<_> = apps.iter().take(limit).cloned().collect();
         let link = link.clone();
-        smooth_platform::util::thread("app pictures", move || {
+        tbetter_platform::util::thread("app pictures", move || {
             use windows::Win32::System::Threading::*;
             unsafe { let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL); }
-            let dir = smooth_platform::util::data_dir().join("cache");
+            let dir = tbetter_platform::util::data_dir().join("cache");
             let path = dir.join("app-pictures-v1.bin");
             let mut cached = read(&path).unwrap_or_default();
             let mut missing = Vec::new();

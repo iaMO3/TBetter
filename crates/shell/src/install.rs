@@ -1,10 +1,10 @@
 //! Everything written outside the data folder: starting with Windows, the installed copy, and
 //! the connection to Claude Code. All of it belongs to the current user and can be undone.
 use crate::win::{call, Call};
-use smooth_core::i18n::{pair, tr};
-use smooth_core::store::write_atomic;
-use smooth_core::{APP, APP_ID};
-use smooth_platform::{apps, taskbar, util};
+use tbetter_core::i18n::{pair, tr};
+use tbetter_core::store::write_atomic;
+use tbetter_core::{legacy, APP};
+use tbetter_platform::{apps, taskbar, util};
 use std::io::{Read, Write};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -22,7 +22,14 @@ type Done = windows::core::Result<()>;
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 /// Task Manager's switch for it.
 const APPROVED: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
-const REMOVE: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Smooth";
+const REMOVE: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\TBetter";
+
+fn run_id() -> &'static str {
+    if util::reg_text(HKEY_CURRENT_USER, RUN, legacy::ID).is_some() && util::reg_text(HKEY_CURRENT_USER, RUN, APP).is_none() { legacy::ID } else { APP }
+}
+fn remove_key() -> &'static str {
+    if util::reg_text(HKEY_CURRENT_USER, legacy::UNINSTALL, "DisplayVersion").is_some() && util::reg_text(HKEY_CURRENT_USER, REMOVE, "DisplayVersion").is_none() { legacy::UNINSTALL } else { REMOVE }
+}
 
 fn exe() -> PathBuf {
     std::env::current_exe().unwrap_or_default()
@@ -32,10 +39,13 @@ fn wrong(m: impl std::fmt::Display) -> Error {
 }
 
 // Optional, per-user sign-in task created by Enable-EarlyStart.ps1.
-const START: &str = r"Software\Smooth\SignIn";
+const START: &str = r"Software\TBetter\SignIn";
+fn sign_in_key() -> &'static str {
+    if util::reg_text(HKEY_CURRENT_USER, START, "Task").is_some() { START } else { legacy::SIGN_IN }
+}
 pub fn early_task() -> Option<String> {
-    util::reg_text(HKEY_CURRENT_USER, START, "Task").filter(|name| {
-        name.strip_prefix("TBetter - S-1-").or_else(|| name.strip_prefix("Smooth Enhanced - S-1-")).is_some_and(|id| {
+    util::reg_text(HKEY_CURRENT_USER, sign_in_key(), "Task").filter(|name| {
+        name.strip_prefix("TBetter - S-1-").or_else(|| name.strip_prefix(legacy::TASK)).is_some_and(|id| {
             !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit() || b == b'-')
         })
     })
@@ -44,21 +54,21 @@ pub fn early_task() -> Option<String> {
 /// Whether what stands there still starts something.
 fn starts(entry: &str) -> bool {
     let there = |p: &str| Path::new(p).is_file();
-    there(&smooth_core::removal::split(entry, there).0)
+    there(&tbetter_core::removal::split(entry, there).0)
 }
 pub fn autostart() -> bool {
     if early_task().is_some() {
         return true;
     }
-    let off = util::reg_bytes(HKEY_CURRENT_USER, APPROVED, APP_ID).is_some_and(|b| b.first().is_some_and(|b| b & 1 != 0));
-    !off && util::reg_text(HKEY_CURRENT_USER, RUN, APP_ID).is_some_and(|e| starts(&e))
+    let off = util::reg_bytes(HKEY_CURRENT_USER, APPROVED, run_id()).is_some_and(|b| b.first().is_some_and(|b| b & 1 != 0));
+    !off && util::reg_text(HKEY_CURRENT_USER, RUN, run_id()).is_some_and(|e| starts(&e))
 }
 /// The copy that was to start with Windows is gone or lies elsewhere now: then it is this one. Another copy that is
 /// still there was chosen, and stays.
 pub fn mend_autostart() {
     if early_task().is_some() { return; }
-    if util::reg_text(HKEY_CURRENT_USER, RUN, APP_ID).is_some_and(|e| !starts(&e)) {
-        let _ = util::reg_set_text(HKEY_CURRENT_USER, RUN, APP_ID, &format!("\"{}\"", exe().display()));
+    if util::reg_text(HKEY_CURRENT_USER, RUN, run_id()).is_some_and(|e| !starts(&e)) {
+        let _ = util::reg_set_text(HKEY_CURRENT_USER, RUN, run_id(), &format!("\"{}\"", exe().display()));
     }
 }
 pub fn set_autostart(on: bool) -> Done {
@@ -79,13 +89,13 @@ fn set_startup(on: bool, path: &Path) -> Done {
             // A task removed manually must not block uninstall. Disable the entry point too.
             eprintln!("{}", String::from_utf8_lossy(&result.stderr));
         }
-        util::reg_delete(HKEY_CURRENT_USER, START, "Task");
+        util::reg_delete(HKEY_CURRENT_USER, sign_in_key(), "Task");
     }
-    util::reg_delete(HKEY_CURRENT_USER, APPROVED, APP_ID);
+    util::reg_delete(HKEY_CURRENT_USER, APPROVED, run_id());
     if on {
-        util::reg_set_text(HKEY_CURRENT_USER, RUN, APP_ID, &format!("\"{}\"", path.display()))
+        util::reg_set_text(HKEY_CURRENT_USER, RUN, run_id(), &format!("\"{}\"", path.display()))
     } else {
-        util::reg_delete(HKEY_CURRENT_USER, RUN, APP_ID);
+        util::reg_delete(HKEY_CURRENT_USER, RUN, run_id());
         Ok(())
     }
 }
@@ -95,7 +105,7 @@ fn folder(var: &str, rest: &str) -> PathBuf {
 }
 // Existing sign-in tasks, pins and updater rollbacks reference the original path.
 fn install_path() -> PathBuf {
-    let legacy = folder("LOCALAPPDATA", r"Programs\Smooth\smooth.exe");
+    let legacy = folder("LOCALAPPDATA", legacy::INSTALL);
     if legacy.is_file() { legacy } else { folder("LOCALAPPDATA", r"Programs\TBetter\TBetter.exe") }
 }
 fn home() -> PathBuf {
@@ -114,7 +124,7 @@ fn stop(file: &Path) -> Done {
         }
         std::thread::sleep(Duration::from_millis(100));
     }
-    Err(wrong(tr("TBetter is still running").replace("Smooth", smooth_core::APP)))
+    Err(wrong(tr("TBetter is still running")))
 }
 
 /// Use the installed battery monitor when present. Otherwise install the verified
@@ -149,7 +159,7 @@ fn install_battery() -> Done {
 
 /// The shared build uses local Windows pins and never carries another user's data.
 pub fn setup(confirm: bool) -> Done {
-    use smooth_core::config::{Config, Hide, Island, MotionSpeed, MotionStyle};
+    use tbetter_core::config::{Config, Hide, Island, MotionSpeed, MotionStyle};
     if confirm {
         let message = w!("Install TBetter and BatteryHub for this Windows account?\n\nTBetter will replace the Windows taskbar. BatteryHub supplies wireless device readings. Both start at sign-in. Existing Wireless Battery installations are kept.\n\nMove the pointer to the bottom edge to reveal the dock. You can remove the apps in Settings > Apps > Installed apps.");
         if unsafe { MessageBoxW(None, message, w!("TBetter Setup"), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_SETFOREGROUND) } != IDYES {
@@ -159,7 +169,7 @@ pub fn setup(confirm: bool) -> Done {
     }
     if let Some(pid) = call(Call::Quit) {
         if !crate::guard::ended(pid, Duration::from_secs(10)) {
-            return Err(wrong(tr("TBetter is still running").replace("Smooth", smooth_core::APP)));
+            return Err(wrong(tr("TBetter is still running")));
         }
     }
     let config = util::data_dir().join("config.toml");
@@ -201,7 +211,7 @@ pub fn install() -> Done {
     }
     let path = to.to_string_lossy();
     apps::write_link(&shortcut(), &path, "", tr("A shell for Windows 11"))?;
-    let old = shortcut().with_file_name("Smooth Enhanced.lnk");
+    let old = shortcut().with_file_name(legacy::LINK);
     if apps::link_target(&old.to_string_lossy()).is_some_and(|target| target.eq_ignore_ascii_case(&path)) {
         let _ = std::fs::remove_file(old);
     }
@@ -214,15 +224,15 @@ pub fn install() -> Done {
         ("InstallLocation", &home().to_string_lossy()),
         ("UninstallString", &format!("\"{path}\" --uninstall")),
     ] {
-        util::reg_set_text(HKEY_CURRENT_USER, REMOVE, k, v)?;
+        util::reg_set_text(HKEY_CURRENT_USER, remove_key(), k, v)?;
     }
     for (k, v) in [("EstimatedSize", size), ("NoModify", 1), ("NoRepair", 1)] {
-        util::reg_set_u32(HKEY_CURRENT_USER, REMOVE, k, v)?;
+        util::reg_set_u32(HKEY_CURRENT_USER, remove_key(), k, v)?;
     }
     if from != to {
         // From now on Windows starts the installed copy, not the downloaded one.
-        if util::reg_text(HKEY_CURRENT_USER, RUN, APP_ID).is_some() {
-            util::reg_set_text(HKEY_CURRENT_USER, RUN, APP_ID, &format!("\"{path}\""))?;
+        if util::reg_text(HKEY_CURRENT_USER, RUN, run_id()).is_some() {
+            util::reg_set_text(HKEY_CURRENT_USER, RUN, run_id(), &format!("\"{path}\""))?;
         }
         let spawn = |flags: u32| Command::new(&to).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).creation_flags(flags).spawn();
         let base = CREATE_NEW_PROCESS_GROUP.0 | DETACHED_PROCESS.0;
@@ -234,19 +244,19 @@ pub fn install() -> Done {
 /// After an update: *Installed apps* in Windows should show the version that is there now.
 pub fn refresh() {
     let to = install_path();
-    if exe() != to || util::reg_text(HKEY_CURRENT_USER, REMOVE, "DisplayVersion").is_none() {
+    if exe() != to || util::reg_text(HKEY_CURRENT_USER, remove_key(), "DisplayVersion").is_none() {
         return;
     }
     let size = to.metadata().map(|m| m.len() / 1024).unwrap_or(0) as u32;
-    let _ = util::reg_set_text(HKEY_CURRENT_USER, REMOVE, "DisplayName", APP);
-    let _ = util::reg_set_text(HKEY_CURRENT_USER, REMOVE, "DisplayVersion", env!("CARGO_PKG_VERSION"));
-    let _ = util::reg_set_u32(HKEY_CURRENT_USER, REMOVE, "EstimatedSize", size);
+    let _ = util::reg_set_text(HKEY_CURRENT_USER, remove_key(), "DisplayName", APP);
+    let _ = util::reg_set_text(HKEY_CURRENT_USER, remove_key(), "DisplayVersion", env!("CARGO_PKG_VERSION"));
+    let _ = util::reg_set_u32(HKEY_CURRENT_USER, remove_key(), "EstimatedSize", size);
 }
 
 /// Undo all of it. Settings and lists are deleted only when the user says so.
 pub fn uninstall() -> Done {
     let ask = |text: &str, kind| unsafe { MessageBoxW(None, &HSTRING::from(text), &HSTRING::from(APP), kind | MB_SETFOREGROUND) };
-    if ask(&tr("Remove TBetter from this computer?").replace("Smooth", smooth_core::APP), MB_YESNO | MB_ICONQUESTION) != IDYES {
+    if ask(tr("Remove TBetter from this computer?"), MB_YESNO | MB_ICONQUESTION) != IDYES {
         return Ok(());
     }
     let to = install_path();
@@ -262,15 +272,15 @@ pub fn uninstall() -> Done {
     set_autostart(false)?;
     let _ = std::fs::remove_file(shortcut());
     crate::update::clean_beside(&to);
-    util::reg_delete_tree(HKEY_CURRENT_USER, REMOVE);
+    util::reg_delete_tree(HKEY_CURRENT_USER, remove_key());
     // A folder chosen by a variable may hold more than our files.
-    let ours = std::env::var_os("SMOOTH_HOME").is_none() && util::data_dir().exists();
+    let ours = util::portable_home().is_none() && util::data_dir().exists();
     if ours && ask(tr("Delete your settings, notes and lists too?"), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES {
         let _ = std::fs::remove_dir_all(util::data_dir());
     } else if ours {
-        smooth_core::store::forget(&util::data_dir());
+        tbetter_core::store::forget(&util::data_dir());
     }
-    ask(&tr("TBetter has been removed.").replace("Smooth", smooth_core::APP), MB_OK | MB_ICONINFORMATION);
+    ask(tr("TBetter has been removed."), MB_OK | MB_ICONINFORMATION);
     if exe() == to {
         // A running program cannot delete itself, so a command does it a moment later:
         // this one file, and its folder if nothing else is in it.
@@ -284,7 +294,7 @@ pub fn uninstall() -> Done {
 }
 
 pub fn failed(e: &Error) {
-    if std::env::var_os("SMOOTH_TEST").is_some() {
+    if std::env::var_os("TBETTER_TEST").or_else(|| std::env::var_os(legacy::TEST)).is_some() {
         return eprintln!("{e}");
     }
     unsafe {
@@ -304,11 +314,12 @@ fn claude_settings() -> PathBuf {
 fn claude_account() -> String {
     let usual = util::reg_text(HKEY_CURRENT_USER, "Environment", "CLAUDE_CONFIG_DIR").map_or_else(|| folder("USERPROFILE", ".claude"), PathBuf::from);
     let dir = std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from).filter(|d| *d != usual);
-    dir.map_or(String::new(), |d| smooth_core::usage::claude_account(&d.to_string_lossy()))
+    dir.map_or(String::new(), |d| tbetter_core::usage::claude_account(&d.to_string_lossy()))
 }
-/// How the settings of Claude Code were before Smooth first changed them.
+/// How the settings of Claude Code were before TBetter first changed them.
 fn before_us(settings: &Path) -> PathBuf {
-    settings.with_extension("json.before-smooth")
+    let previous = settings.with_extension(legacy::BACKUP);
+    if previous.is_file() { previous } else { settings.with_extension("json.before-tbetter") }
 }
 /// The status line the user had before, which keeps working.
 fn earlier_line() -> PathBuf {
@@ -334,11 +345,11 @@ fn write_settings(m: serde_json::Map<String, serde_json::Value>) -> Result<(), S
 fn line_of(m: &serde_json::Map<String, serde_json::Value>) -> Option<&str> {
     m.get("statusLine")?.get("command")?.as_str()
 }
-/// Connected, and to a copy of Smooth that is still there: whoever moves or deletes it can connect again.
+/// Connected, and to a copy of TBetter that is still there: whoever moves or deletes it can connect again.
 pub fn claude_ready() -> bool {
     read_settings().is_ok_and(|m| line_of(&m).is_some_and(|l| l.contains(FLAG) && copy(l).is_none_or(|p| p.is_file())))
 }
-/// Which copy of Smooth a status line runs. `None` if that is not plain to see: whoever has put a command of their own around it knows better.
+/// Which copy of TBetter a status line runs. `None` if that is not plain to see: whoever has put a command of their own around it knows better.
 fn copy(line: &str) -> Option<&Path> {
     let before = line.split_once(FLAG)?.0.trim();
     let p = before.strip_prefix('"').and_then(|p| p.strip_suffix('"')).unwrap_or(before);
@@ -373,7 +384,7 @@ pub fn claude_setup() -> Result<(), String> {
 }
 /// Give the user their own status line back, and forget what Claude Code told.
 pub fn claude_undo() -> Result<(), String> {
-    for (_, f) in smooth_core::store::claude_files(&util::data_dir()) {
+    for (_, f) in tbetter_core::store::claude_files(&util::data_dir()) {
         let _ = std::fs::remove_file(f);
     }
     let mut m = read_settings()?;
@@ -405,9 +416,9 @@ fn git_bash() -> Option<PathBuf> {
 pub fn claude_line() {
     let mut json = String::new();
     let _ = std::io::stdin().read_to_string(&mut json);
-    let plan = smooth_core::usage::claude(&json, util::now());
+    let plan = tbetter_core::usage::claude(&json, util::now());
     let file = crate::jobs::claude_file(&claude_account());
-    if let Some(note) = smooth_core::usage::claude_note(&std::fs::read_to_string(&file).unwrap_or_default(), &json) {
+    if let Some(note) = tbetter_core::usage::claude_note(&std::fs::read_to_string(&file).unwrap_or_default(), &json) {
         let _ = write_atomic(&file, note.as_bytes());
     }
     if let Ok(line) = std::fs::read_to_string(earlier_line()) {
@@ -424,8 +435,8 @@ pub fn claude_line() {
         }
     }
     let v: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
-    let ai = smooth_core::config::Config::load(&crate::app::file("config.toml")).ai;
-    let what = if ai.count == smooth_core::config::Count::Left { "left" } else { "used" };
+    let ai = tbetter_core::config::Config::load(&crate::app::file("config.toml")).ai;
+    let what = if ai.count == tbetter_core::config::Count::Left { "left" } else { "used" };
     let mut out = v.pointer("/model/display_name").and_then(|m| m.as_str()).unwrap_or("Claude").to_string();
     for w in plan.iter().flat_map(|p| &p.windows) {
         out += &format!(" · {} {:.0}% {what}", if w.length < 86400 { "5h" } else { "7d" }, ai.shown(w.used / 100.0) * 100.0);
@@ -442,19 +453,19 @@ mod tests {
     fn notices_that_the_copy_to_start_is_gone() {
         let here = std::env::current_exe().unwrap().display().to_string();
         assert!(starts(&format!("\"{here}\"")) && starts(&here) && starts(&format!("\"{here}\" --later")));
-        for gone in [format!("\"{here}.gone.exe\""), String::new(), r#""C:\Nowhere\smooth.exe"#.into()] {
+        for gone in [format!("\"{here}.gone.exe\""), String::new(), r#""C:\Nowhere\TBetter.exe"#.into()] {
             assert!(!starts(&gone), "{gone}");
         }
     }
     #[test]
     fn knows_which_copy_a_status_line_runs() {
-        assert_eq!(copy("C:/Apps/smooth.exe --claude-statusline"), Some(Path::new("C:/Apps/smooth.exe")));
-        assert_eq!(copy("\"C:/My Apps/smooth.exe\" --claude-statusline"), Some(Path::new("C:/My Apps/smooth.exe")));
+        assert_eq!(copy("C:/Apps/TBetter.exe --claude-statusline"), Some(Path::new("C:/Apps/TBetter.exe")));
+        assert_eq!(copy("\"C:/My Apps/TBetter.exe\" --claude-statusline"), Some(Path::new("C:/My Apps/TBetter.exe")));
         for own in [
-            "bash -c 'C:/Apps/smooth.exe --claude-statusline | head -1'",
-            "& \"C:/Apps/smooth.exe\" --claude-statusline",
-            "C:/wrap.exe C:/Apps/smooth.exe --claude-statusline",
-            "~/smooth.exe --claude-statusline",
+            "bash -c 'C:/Apps/TBetter.exe --claude-statusline | head -1'",
+            "& \"C:/Apps/TBetter.exe\" --claude-statusline",
+            "C:/wrap.exe C:/Apps/TBetter.exe --claude-statusline",
+            "~/TBetter.exe --claude-statusline",
             "ccusage statusline",
         ] {
             assert_eq!(copy(own), None, "{own}");

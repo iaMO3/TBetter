@@ -3,9 +3,9 @@
 use crate::gfx::{Gfx, Layer};
 use crate::glass::{fade, go, put, single, span, ui_color};
 use crate::painter::TextStyle;
-use smooth_motion::Spring;
-use smooth_shapes::color::Color;
-use smooth_shapes::{rect, Rect};
+use tbetter_motion::Spring;
+use tbetter_shapes::color::Color;
+use tbetter_shapes::{rect, Rect};
 use std::cell::Cell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -191,9 +191,9 @@ impl Wave {
             let first = format!("Lerp({from}, p.sample.{early}, Min({age}, p.sample._41) / p.sample._33)");
             let height = format!("Lerp({first}, p.sample.{late}, Clamp(({age} - p.sample._41) / p.sample._33, 0.0, 1.0))");
             let formula = format!("Vector4({height}, {start}, p.sample._34, {from})");
-            let smooth = c.CreateExpressionAnimationWithExpression(&HSTRING::from(formula))?;
-            smooth.SetReferenceParameter(h!("p"), &props)?;
-            props.StartAnimation(&key, &smooth)?;
+            let filtered = c.CreateExpressionAnimationWithExpression(&HSTRING::from(formula))?;
+            filtered.SetReferenceParameter(h!("p"), &props)?;
+            props.StartAnimation(&key, &filtered)?;
             let geo = c.CreateRoundedRectangleGeometry()?;
             geo.SetCornerRadius(v2(w / 2.0, w / 2.0))?;
             let x = (i as f32 * step + (step - w) / 2.0).round();

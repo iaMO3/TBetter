@@ -2,8 +2,8 @@
 //! All coordinates are device-independent pixels.
 use crate::gfx::Gfx;
 use crate::reading::{reads_rtl, shown};
-use smooth_shapes::color::Color;
-use smooth_shapes::{rect, Rect};
+use tbetter_shapes::color::Color;
+use tbetter_shapes::{rect, Rect};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -588,7 +588,7 @@ impl<'a> Painter<'a> {
             unsafe { self.dc.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: r(a), radiusX: q, radiusY: q }, &b) }
         }
     }
-    pub fn glass_rim(&self, a: Rect, radius: f32, palette: &smooth_shapes::color::Palette) {
+    pub fn glass_rim(&self, a: Rect, radius: f32, palette: &tbetter_shapes::color::Palette) {
         let start = (a.x + a.w * 0.2, a.y);
         let end = (a.x + a.w * 0.8, a.bottom());
         let line = D2D1_ROUNDED_RECT { rect: r(a.inset(0.5, 0.5)), radiusX: radius - 0.5, radiusY: radius - 0.5 };
@@ -692,7 +692,7 @@ impl<'a> Painter<'a> {
         self.arc(x, y, radius, width, 0.0, 1.0, track);
         self.arc(x, y, radius, width, 0.0, value.clamp(0.0, 1.0), col);
     }
-    /// A smooth line through `values` (0..=1, in the order one reads), optionally with a soft fill below.
+    /// A curved line through `values` (0..=1, in the order one reads), optionally with a soft fill below.
     pub fn chart(&self, a: Rect, values: &[f32], width: f32, col: Color, fill: bool) {
         if values.len() < 2 {
             return;

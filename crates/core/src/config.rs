@@ -9,11 +9,11 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 macro_rules! choice {
-    ($(#[$m:meta])* $n:ident { $($v:ident),+ }) => {
+    ($(#[$m:meta])* $n:ident { $($(#[$attr:meta])* $v:ident),+ }) => {
         $(#[$m])*
         #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
         #[serde(rename_all = "kebab-case")]
-        pub enum $n { #[default] $($v),+ }
+        pub enum $n { #[default] $($(#[$attr])* $v),+ }
         impl $n { pub const ALL: &'static [$n] = &[$($n::$v),+]; }
     };
 }
@@ -132,7 +132,10 @@ choice!(
     /// The date on the bar: `Thu 14`, the short one of Windows, or that one with the day of the week in front.
     DateShows { Day, Windows, Full, Off }
 );
-choice!(Glass { Live, Wallpaper, Solid });
+choice!(Glass { Live, HyperGlass, Wallpaper, Solid });
+impl Glass {
+    pub fn live(self) -> bool { matches!(self, Self::Live | Self::HyperGlass) }
+}
 choice!(
     /// The thin line around the glass.
     Border { Normal, Clear, Off }
@@ -172,7 +175,7 @@ choice!(
 );
 choice!(
     /// What the Start button looks like. `Picture`: the one chosen for it under `icons`.
-    StartButton { Smooth, Squares, Picture, Hidden }
+    StartButton { #[serde(rename = "tbetter", alias = "smooth")] TBetter, Squares, Picture, Hidden }
 );
 choice!(StartSize { Small, Normal, Large });
 choice!(Engine { Google, DuckDuckGo, Bing, Brave, Qwant, Startpage, Ecosia, Kagi, Own });
@@ -412,7 +415,7 @@ pub struct General {
     /// `auto`, or the code of one of the languages in `i18n`.
     pub language: String,
     pub name: String,
-    /// Of everything Smooth shows, in per cent.
+    /// Of everything TBetter shows, in per cent.
     #[serde(deserialize_with = "percent")]
     pub size: f32,
     pub replace_taskbar: bool,
@@ -1345,7 +1348,7 @@ impl Default for Bar {
             hidden_apps: vec![],
             always_show: vec![],
             icons: BTreeMap::new(),
-            start_button: StartButton::Smooth,
+            start_button: StartButton::TBetter,
             profiles: BTreeMap::new(),
             start_pins: None,
             tray_pins: vec![],
@@ -1682,7 +1685,7 @@ mod tests {
     #[test]
     #[ignore]
     fn local_config_migration() {
-        let path = std::env::var("SMOOTH_MIGRATION_CONFIG").unwrap();
+        let path = std::env::var("TBETTER_MIGRATION_CONFIG").unwrap();
         let text = std::fs::read_to_string(path).unwrap();
         let cfg = Config::parse(&text);
         let old = text.parse::<toml::Table>().unwrap();
@@ -1944,7 +1947,7 @@ mod tests {
     }
     #[test]
     fn a_file_of_another_program_holds_no_settings() {
-        for t in ["", "[package]\nname = \"smooth\"", "bar = 3", "[bar"] {
+        for t in ["", "[package]\nname = \"tbetter\"", "bar = 3", "[bar"] {
             assert_eq!(Config::given(t), None, "{t:?}");
         }
         assert_eq!(Config::given("[bar]\nhide = \"always\"").unwrap().bar.hide, Hide::Always);
@@ -1967,6 +1970,19 @@ mod tests {
         assert!(Config::parse(&toml::to_string_pretty(&c).unwrap()).bar.profiles.is_empty(), "nobody needs it any more");
     }
 
+    #[test]
+    fn materials_and_legacy_start_button_round_trip() {
+        let mut cfg = Config::parse("[look]\nglass = \"hyper-glass\"\n[bar]\nstart_button = \"smooth\"");
+        assert_eq!(cfg.look.glass, Glass::HyperGlass);
+        assert_eq!(toml::from_str::<toml::Table>(&toml::to_string(&cfg).unwrap()).unwrap()["look"]["glass"].as_str(), Some("hyper-glass"));
+        for &glass in Glass::ALL {
+            cfg.look.glass = glass;
+            assert_eq!(Config::parse(&toml::to_string(&cfg).unwrap()).look.glass, glass);
+            assert_eq!(glass.live(), matches!(glass, Glass::Live | Glass::HyperGlass));
+        }
+        assert_eq!(serde_json::from_str::<StartButton>(r#""smooth""#).unwrap(), StartButton::TBetter);
+        assert_eq!(serde_json::to_string(&StartButton::TBetter).unwrap(), r#""tbetter""#);
+    }
     #[test]
     fn start_border_is_independent_of_the_dock_and_classic_menus() {
         let mut c = Config::parse("[look]\ndock_glow = 4\nmenu_border = 20\n");
@@ -2246,7 +2262,7 @@ mod tests {
     }
     #[test]
     fn a_broken_file_is_kept() {
-        let p = std::env::temp_dir().join(format!("smooth-{}.toml", std::process::id()));
+        let p = std::env::temp_dir().join(format!("tbetter-{}.toml", std::process::id()));
         std::fs::write(&p, "[look\ntint = 0.5").unwrap();
         assert_eq!(Config::load(&p), Config::default());
         let copy = p.with_extension("broken.toml");

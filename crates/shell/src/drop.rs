@@ -1,8 +1,8 @@
 //! Things dragged onto the bar from other programs.
 use crate::win::{push, Ev};
-use smooth_core::stash::is_picture;
-use smooth_platform::util::{hwnd, text as name_of};
-use smooth_platform::{apps, clipboard};
+use tbetter_core::stash::is_picture;
+use tbetter_platform::util::{hwnd, text as name_of};
+use tbetter_platform::{apps, clipboard};
 use std::cell::{Cell, RefCell};
 use std::sync::atomic::Ordering::Relaxed;
 use windows::core::*;

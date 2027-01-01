@@ -1,6 +1,6 @@
 //! Labels for controls specific to TBetter. The upstream catalog remains
 //! the source of translations for shared controls, including the update prompts.
-use smooth_core::i18n::{find, language_code};
+use tbetter_core::i18n::{find, language_code};
 
 macro_rules! labels {
     ($($id:ident => $en:literal, $ar:literal, $fa:literal;)*) => {
@@ -45,6 +45,8 @@ labels! {
     PlaybackHelp => "Allow 16 MB while media plays. Return to 12 MB when paused.", "السماح بـ 16 ميغابايت أثناء التشغيل والعودة إلى 12 عند الإيقاف المؤقت.", "هنگام پخش ۱۶ مگابایت و هنگام توقف ۱۲ مگابایت.";
     Custom => "Custom…", "مخصّص…", "سفارشی…";
     Day => "Day of month", "اليوم من الشهر", "روز ماه";
+    Material => "Live blur or a fixed backdrop", "تمويه مباشر أو خلفية ثابتة", "تاری زنده یا پس‌زمینهٔ ثابت";
+    Hyper => "Frosted glass with live refraction", "زجاج مصنفر بانكسار مباشر", "شیشهٔ مات با شکست نور زنده";
     Glow => "Dock edge glow", "توهج حواف شريط التطبيقات", "درخشش لبهٔ داک";
     TileHelp => "Drag a title bar to swap tiles. Resize an edge to move the divider.", "اسحب شريط العنوان لتبديل مواضع النوافذ. اسحب الحافة لتحريك الفاصل.", "برای جابه‌جایی پنجره‌ها نوار عنوان را بکشید. برای حرکت دادن جداکننده، لبه را بکشید.";
     FollowAI => "Follow the active AI", "تتبّع مساعد الذكاء الاصطناعي النشط", "دنبال کردن هوش مصنوعی فعال";
@@ -94,7 +96,7 @@ mod tests {
 
     #[test]
     fn localized_update_button_keeps_english_search_alias() {
-        for lang in smooth_core::i18n::locales().iter().filter(|l| l.code != "en") {
+        for lang in tbetter_core::i18n::locales().iter().filter(|l| l.code != "en") {
             let title = Label::CheckUpdates.in_language(lang.code);
             assert_ne!(title, "Check for updates", "{}", lang.code);
             assert_eq!(english_for(title, lang.code), Some("Check for updates"));

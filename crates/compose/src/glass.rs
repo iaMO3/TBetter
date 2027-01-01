@@ -4,9 +4,9 @@
 //! compositor, and everything else is an expression of them, so no part can lag behind another.
 use crate::effect::Effect;
 use crate::gfx::Gfx;
-use smooth_motion::{Animated, Spring};
-use smooth_shapes::color::{Color, Palette};
-use smooth_shapes::{rect, Rect};
+use tbetter_motion::{Animated, Spring};
+use tbetter_shapes::color::{Color, Palette};
+use tbetter_shapes::{rect, Rect};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -348,6 +348,31 @@ impl Glass {
         self.backdrop.SetBrush(&brush)
     }
 
+    /// Frost every channel and bend the edge over the same live DWM surface.
+    /// No capture loop is needed while the desktop is still.
+    pub fn hyper_glass(&self, strength: u8, scale: f32, dark: bool, tint: f32) -> Result<()> {
+        let c = &self.gfx.compositor;
+        let input = CompositionEffectSourceParameter::Create(h!("scene"))?;
+        let soft = Effect::blur(input.cast()?, 5.5 * scale);
+        let effect = Effect::saturation(soft.cast()?, if dark { 1.42 } else { 1.20 });
+        let brush = c.CreateEffectFactory(&effect)?.CreateBrush()?;
+        brush.SetSourceParameter(h!("scene"), &c.CreateHostBackdropBrush()?)?;
+        let film = c.CreateLinearGradientBrush()?;
+        film.SetStartPoint(Vector2 { X: 0., Y: 0. })?;
+        film.SetEndPoint(Vector2 { X: 0.76, Y: 1. })?;
+        let density = (tint.clamp(0.30, 0.95) - 0.30) / 0.65;
+        let base = if dark { 0.32 } else { 0.44 } + density * 0.30;
+        let colors = if dark { [0x1b2030, 0x101521, 0x080d17] } else { [0xfaffff, 0xf3f8ff, 0xe2ebfa] };
+        for (at, rgb, alpha) in [(0., colors[0], base - 0.06), (0.48, colors[1], base), (1., colors[2], base + 0.04)] {
+            let color = windows::UI::Color { A: (255. * alpha).round() as u8, R: (rgb >> 16) as u8, G: (rgb >> 8) as u8, B: rgb as u8 };
+            film.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(at, color)?)?;
+        }
+        self.backdrop.SetBrush(&brush)?;
+        self.tint.SetBrush(&film)?;
+        if strength > 0 { self.lens_edge(strength.min(100) as f32 / 100., scale)?; }
+        Ok(())
+    }
+
     /// One optical finish for the dock and native popups. Reuse the live
     /// backdrop and the animated outline, including while an island expands.
     pub fn liquid(&self, strength: u8, scale: f32, dark: bool, menu_opacity: Option<u8>) -> Result<()> {
@@ -413,7 +438,9 @@ impl Glass {
         let layer = c.CreateContainerVisual()?;
         layer.StartAnimation(h!("Offset"), &self.expr(h!("Vector3(g.px - g.w * g.ax, g.py - g.h * g.ay, 0)"))?)?;
         let center = self.expr(h!("Vector2(g.w * 0.5, g.h * 0.5)"))?;
-        for (inset, zoom) in [(0., 1.46), (2., 1.17), (5., 1.05), (9., 1.)] {
+        // Keep the normal backdrop in the center. A 9 px inset used to
+        // square off 9 px corners and leave a hard box around every icon.
+        for (inset, zoom) in [(0., 1.12), (1., 1.045), (2.25, 1.012), (3.5, 1.)] {
             let strip = c.CreateSpriteVisual()?;
             strip.StartAnimation(h!("Size"), &size)?;
             if zoom == 1. {
@@ -430,14 +457,14 @@ impl Glass {
                 let geo = c.CreateRoundedRectangleGeometry()?;
                 geo.SetOffset(Vector2 { X: d, Y: d })?;
                 geo.StartAnimation(h!("Size"), &self.expr(&HSTRING::from(format!("Vector2(Max(g.w - {0}, 0), Max(g.h - {0}, 0))", 2. * d)))?)?;
-                geo.StartAnimation(h!("CornerRadius"), &self.expr(&HSTRING::from(format!("Vector2(Max(g.r - {d}, 0), Max(g.r - {d}, 0))")))?)?;
+                geo.StartAnimation(h!("CornerRadius"), &self.expr(&HSTRING::from(format!("Vector2(Max(g.r - {d}, g.r * 0.5), Max(g.r - {d}, g.r * 0.5))")))?)?;
                 strip.SetClip(&c.CreateGeometricClipWithGeometry(&geo)?)?;
             }
             layer.Children()?.InsertAtTop(&strip)?;
         }
-        layer.SetOpacity(amount * 0.78)?;
+        layer.SetOpacity(amount * 0.62)?;
         self.tint.Parent()?.Children()?.InsertBelow(&layer, &self.tint)?;
-        self.lens.replace(Some((layer, amount * 0.78)));
+        self.lens.replace(Some((layer, amount * 0.62)));
         Ok(())
     }
 
@@ -455,7 +482,7 @@ impl Glass {
     pub fn panel_edge(&self, percent: u8, start: bool) -> Result<()> {
         self.edge_glow(percent)?;
         if let Some((layer, original)) = self.lens.borrow().as_ref() {
-            layer.SetOpacity(if start { original * self.rim_strength.get() } else { *original })?;
+            layer.SetOpacity(if self.bare.get() { 0. } else if start { original * self.rim_strength.get() } else { *original })?;
         }
         Ok(())
     }
@@ -564,6 +591,9 @@ impl Glass {
         }
         let parts: [Visual; 3] = [self.shadow.cast()?, self.backdrop.cast()?, self.tint.cast()?];
         parts.iter().try_for_each(|v| fade(v, None, if on { 0.0 } else { 1.0 }, time, Duration::ZERO))?;
+        if let Some((layer, original)) = self.lens.borrow().as_ref() {
+            fade(layer, None, if on { 0. } else { *original }, time, Duration::ZERO)?;
+        }
         fade(&self.rim, None, if on { 0. } else { self.rim_strength.get() }, time, Duration::ZERO)
     }
     /// It ends where windows begin, so it throws no shadow on them.

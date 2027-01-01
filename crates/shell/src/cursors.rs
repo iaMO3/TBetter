@@ -1,8 +1,8 @@
 //! Native cursor shapes. Windows owns the installed handles and animates the busy ring.
-use smooth_compose::{Gfx, Painter};
-use smooth_core::color::{Color, rgb};
-use smooth_core::rect;
-use smooth_platform::util;
+use tbetter_compose::{Gfx, Painter};
+use tbetter_core::color::{Color, rgb};
+use tbetter_core::rect;
+use tbetter_platform::util;
 use std::fs;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::HSTRING;

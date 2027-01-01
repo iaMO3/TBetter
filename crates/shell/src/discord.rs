@@ -8,8 +8,8 @@ use crate::{
     ui::{g, Kind, Ui},
     views::topic,
 };
-use smooth_core::{color::Color, Rect};
-use smooth_platform::{util, wins};
+use tbetter_core::{color::Color, Rect};
+use tbetter_platform::{util, wins};
 use std::{
     sync::mpsc::{self, SyncSender},
     time::Duration,
@@ -325,7 +325,7 @@ impl App {
     }
 }
 
-fn app(st: &State) -> Option<&smooth_platform::apps::App> {
+fn app(st: &State) -> Option<&tbetter_platform::apps::App> {
     st.apps.iter().find(|a| a.name.eq_ignore_ascii_case("Discord") || discord(&a.target))
 }
 
@@ -375,11 +375,11 @@ fn tile(ui: &mut Ui, r: Rect, cmd: Command, active: Option<bool>) {
     let c = ui.c;
     let on = active == Some(true);
     let label = match (cmd, on) {
-        (Command::Mic, false) => smooth_core::i18n::tr("Mute"),
-        (Command::Mic, true) => smooth_core::i18n::tr("Unmute"),
-        (Command::Deafen, false) => smooth_core::i18n::tr("Deafen"),
-        (Command::Deafen, true) => smooth_core::i18n::tr("Undeafen"),
-        (Command::Leave, _) => smooth_core::i18n::tr("Disconnect"),
+        (Command::Mic, false) => tbetter_core::i18n::tr("Mute"),
+        (Command::Mic, true) => tbetter_core::i18n::tr("Unmute"),
+        (Command::Deafen, false) => tbetter_core::i18n::tr("Deafen"),
+        (Command::Deafen, true) => tbetter_core::i18n::tr("Undeafen"),
+        (Command::Leave, _) => tbetter_core::i18n::tr("Disconnect"),
     };
     let enabled = active.is_some();
     let end = cmd == Command::Leave;
@@ -411,7 +411,7 @@ pub fn draw(ui: &mut Ui, mut a: Rect, foot: Rect) {
     let count = st.sound.inputs.len();
     let h = ((a.h - 35. * count.clamp(1, 3) as f32) / 240.).clamp(0.76, 1.);
     let mut card = a.cut_top(68. * h);
-    ui.wash(card, 16., smooth_core::color::rgb(0x5865f2), 0.08);
+    ui.wash(card, 16., tbetter_core::color::rgb(0x5865f2), 0.08);
     card = card.inset(12., 0.);
     logo(ui, card.cut_left(42.).center(38., 38.));
     card.cut_left(10.);
@@ -424,20 +424,20 @@ pub fn draw(ui: &mut Ui, mut a: Rect, foot: Rect) {
         let width = if card.w < 275. { 40. } else { 120. };
         let button = card.cut_right(width).center(width, 34.);
         if width < 100. {
-            ui.icon_button(button, g::WINDOW, smooth_core::i18n::tr("Open Discord"), action);
+            ui.icon_button(button, g::WINDOW, tbetter_core::i18n::tr("Open Discord"), action);
         } else {
-            ui.button(button, Some(g::WINDOW), smooth_core::i18n::tr("Open Discord"), Kind::Normal, action);
+            ui.button(button, Some(g::WINDOW), tbetter_core::i18n::tr("Open Discord"), Kind::Normal, action);
         }
         card.cut_right(5.);
     }
     let status = if panel.voice.is_none() {
-        smooth_core::i18n::tr("Checking voice controls…")
+        tbetter_core::i18n::tr("Checking voice controls…")
     } else if v.leave {
-        smooth_core::i18n::tr("Voice connected")
+        tbetter_core::i18n::tr("Voice connected")
     } else if v.muted.is_some() || v.deaf.is_some() {
-        smooth_core::i18n::tr("Voice controls available")
+        tbetter_core::i18n::tr("Voice controls available")
     } else {
-        smooth_core::i18n::tr("Voice controls unavailable")
+        tbetter_core::i18n::tr("Voice controls unavailable")
     };
     let mut title = card.center(card.w, 43.);
     ui.text("Discord", title.cut_top(23.), 17., 600, c.text);
@@ -450,12 +450,12 @@ pub fn draw(ui: &mut Ui, mut a: Rect, foot: Rect) {
     tile(ui, cols[1], Command::Deafen, v.deaf);
     tile(ui, cols[2], Command::Leave, v.leave.then_some(false));
     let mut heading = a.cut_top(43. * h);
-    ui.text(smooth_core::i18n::tr("Windows audio"), heading.cut_left(121.), 14., 600, c.text);
-    ui.right(smooth_core::i18n::tr("Affects other apps"), heading, 12., 400, c.dim);
+    ui.text(tbetter_core::i18n::tr("Windows audio"), heading.cut_left(121.), 14., 600, c.text);
+    ui.right(tbetter_core::i18n::tr("Affects other apps"), heading, 12., 400, c.dim);
     let sound = a.cut_top(39. * h).columns(3, 8.);
-    ui.button(sound[0], Some(g::MIC), smooth_core::i18n::tr("Toggle mic"), Kind::Normal, Act::Desk(Action::Mic)).tip = Some(smooth_core::i18n::tr("Toggle the Windows communications microphone").into());
-    ui.button(sound[1], Some(if st.sound.muted { g::MUTE } else { g::SPEAKER }), if st.sound.muted { smooth_core::i18n::tr("Unmute PC") } else { smooth_core::i18n::tr("Mute PC") }, Kind::Normal, Act::Mute);
-    ui.button(sound[2], Some(g::SLIDERS), smooth_core::i18n::tr("Mixer"), Kind::Normal, Act::Open(What::Quick(Quick::Sound)));
+    ui.button(sound[0], Some(g::MIC), tbetter_core::i18n::tr("Toggle mic"), Kind::Normal, Act::Desk(Action::Mic)).tip = Some(tbetter_core::i18n::tr("Toggle the Windows communications microphone").into());
+    ui.button(sound[1], Some(if st.sound.muted { g::MUTE } else { g::SPEAKER }), if st.sound.muted { tbetter_core::i18n::tr("Unmute PC") } else { tbetter_core::i18n::tr("Mute PC") }, Kind::Normal, Act::Mute);
+    ui.button(sound[2], Some(g::SLIDERS), tbetter_core::i18n::tr("Mixer"), Kind::Normal, Act::Open(What::Quick(Quick::Sound)));
     a.cut_top(7. * h);
     let per = ((a.h / 32.).floor() as usize).clamp(1, 3);
     let error = panel.error.or_else(|| (panel.voice.is_some() && (v.muted.is_none() || v.deaf.is_none())).then_some(UNAVAILABLE));
@@ -483,7 +483,7 @@ pub fn draw(ui: &mut Ui, mut a: Rect, foot: Rect) {
         ui.p.icon(g::MIC, line.cut_left(23.), 13., c.dim);
         let names = st.in_use.microphone.iter().take(4).map(|n| util::file_stem(n)).collect::<Vec<_>>();
         ui.text(
-            &if names.is_empty() { smooth_core::i18n::tr("No microphone activity detected").to_string() } else { smooth_core::i18n::tr("Using the mic · {}").replace("{}", &names.join(", ")) },
+            &if names.is_empty() { tbetter_core::i18n::tr("No microphone activity detected").to_string() } else { tbetter_core::i18n::tr("Using the mic · {}").replace("{}", &names.join(", ")) },
             line,
             12.,
             400,

@@ -1,6 +1,6 @@
 //! A second, tiny process that waits for the first one to end. However that happens, the
 //! Windows taskbar comes back.
-use smooth_platform::{taskbar, util};
+use tbetter_platform::{taskbar, util};
 use std::os::windows::process::CommandExt;
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -19,7 +19,7 @@ pub fn ram_limit(on: bool, helper: bool) {
     set_limit(on, max);
 }
 
-use smooth_core::config::IdleBudget;
+use tbetter_core::config::IdleBudget;
 
 // Both Windows working sets count against the idle budget. Round the
 // shell allowance down to a page after reserving the recovery process.
@@ -205,7 +205,7 @@ fn set_limit(on: bool, max: usize) {
 }
 
 /// Tells a copy that is started after a crash how many there were in a row.
-const CRASHES: &str = "SMOOTH_CRASHES";
+const CRASHES: &str = "TBETTER_CRASHES";
 
 fn spawn(how: &str, pid: u32, crashes: u32) {
     if let Ok(exe) = std::env::current_exe() {
@@ -238,7 +238,7 @@ fn again(code: u32, lived: Duration, before: u32) -> Option<u32> {
 
 /// Everything we have changed about Explorer.
 pub fn give_back() {
-    smooth_platform::indicator::restore();
+    tbetter_platform::indicator::restore();
     let rooms = taskbar::hidden().then(taskbar::Rooms::now);
     taskbar::restore();
     if let Some(rooms) = rooms {
@@ -252,7 +252,7 @@ pub fn watch(pid: u32) {
     // It may have ended before we could look. Then nobody knows how, but the taskbar is still to be put back.
     let end = unsafe {
         OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok().map(|p| {
-            let limited = smooth_core::config::Config::load(&util::data_dir().join("config.toml")).general.limit_ram;
+            let limited = tbetter_core::config::Config::load(&util::data_dir().join("config.toml")).general.limit_ram;
             // Holds almost nothing in memory while it waits.
             let _ = SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX);
             let since = Instant::now();
@@ -279,7 +279,7 @@ pub fn watch(pid: u32) {
         if end.is_some_and(|(code, _)| code != 0) && util::data_dir().join("Pointers").exists() {
             crate::cursors::restore();
         }
-        smooth_platform::wins::peek(None);
+        tbetter_platform::wins::peek(None);
     }
     put_back();
     let row = end.and_then(|(code, lived)| again(code, lived, before));
@@ -299,7 +299,10 @@ pub fn watch(pid: u32) {
 /// Each data folder has its own instance.
 fn name() -> HSTRING {
     let id = util::data_dir().to_string_lossy().to_lowercase().bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
-    HSTRING::from(format!("Local\\SmoothShell-{id:016x}"))
+    let dir = util::data_dir();
+    let legacy = dir.file_name().is_some_and(|v| v.eq_ignore_ascii_case(tbetter_core::legacy::ID)) || util::portable_home().is_some();
+    let key = if legacy { tbetter_core::legacy::MUTEX } else { "TBetterShell" };
+    HSTRING::from(format!("Local\\{key}-{id:016x}"))
 }
 fn running() -> bool {
     unsafe { OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, &name()).map(|m| CloseHandle(m)).is_ok() }

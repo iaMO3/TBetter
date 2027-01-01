@@ -45,9 +45,8 @@ pub mod tray_menu;
 pub mod usage;
 pub mod wheel;
 
-pub use smooth_shapes::{color, geom, rect, Rect};
+pub use tbetter_shapes::{color, geom, rect, Rect};
 
 /// The one place the product name lives.
 pub const APP: &str = "TBetter";
-/// Stable storage and startup key across branding changes.
-pub const APP_ID: &str = "Smooth";
+pub mod legacy;

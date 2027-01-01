@@ -7,13 +7,13 @@ use crate::{
     ui::{g, Kind, Ui},
     views::topic,
 };
-use smooth_core::{
+use tbetter_core::{
     config::Island,
     date::{minutes, Date},
     prayer::{self, Display, Language, Settings, Site},
     Rect,
 };
-use smooth_platform::{util, web};
+use tbetter_platform::{util, web};
 use std::ffi::c_void;
 use windows::Win32::Globalization::*;
 
@@ -155,13 +155,13 @@ pub struct Clock {
     pub finding: bool,
 }
 fn arabic(cfg: &Settings) -> bool {
-    cfg.language == Language::Arabic || cfg.language == Language::Auto && smooth_core::i18n::language_code() == "ar"
+    cfg.language == Language::Arabic || cfg.language == Language::Auto && tbetter_core::i18n::language_code() == "ar"
 }
 fn message(cfg: &Settings, key: &'static str) -> &'static str {
     match cfg.language {
-        Language::Auto => smooth_core::i18n::tr(key),
+        Language::Auto => tbetter_core::i18n::tr(key),
         Language::English => key,
-        Language::Arabic => smooth_core::i18n::find("ar").map_or(key, |locale| locale.text(key)),
+        Language::Arabic => tbetter_core::i18n::find("ar").map_or(key, |locale| locale.text(key)),
     }
 }
 pub fn names(cfg: &Settings) -> [&'static str; 6] {
@@ -181,7 +181,7 @@ fn digits(text: String, cfg: &Settings) -> String {
 fn time_label(cfg: &Settings, t: i64, h24: bool) -> String {
     let h = t / 60;
     if cfg.language == Language::Auto && !arabic(cfg) {
-        return smooth_core::date::clock(t, h24);
+        return tbetter_core::date::clock(t, h24);
     }
     let label = if h24 {
         format!("{h}:{:02}", t % 60)
@@ -257,12 +257,12 @@ fn lookup(q: &str, lang: &str) -> Vec<Site> {
         return vec![];
     }
 
-    for name in smooth_core::feeds::town_names(q) {
-        let url = format!("https://geocoding-api.open-meteo.com/v1/search?count=30&language={lang}&name={}", smooth_core::search::encode(&name));
+    for name in tbetter_core::feeds::town_names(q) {
+        let url = format!("https://geocoding-api.open-meteo.com/v1/search?count=30&language={lang}&name={}", tbetter_core::search::encode(&name));
         let Ok(data) = web::get(&url) else {
             break;
         };
-        let sites: Vec<_> = smooth_core::feeds::located_towns(&data, &name)
+        let sites: Vec<_> = tbetter_core::feeds::located_towns(&data, &name)
             .into_iter()
             .map(|(town, zone)| Site { name: town.name, region: town.region, lat: town.lat, lon: town.lon, zone })
             .filter(Site::valid)
@@ -285,7 +285,7 @@ impl App {
         let lang = match self.st.cfg.prayer.language {
             Language::Arabic => "ar",
             Language::English => "en",
-            Language::Auto => smooth_core::i18n::language_code().split('-').next().unwrap_or("en"),
+            Language::Auto => tbetter_core::i18n::language_code().split('-').next().unwrap_or("en"),
         };
         util::thread("Prayer city", move || link.send(Msg::PrayerSites(turn, lookup(&q, lang))));
     }

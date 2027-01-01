@@ -7,8 +7,8 @@ use crate::{
     ui::{Kind, Ui},
 };
 use mailparse::MailHeaderMap;
-use smooth_core::{edit::TextBox, store, Rect};
-use smooth_platform::util;
+use tbetter_core::{edit::TextBox, store, Rect};
+use tbetter_platform::util;
 use std::{
     fs,
     io::Write,
@@ -163,13 +163,21 @@ fn host(email: &str, server: &str) -> Result<String> {
     }
     Ok(name.to_ascii_lowercase())
 }
-fn target(email: &str, h: &str) -> Vec<u16> {
-    format!("SmoothEnhanced/IMAP/{h}/{email}\0").encode_utf16().collect()
+fn target(prefix: &str, email: &str, h: &str) -> Vec<u16> {
+    format!("{prefix}/IMAP/{h}/{email}\0").encode_utf16().collect()
 }
 fn password(email: &str, h: &str) -> Option<String> {
+    [tbetter_core::APP, tbetter_core::legacy::IMAP].into_iter().find_map(|prefix| stored(prefix, email, h))
+}
+fn forget_password(email: &str, h: &str) -> bool {
+    [tbetter_core::APP, tbetter_core::legacy::IMAP].into_iter().all(|prefix| {
+        stored(prefix, email, h).is_none() || unsafe { CredDeleteW(PCWSTR(target(prefix, email, h).as_ptr()), CRED_TYPE_GENERIC, None) }.is_ok()
+    })
+}
+fn stored(prefix: &str, email: &str, h: &str) -> Option<String> {
     unsafe {
         let mut ptr = std::ptr::null_mut();
-        CredReadW(PCWSTR(target(email, h).as_ptr()), CRED_TYPE_GENERIC, None, &mut ptr).ok()?;
+        CredReadW(PCWSTR(target(prefix, email, h).as_ptr()), CRED_TYPE_GENERIC, None, &mut ptr).ok()?;
         let cred = &*ptr;
         let value = if cred.CredentialBlobSize > 0 && !cred.CredentialBlob.is_null() {
             String::from_utf8(std::slice::from_raw_parts(cred.CredentialBlob, cred.CredentialBlobSize as usize).to_vec()).ok()
@@ -181,7 +189,7 @@ fn password(email: &str, h: &str) -> Option<String> {
     }
 }
 fn remember(email: &str, h: &str, pass: &str) -> bool {
-    let mut target = target(email, h);
+    let mut target = target(tbetter_core::APP, email, h);
     let mut user: Vec<_> = email.encode_utf16().chain([0]).collect();
     let c = CREDENTIALW {
         Type: CRED_TYPE_GENERIC,
@@ -202,7 +210,7 @@ pub fn prefill(st: &mut State) {
 }
 pub fn forget(st: &mut State) {
     let (e, h): (String, String) = store::load(&file("mail.json"));
-    if !e.is_empty() && password(&e, &h).is_some() && unsafe { CredDeleteW(PCWSTR(target(&e, &h).as_ptr()), CRED_TYPE_GENERIC, None) }.is_err() {
+    if !e.is_empty() && !forget_password(&e, &h) {
         st.desk.info = "Unable to remove the saved password.".into();
         return;
     }
@@ -336,9 +344,7 @@ fn inbox(r: &mut Response, e: String, server: String, new: String) -> Result<()>
     let (old, prev): (String, String) = store::load(&file("mail.json"));
     store::save(&file("mail.json"), &(&e, &h)).map_err(|_| "Cannot save mailbox settings.")?;
     if !old.is_empty() && (old != e || prev != h) {
-        unsafe {
-            let _ = CredDeleteW(PCWSTR(target(&old, &prev).as_ptr()), CRED_TYPE_GENERIC, None);
-        }
+        forget_password(&old, &prev);
     }
     r.status = format!("{} recent messages · click Inbox to refresh", r.lines.len());
     Ok(())
@@ -497,12 +503,12 @@ fn steam(s: &str, k: &str) -> Option<String> {
     })
 }
 fn timed_text(r: &mut Response, title: &str, artist: &str, duration: u64) -> Result<()> {
-    use smooth_core::search::encode;
+    use tbetter_core::search::encode;
     if title.trim().is_empty() || artist.trim().is_empty() {
         return Err("This track has no title or artist.");
     }
     let url = format!("https://lrclib.net/api/search?track_name={}&artist_name={}", encode(title), encode(artist));
-    let response = smooth_platform::web::get(&url).map_err(|_| "Could not reach LRCLIB.")?;
+    let response = tbetter_platform::web::get(&url).map_err(|_| "Could not reach LRCLIB.")?;
     let rows: Vec<serde_json::Value> = serde_json::from_str(&response).map_err(|_| "Unexpected lyrics response.")?;
     let best = rows
         .iter()
@@ -577,7 +583,7 @@ pub fn downloads(r: &mut Response) {
         if let Some(&b) = known.get(name) {
             progress = format!(" · {:.0}%", 100. * *n as f64 / b as f64);
             if speed > 0. {
-                progress.push_str(&format!(" · {} left", smooth_core::date::countdown(((b - *n) as f64 / 1048576. / speed).ceil() as i64)));
+                progress.push_str(&format!(" · {} left", tbetter_core::date::countdown(((b - *n) as f64 / 1048576. / speed).ceil() as i64)));
             }
         }
         r.lines.push(format!("{speed:.1} MiB/s   ·   {:.1} MiB{progress}   ·   {name}", *n as f64 / 1048576.));

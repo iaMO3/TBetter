@@ -3,7 +3,7 @@
 use crate::util::{process_path, take};
 use crate::Post;
 use std::sync::OnceLock;
-use smooth_core::hush::{out, Hush};
+use tbetter_core::hush::{out, Hush};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::time::Duration;
 use windows::core::*;

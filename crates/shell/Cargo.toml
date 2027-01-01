@@ -1,5 +1,5 @@
 [package]
-name = "smooth-shell"
+name = "tbetter-shell"
 description = "A shell for Windows 11: a floating bar of glass islands and a pill that turns into whatever you need"
 version.workspace = true
 edition.workspace = true
@@ -12,10 +12,10 @@ name = "TBetter"
 path = "src/main.rs"
 
 [dependencies]
-smooth-core.workspace = true
-smooth-motion.workspace = true
-smooth-compose.workspace = true
-smooth-platform.workspace = true
+tbetter-core.workspace = true
+tbetter-motion.workspace = true
+tbetter-compose.workspace = true
+tbetter-platform.workspace = true
 serde_json.workspace = true
 serde.workspace = true
 mailparse = "0.16"

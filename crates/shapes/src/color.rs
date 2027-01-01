@@ -112,8 +112,8 @@ fn accent_channels<const R: usize, const B: usize>(rgba: &[u8]) -> Option<Color>
         sum[i].1 += c.g * k;
         sum[i].2 += c.b * k;
     }
-    let smooth = |i: usize| w[i] + 0.6 * (w[(i + 1) % 36] + w[(i + 35) % 36]);
-    let i = (0..36).max_by(|&a, &b| smooth(a).total_cmp(&smooth(b)))?;
+    let filtered = |i: usize| w[i] + 0.6 * (w[(i + 1) % 36] + w[(i + 35) % 36]);
+    let i = (0..36).max_by(|&a, &b| filtered(a).total_cmp(&filtered(b)))?;
     if w[i] < n * 0.004 || w[i] == 0.0 {
         return None;
     }

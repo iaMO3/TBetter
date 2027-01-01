@@ -1,26 +1,26 @@
 //! Everything the interface can show, and everything it can ask for.
 use crate::ui::Badge;
-use smooth_compose::Bitmap;
-use smooth_core::agents::{Agent, Maker, Phase};
-use smooth_core::calendars::{self, Day};
-use smooth_core::color::{Color, Contrast, Palette};
-use smooth_core::config::{Agents, Animations, AppsOn, AtRest, Border, Calendar, Config, Corner, DateShows, Hide, Island, Previews, Profile, Saving, Several, Tool, TrayDrop};
-use smooth_core::date::{countdown, minutes, Date};
-use smooth_core::edit::TextBox;
-use smooth_core::feeds::{Town, Weather};
-use smooth_core::habits::Habits;
-use smooth_core::i18n::{self, tr};
-use smooth_core::ics::Event;
-use smooth_core::jumps::Group;
-use smooth_core::lyrics::{self, Line};
-use smooth_core::release::{Release, Version};
-use smooth_core::start::{Folder, StartPins, Tile};
-use smooth_core::stash::{Sort, Stash};
-use smooth_core::store::{OwnEvent, ScreenTime, Todo};
-use smooth_core::tasks::{Aside, Task};
-use smooth_core::usage::Plan;
-use smooth_platform as os;
-use smooth_platform::image::Pixels;
+use tbetter_compose::Bitmap;
+use tbetter_core::agents::{Agent, Maker, Phase};
+use tbetter_core::calendars::{self, Day};
+use tbetter_core::color::{Color, Contrast, Palette};
+use tbetter_core::config::{Agents, Animations, AppsOn, AtRest, Border, Calendar, Config, Corner, DateShows, Hide, Island, Previews, Profile, Saving, Several, Tool, TrayDrop};
+use tbetter_core::date::{countdown, minutes, Date};
+use tbetter_core::edit::TextBox;
+use tbetter_core::feeds::{Town, Weather};
+use tbetter_core::habits::Habits;
+use tbetter_core::i18n::{self, tr};
+use tbetter_core::ics::Event;
+use tbetter_core::jumps::Group;
+use tbetter_core::lyrics::{self, Line};
+use tbetter_core::release::{Release, Version};
+use tbetter_core::start::{Folder, StartPins, Tile};
+use tbetter_core::stash::{Sort, Stash};
+use tbetter_core::store::{OwnEvent, ScreenTime, Todo};
+use tbetter_core::tasks::{Aside, Task};
+use tbetter_core::usage::Plan;
+use tbetter_platform as os;
+use tbetter_platform::image::Pixels;
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::rc::Rc;
@@ -303,7 +303,7 @@ pub enum Act {
     EndProgram(os::stats::Process),
     Window(isize),
     ShowDesktop,
-    PrayerSite(smooth_core::prayer::Site),
+    PrayerSite(tbetter_core::prayer::Site),
     PrayerDay(i8),
     /// Go to that virtual desktop, or look at the windows of all of them when it is on show already.
     Desktop(usize),
@@ -619,7 +619,7 @@ pub struct TrayDrag {
 }
 impl TrayDrag {
     /// The pins after letting go. From the bar into a panel is off the bar as well.
-    pub fn pins(&self, bar: &mut smooth_core::config::Bar) {
+    pub fn pins(&self, bar: &mut tbetter_core::config::Bar) {
         let off = self.pinned && matches!(self.to, TrayDrop::Among(_));
         bar.drop_tray(&self.key, if off { &TrayDrop::Out } else { &self.to });
     }
@@ -649,7 +649,7 @@ pub struct State {
 
     pub apps: Vec<os::apps::App>,
     pub installed_tools: Option<u64>,
-    pub search_names: Vec<smooth_core::search::Name>,
+    pub search_names: Vec<tbetter_core::search::Name>,
     pub wins: Vec<os::wins::Win>,
     /// Those of them on other virtual desktops, if Windows is set to show them in Alt+Tab only and not on the bar.
     pub away: Vec<isize>,
@@ -682,7 +682,7 @@ pub struct State {
     pub order: Vec<String>,
     pub taskbar_pins: Vec<String>,
     /// The same pins as Windows keeps them.
-    pub shortcuts: Vec<smooth_core::tasks::Shortcut>,
+    pub shortcuts: Vec<tbetter_core::tasks::Shortcut>,
     pub icons: RefCell<HashMap<String, Option<Rc<Bitmap>>>>,
     pub library_icons: HashMap<String, Rc<Bitmap>>,
     pub wanted: RefCell<HashSet<String>>,
@@ -698,7 +698,7 @@ pub struct State {
     pub net: os::net::Net,
     pub battery: Option<os::power::Battery>,
     pub keyboard_charge: os::ak820::Status,
-    pub key_est: smooth_core::store::KeyboardEstimate,
+    pub key_est: tbetter_core::store::KeyboardEstimate,
     /// Not 0 while Windows saves energy, see `Ev::Saver`.
     pub saver: u8,
     pub can_hibernate: bool,
@@ -720,7 +720,7 @@ pub struct State {
     pub stats: os::stats::Stats,
     pub cpu: VecDeque<f32>,
     /// The load of the graphics card that is shown.
-    pub gpu: smooth_core::gpu::Past,
+    pub gpu: tbetter_core::gpu::Past,
     pub traffic: VecDeque<(f32, f32)>,
     /// Those to choose from, as they were when somebody last wanted to.
     pub adapters: Vec<os::stats::Adapter>,
@@ -791,7 +791,7 @@ pub struct State {
     pub start_folder: Option<u32>,
     /// The folders that are open in the list of all apps.
     pub open_folders: std::collections::BTreeSet<String>,
-    pub pin_drag: Option<smooth_core::start::Drag>,
+    pub pin_drag: Option<tbetter_core::start::Drag>,
     /// What the list of copied things shows, and which part of them.
     pub clips: Vec<u64>,
     pub sort: Sort,
@@ -847,7 +847,7 @@ pub struct Display {
     pub name: String,
 }
 impl Display {
-    pub fn list_with_overrides(all: &[os::util::Monitor], names: &HashMap<String, os::util::MonitorName>, bar: &smooth_core::config::Bar) -> Vec<Self> {
+    pub fn list_with_overrides(all: &[os::util::Monitor], names: &HashMap<String, os::util::MonitorName>, bar: &tbetter_core::config::Bar) -> Vec<Self> {
         let mut displays = Self::list(all, names);
         if !bar.displays.is_empty() || !bar.screens.is_empty() {
             for (d, m) in displays.iter_mut().zip(all) {
@@ -896,11 +896,11 @@ pub struct NoteRow {
     pub open: bool,
 }
 impl State {
-    pub fn idle_budget(&self) -> smooth_core::config::IdleBudget {
+    pub fn idle_budget(&self) -> tbetter_core::config::IdleBudget {
         self.cfg.general.idle_budget_for(self.track.as_ref().is_some_and(|t| t.playing))
     }
 
-    pub fn bar_on(&self, id: isize) -> smooth_core::config::DisplayBar {
+    pub fn bar_on(&self, id: isize) -> tbetter_core::config::DisplayBar {
         let mut bar = self.cfg.bar.display(self.key(id), id == self.main);
         if !self.bars.is_empty() {
             bar.show = self.bars.contains(&id);
@@ -915,7 +915,7 @@ impl State {
     }
 
     pub fn new(cfg: Config, look: os::util::SystemLook) -> State {
-        let accent = smooth_core::color::rgb(0x7aa2f7);
+        let accent = tbetter_core::color::rgb(0x7aa2f7);
         let now = os::util::local_now();
         State {
             desk: Default::default(),
@@ -1097,7 +1097,7 @@ impl State {
         Date::of(self.now)
     }
     pub fn h24(&self) -> bool {
-        use smooth_core::config::Clock;
+        use tbetter_core::config::Clock;
         match self.cfg.general.clock {
             Clock::Auto => self.look.h24,
             Clock::H24 => true,
@@ -1106,7 +1106,7 @@ impl State {
     }
     /// The day weeks begin with: 0 = Monday … 6 = Sunday.
     pub fn first_day(&self) -> usize {
-        use smooth_core::config::Week;
+        use tbetter_core::config::Week;
         match self.cfg.general.week {
             Week::Auto => self.week,
             Week::Monday => 0,
@@ -1115,7 +1115,7 @@ impl State {
         }
     }
     pub fn clock(&self, minutes: i64) -> String {
-        smooth_core::date::clock(minutes, self.h24())
+        tbetter_core::date::clock(minutes, self.h24())
     }
     /// Whether dots stand for what is typed here.
     pub fn masked(&self, f: Field) -> bool {
@@ -1124,9 +1124,9 @@ impl State {
     /// The time at `secs` as the bar shows it.
     pub fn bar_clock(&self, secs: i64) -> String {
         if self.cfg.status.seconds {
-            smooth_core::date::clock_seconds(secs, self.h24())
+            tbetter_core::date::clock_seconds(secs, self.h24())
         } else {
-            self.clock(smooth_core::date::minutes(secs))
+            self.clock(tbetter_core::date::minutes(secs))
         }
     }
     /// A day in the calendar that months go by. `None` for the Gregorian one, about which nobody needs to be asked.
@@ -1155,7 +1155,7 @@ impl State {
     }
     /// Today as the bar would show it.
     pub fn bar_date(&self, how: DateShows) -> String {
-        let (day, d) = (self.today(), smooth_core::i18n::weekday_alone(self.today().weekday()));
+        let (day, d) = (self.today(), tbetter_core::i18n::weekday_alone(self.today().weekday()));
         // Windows writes a date in the calendar of the region, which may be another one.
         let short = || self.dated(day).map_or_else(|| os::util::short_date(day), |d| d.digits.clone());
         match how {
@@ -1208,7 +1208,7 @@ impl State {
     /// to keep apart.
     pub fn note_rows(&self) -> Vec<NoteRow> {
         let from: Vec<_> = self.notes.iter().map(|n| format!("{}\n{}\n{}", self.sender(n), n.app, n.source.as_deref().unwrap_or(""))).collect();
-        let groups = smooth_core::toast::groups(&from);
+        let groups = tbetter_core::toast::groups(&from);
         let row = |i| NoteRow { i, behind: vec![], group: None, open: false };
         if groups.len() < 2 {
             return (0..from.len()).map(row).collect();
@@ -1234,7 +1234,7 @@ impl State {
     /// The app a program is part of, or else the program itself.
     pub fn app_of(&self, exe: String) -> String {
         let apps: Vec<(&str, &str)> = self.apps.iter().map(|a| (a.id.as_str(), a.target.as_str())).collect();
-        smooth_core::tasks::match_app("", &exe, &apps).map_or(exe, |i| self.apps[i].id.clone())
+        tbetter_core::tasks::match_app("", &exe, &apps).map_or(exe, |i| self.apps[i].id.clone())
     }
     pub fn app_name(&self, id: &str) -> String {
         if let Some(a) = self.app(id) {
@@ -1300,7 +1300,7 @@ impl State {
     pub fn tasks_on(&self, monitor: isize) -> Vec<Task> {
         let all = self.apps_on(monitor);
         if self.cfg.bar.several == Several::Apart {
-            smooth_core::tasks::apart(all, &self.opened)
+            tbetter_core::tasks::apart(all, &self.opened)
         } else {
             all
         }
@@ -1342,7 +1342,7 @@ impl State {
         if let Some(TrayDrag { key, to: TrayDrop::Among(there), .. }) = &self.tray_drag {
             let at = |k: &String| all.iter().position(|i| self.tray[*i].pin_key == *k);
             if let (Some(from), Some(to)) = (at(key), at(there)) {
-                smooth_core::layout::move_item(&mut all, from, to);
+                tbetter_core::layout::move_item(&mut all, from, to);
             }
         }
         all
@@ -1352,7 +1352,7 @@ impl State {
         if !self.own_only(monitor) {
             return self.tasks.clone();
         }
-        smooth_core::tasks::only(&self.tasks, monitor == self.main, |h| self.wins.iter().any(|w| w.hwnd == h && self.belongs(w, monitor)))
+        tbetter_core::tasks::only(&self.tasks, monitor == self.main, |h| self.wins.iter().any(|w| w.hwnd == h && self.belongs(w, monitor)))
     }
     /// The windows an app button of that screen stands for, front to back. If they are all elsewhere, those.
     /// Whether somebody who points at this app gets to see its windows.
@@ -1659,7 +1659,7 @@ pub mod tests {
     }
     #[test]
     fn display_modes_follow_the_monitor_and_preserve_the_other_bars() {
-        use smooth_core::config::{DisplayBar, Edge, Hide};
+        use tbetter_core::config::{DisplayBar, Edge, Hide};
         let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None });
         st.cfg.bar.hide = Hide::Always;
         st.displays = (1..=3).map(|id| Display {
@@ -1680,7 +1680,7 @@ pub mod tests {
 
     #[test]
     fn fullscreen_overrides_survive_reordering_and_keep_the_normal_hide_mode() {
-        use smooth_core::config::{DisplayBar, Edge, Hide};
+        use tbetter_core::config::{DisplayBar, Edge, Hide};
         let mut st = crate::ui::tests::state();
         st.cfg.bar.all_screens = true;
         st.displays = (1..=3).map(|id| Display { key: format!("d{id}"), name: String::new(), monitor: id, ..Default::default() }).collect();
@@ -1838,7 +1838,7 @@ pub mod tests {
     }
     #[test]
     fn the_pill_of_an_upright_bar_lies_down_only_to_tell() {
-        use smooth_core::config::Edge;
+        use tbetter_core::config::Edge;
         let look = os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
         let mut st = State::new(Default::default(), look);
         st.track = Some(track("player", true));
@@ -1883,7 +1883,7 @@ pub mod tests {
         let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None });
         let song = |title: &str, playing| os::media::Track { title: title.into(), ..track("a", playing) };
         let (a, b) = (song("One", true), song("Two", true));
-        assert!(st.song_news(Some(&a)).is_none(), "it was already playing when Smooth began");
+        assert!(st.song_news(Some(&a)).is_none(), "it was already playing when TBetter began");
         st.track = Some(a.clone());
         assert!(st.song_news(Some(&b)).is_none(), "nobody asked for it");
         st.cfg.home.new_songs = true;

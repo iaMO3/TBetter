@@ -3,17 +3,17 @@
 use crate::state::{Act, Field, State, What};
 use crate::ui::{draw_sprite, Ctx, Drawn, Out, Spot, Sprite, Ui};
 use crate::views;
-use smooth_compose::glass::{fade, go, scale, zoom};
-use smooth_compose::parts::{glide, push, soft_edges, Caret, Frame, Lens, Marquee, Verse, Wave};
-use smooth_compose::play;
-use smooth_compose::reading::reads_rtl;
-use smooth_compose::{Gfx, Glass, GlassStyle, Layer, Shape};
-use smooth_core::color::Color;
-use smooth_core::config::Edge;
-use smooth_core::date::Date;
-use smooth_core::start::{Target, Tile, Zone};
-use smooth_core::{rect, Rect};
-use smooth_motion::{Motion, Spring};
+use tbetter_compose::glass::{fade, go, scale, zoom};
+use tbetter_compose::parts::{glide, push, soft_edges, Caret, Frame, Lens, Marquee, Verse, Wave};
+use tbetter_compose::play;
+use tbetter_compose::reading::reads_rtl;
+use tbetter_compose::{Gfx, Glass, GlassStyle, Layer, Shape};
+use tbetter_core::color::Color;
+use tbetter_core::config::Edge;
+use tbetter_core::date::Date;
+use tbetter_core::start::{Target, Tile, Zone};
+use tbetter_core::{rect, Rect};
+use tbetter_motion::{Motion, Spring};
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -140,7 +140,7 @@ impl Body {
         let hover = hover(cx, (a.w, total * k))?;
         scroller.Children()?.InsertAtTop(&hover.visual)?;
         let thumb = c.CreateSpriteVisual()?;
-        thumb.SetBrush(&c.CreateColorBrushWithColor(smooth_compose::glass::ui_color(cx.st.pal.faint))?)?;
+        thumb.SetBrush(&c.CreateColorBrushWithColor(tbetter_compose::glass::ui_color(cx.st.pal.faint))?)?;
         thumb.SetOpacity(0.0)?;
         clip.Children()?.InsertAtTop(&thumb)?;
         host.Children()?.InsertAtTop(&clip)?;
@@ -395,7 +395,7 @@ impl Body {
         for (t, v) in [(0.1, 1.0), (0.6, 1.0), (1.0, 0.0)] {
             a.InsertKeyFrame(t, v)?;
         }
-        a.SetDuration(smooth_compose::glass::span(Duration::from_millis(900)))?;
+        a.SetDuration(tbetter_compose::glass::span(Duration::from_millis(900)))?;
         self.thumb.StartAnimation(h!("Opacity"), &a)
     }
     /// Begin where the page before this one had got to.
@@ -944,7 +944,7 @@ impl Page {
         Ok(())
     }
 
-    pub fn drag_icon(&self, cx: &Cx, tile: &smooth_core::start::Tile) -> Result<DragIcon> {
+    pub fn drag_icon(&self, cx: &Cx, tile: &tbetter_core::start::Tile) -> Result<DragIcon> {
         let layer = cx.gfx.layer()?;
         layer.paint(DRAG_SIZE, DRAG_SIZE, cx.scale, |p| views::start::drag_icon(&Ui::new(p, cx.st, cx.ctx), tile))?;
         layer.visual.SetOpacity(0.85)?;
@@ -952,9 +952,9 @@ impl Page {
         Ok(DragIcon { host: self.above.clone(), layer })
     }
 
-    pub fn levels(&self, v: &smooth_platform::audio::Levels, time: Duration) {
+    pub fn levels(&self, v: &tbetter_platform::audio::Levels, time: Duration) {
         if let Some(w) = &self.wave {
-            let _ = w.2.set(v, time, Duration::from_millis(smooth_platform::audio::STEP_MS));
+            let _ = w.2.set(v, time, Duration::from_millis(tbetter_platform::audio::STEP_MS));
         }
     }
     pub fn has_wave(&self) -> bool {
@@ -1037,6 +1037,7 @@ impl Page {
                     self.hover = Some(f);
                 }
                 let f = self.hover.as_ref().unwrap();
+                let (r, q) = if self.out.dock && cx.st.pal.edge.is_none() { dock_highlight(r, q) } else { (r, q) };
                 let r = px(r, k);
                 f.go(r, q * k, near(f, r), time)?;
             }
@@ -1345,20 +1346,26 @@ impl Surface {
         self.rect = r;
         self.glass.move_to(self.shape(cx, r), spring)
     }
-    fn outline(glass: &Glass, look: &smooth_core::config::Look, what: &What) -> Result<()> {
+    fn outline(glass: &Glass, look: &tbetter_core::config::Look, what: &What) -> Result<()> {
         match what {
             What::Start | What::StartFolder(_) => glass.panel_edge(look.start_border, true),
             What::Island(_) => glass.panel_edge(look.dock_glow, false),
             _ => glass.panel_edge(100, false),
         }
     }
-    pub fn refresh_outline(&self, look: &smooth_core::config::Look) -> Result<()> {
+    pub fn refresh_outline(&self, look: &tbetter_core::config::Look) -> Result<()> {
         Self::outline(&self.glass, look, &self.what)
     }
     fn finish(glass: &Glass, cx: &Cx, style: &GlassStyle, what: &What) -> Result<()> {
         let look = &cx.st.cfg.look;
-        if matches!(what, What::Island(_)) && look.dock_refraction != 0 && matches!(style.backdrop, smooth_compose::Backdrop::Live) {
-            let _ = glass.liquid(look.dock_refraction, cx.scale, cx.st.pal.dark, None);
+        if matches!(style.backdrop, tbetter_compose::Backdrop::Live) {
+            let dock = matches!(what, What::Island(_));
+            if look.glass == tbetter_core::config::Glass::HyperGlass {
+                let amount = if dock { look.dock_refraction } else { 85 };
+                let _ = glass.hyper_glass(amount, cx.scale, cx.st.pal.dark, look.tint);
+            } else if dock && look.dock_refraction != 0 {
+                let _ = glass.liquid(look.dock_refraction, cx.scale, cx.st.pal.dark, None);
+            }
         }
         Self::outline(glass, look, what)
     }
@@ -1403,6 +1410,14 @@ impl Surface {
     }
 }
 
+// Leave the refracting lip clear. Keep the highlight concentric even
+// at small sizes, on vertical bars and with square corners selected.
+fn dock_highlight(r: Rect, radius: f32) -> (Rect, f32) {
+    let inset = (r.w.min(r.h) * 0.12).clamp(0., 2.);
+    let inner = r.inset(inset, inset);
+    (inner, (radius - inset).max(0.).min(inner.w.min(inner.h) * 0.5))
+}
+
 fn hover_neighbors(a: Rect, r: Rect) -> bool {
     // Rounding both edges in px can give equal logical slots widths one pixel apart.
     let dx = (a.cx() - r.cx()).abs();
@@ -1413,6 +1428,19 @@ fn hover_neighbors(a: Rect, r: Rect) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn dock_hover_preserves_the_corner_center_and_click_area() {
+        for (w, h) in [(232., 36.), (36., 232.), (32., 32.), (8., 30.)] {
+            let r = rect(1., 2., w, h);
+            for q in [0., 4., 9., 18.] {
+                let (a, radius) = dock_highlight(r, q);
+                assert!(a.w > 0. && a.h > 0. && a.w < r.w && a.h < r.h);
+                assert!((a.cx() - r.cx()).abs() < 0.001 && (a.cy() - r.cy()).abs() < 0.001);
+                assert!((0.0..=a.w.min(a.h) / 2.).contains(&radius));
+                if q == 9. && w >= 32. { assert_eq!(a.x + radius, r.x + q); }
+            }
+        }
+    }
     #[test]
     fn tray_hover_slides_in_both_directions_at_110_dpi() {
         let [a, b, c] = [5.0, 37.0, 69.0].map(|x| px(rect(x, 0.0, 32.0, 32.0), 110.0 / 96.0));

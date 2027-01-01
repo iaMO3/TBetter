@@ -6,18 +6,18 @@ use crate::surface::{px, Cx, Place, Surface};
 use crate::ui::{Ctx, Spot};
 use crate::views;
 use crate::win;
-use smooth_compose::painter::Shared;
-use smooth_compose::parts::{Frame, Lens};
-use smooth_compose::play::{Away, Carrier, Held, Touch};
-use smooth_compose::{Backdrop, Bitmap, Gfx, Glass, GlassStyle, Layer, Shape, Thumbs};
-use smooth_core::color::Color;
-use smooth_core::config::{Hide, Backing, Corner, Edge, Island, StartAt, SwitcherAt, TrayDrop};
-use smooth_core::layout::Seat;
-use smooth_core::{rect, Rect};
-use smooth_motion::Motion;
-use smooth_platform::taskbar::{strip_rect, Strip};
-use smooth_platform::util::Monitor;
-use smooth_platform::wins::Landing;
+use tbetter_compose::painter::Shared;
+use tbetter_compose::parts::{Frame, Lens};
+use tbetter_compose::play::{Away, Carrier, Held, Touch};
+use tbetter_compose::{Backdrop, Bitmap, Gfx, Glass, GlassStyle, Layer, Shape, Thumbs};
+use tbetter_core::color::Color;
+use tbetter_core::config::{Hide, Backing, Corner, Edge, Island, StartAt, SwitcherAt, TrayDrop};
+use tbetter_core::layout::Seat;
+use tbetter_core::{rect, Rect};
+use tbetter_motion::Motion;
+use tbetter_platform::taskbar::{strip_rect, Strip};
+use tbetter_platform::util::Monitor;
+use tbetter_platform::wins::Landing;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 use windows::core::*;
@@ -254,7 +254,7 @@ pub struct Overlay {
     thumbs_at: Option<Instant>,
     thumbs_for: Vec<(isize, Rect)>,
     strip: Option<Strip>,
-    edge_fill: Option<smooth_platform::wins::EdgeFill>,
+    edge_fill: Option<tbetter_platform::wins::EdgeFill>,
     strip_tries: u8,
     pub bar: Vec<(Island, Surface)>,
     /// What takes each of them over the edge and back.
@@ -309,7 +309,7 @@ impl Overlay {
         let (scale, edge) = (m.scale * st.cfg.general.size / 100.0, st.bar_on(m.id).edge);
         let c = &gfx.compositor;
         // Not the topmost layer: live pictures of windows go above it.
-        let target = unsafe { c.cast::<ICompositorDesktopInterop>()?.CreateDesktopWindowTarget(smooth_platform::util::hwnd(show), false)? };
+        let target = unsafe { c.cast::<ICompositorDesktopInterop>()?.CreateDesktopWindowTarget(tbetter_platform::util::hwnd(show), false)? };
         let root = c.CreateContainerVisual()?;
         root.SetRelativeSizeAdjustment(Vector2 { X: 1.0, Y: 1.0 })?;
         target.SetRoot(&root)?;
@@ -408,7 +408,7 @@ impl Overlay {
     /// The keyboard on the screen covers this part of the desktop: everything moves above it.
     pub fn make_room(&mut self, keyboard: Option<(i32, i32, i32, i32)>) {
         let m = &self.m;
-        let free = keyboard.map_or(m.h, |r| smooth_core::layout::above_keyboard((m.x, m.y, m.x + m.w, m.y + m.h), r));
+        let free = keyboard.map_or(m.h, |r| tbetter_core::layout::above_keyboard((m.x, m.y, m.x + m.w, m.y + m.h), r));
         self.ctx.h = free as f32 / self.scale;
     }
     fn whole_screen(&self) -> (f32, f32) {
@@ -483,12 +483,12 @@ impl Overlay {
     /// be on Explorer's list without counting.
     pub fn check_strip(&mut self, st: &State) {
         // With several screens Explorer takes seconds for all of them. A strip it has not come to yet is not lost.
-        if self.strip.is_none() || !smooth_platform::taskbar::calm(Duration::from_secs(1)) {
+        if self.strip.is_none() || !tbetter_platform::taskbar::calm(Duration::from_secs(1)) {
             return;
         }
         let deep = (layout::strip(st) * self.scale).round() as i32;
-        let Some(work) = smooth_platform::taskbar::work_area(self.m.id) else { return };
-        if ask_again(&mut self.strip_tries, smooth_platform::taskbar::strip_uncovered(work, &self.m, self.edge, deep)) {
+        let Some(work) = tbetter_platform::taskbar::work_area(self.m.id) else { return };
+        if ask_again(&mut self.strip_tries, tbetter_platform::taskbar::strip_uncovered(work, &self.m, self.edge, deep)) {
             self.strip = None;
             self.reserve(st, true);
         }
@@ -1150,7 +1150,7 @@ impl Overlay {
             v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, (views::radius(st, &s.what, (s.rect.w, s.rect.h)) * k) as i32));
         }
         if v != self.region {
-            let bounds = if self.edge.upright() { smooth_core::layout::input_bounds(&v, self.m.w, self.m.h) } else { (0, 0, self.m.w, self.m.h) };
+            let bounds = if self.edge.upright() { tbetter_core::layout::input_bounds(&v, self.m.w, self.m.h) } else { (0, 0, self.m.w, self.m.h) };
             if bounds != self.input_bounds {
                 win::place(self.input, self.m.x + bounds.0, self.m.y + bounds.1, bounds.2, bounds.3);
                 self.input_bounds = bounds;
@@ -1308,7 +1308,7 @@ impl Overlay {
         let _ = self.lens.follow(self.edge.turn((x - r.x, y - r.y)).0 * self.scale);
     }
 
-    pub fn levels(&self, v: &smooth_platform::audio::Levels, time: Duration) {
+    pub fn levels(&self, v: &tbetter_platform::audio::Levels, time: Duration) {
         for (_, s) in &self.bar {
             s.page.levels(v, time);
         }
@@ -1394,7 +1394,7 @@ impl Overlay {
         self.lift_up(self.show);
         self.lift_up(self.input);
     }
-    pub fn refresh_outlines(&self, look: &smooth_core::config::Look) {
+    pub fn refresh_outlines(&self, look: &tbetter_core::config::Look) {
         for s in self.bar.iter().map(|b| &b.1).chain([&self.pop, &self.sheet, &self.menu].into_iter().flatten()) {
             if matches!(s.what, What::Start | What::StartFolder(_) | What::Island(_)) {
                 let _ = s.refresh_outline(look);
@@ -1405,7 +1405,7 @@ impl Overlay {
         let was = self.edge_fill.is_some();
         let on = allowed && st.cfg.general.replace_taskbar && st.bar_on(self.m.id).edge == Edge::Bottom
             && st.hide_on(self.m.id) != Hide::Never;
-        smooth_platform::wins::EdgeFill::sync(&mut self.edge_fill, self.input, &self.m, on);
+        tbetter_platform::wins::EdgeFill::sync(&mut self.edge_fill, self.input, &self.m, on);
         if was != self.edge_fill.is_some() { self.mask(st); }
     }
     /// Leave the edge to what is full screen: neither the pointer nor clicks end up with us there.
@@ -1523,7 +1523,7 @@ impl Overlay {
         let h = w * to.h / to.w;
         let on = |at: i32, size: f32, all: i32| (at as f32 - size / 2.0).clamp(12.0 * k, (all as f32 - size - 12.0 * k).max(12.0 * k));
         let from = rect(on(at.0 - self.m.x, w, self.m.w), on(at.1 - self.m.y, h, self.m.h), w, h);
-        let v = smooth_compose::play::fly(&self.gfx, b, k, from, to, views::bar::SHOT_ROUND * k, f.fresh, time).ok()?;
+        let v = tbetter_compose::play::fly(&self.gfx, b, k, from, to, views::bar::SHOT_ROUND * k, f.fresh, time).ok()?;
         self.panels.Children().and_then(|c| c.InsertAtTop(&v)).ok()?;
         self.shot_flight = Some(v);
         Some(time)
@@ -1583,7 +1583,7 @@ impl Overlay {
         let rest = (!open).then(|| ((furthest + REACH) * self.scale).ceil() as i32);
         let full = if self.edge.upright() { self.m.w } else { self.m.h };
         let left = self.bar.iter().map(|b| b.1.glass.left(now)).max().unwrap_or_default();
-        let h = |still| smooth_core::layout::show_height(self.reach, rest, full, still);
+        let h = |still| tbetter_core::layout::show_height(self.reach, rest, full, still);
         let (to, then) = (h(left.is_zero()), h(true));
         self.span(to);
         (to != then).then(|| now + left)
@@ -1663,7 +1663,7 @@ impl Overlay {
         }
     }
     fn lift_up(&self, h: isize) {
-        if self.guest != 0 && smooth_platform::wins::exists(self.guest) {
+        if self.guest != 0 && tbetter_platform::wins::exists(self.guest) {
             win::below(h, self.guest);
         } else {
             win::raise(h);
@@ -1735,7 +1735,7 @@ mod tests {
                 apartmentType: DQTAT_COM_STA,
             })?
         };
-        let gfx = smooth_compose::Gfx::new()?;
+        let gfx = tbetter_compose::Gfx::new()?;
         // Equal-DPI layers share only pixels. Redrawing one or using a
         // different scale must not overwrite the other monitor's image.
         let bitmap = Bitmap::new(8, 8, vec![255; 8 * 8 * 4]);
@@ -1750,29 +1750,35 @@ mod tests {
         assert_ne!(c.brush().Surface()?, original);
         assert_eq!(b.brush().Surface()?, original);
 
-        let wave = smooth_compose::parts::Wave::new(&gfx, rect(0., 0., 26., 18.), smooth_core::color::rgb(0xffffff))?;
+        let wave = tbetter_compose::parts::Wave::new(&gfx, rect(0., 0., 26., 18.), tbetter_core::color::rgb(0xffffff))?;
         for levels in [[0.1, 0.3, 0.5, 0.7, 0.8], [0.2; 5], [0.2; 5], [0.; 5]] {
-            wave.set(&[levels, [0.4; 5]], Duration::from_millis(60), Duration::from_millis(smooth_platform::audio::STEP_MS))?;
+            wave.set(&[levels, [0.4; 5]], Duration::from_millis(60), Duration::from_millis(tbetter_platform::audio::STEP_MS))?;
         }
         win::register()?;
-        let monitors = smooth_platform::util::monitors();
+        let monitors = tbetter_platform::util::monitors();
         assert!(!monitors.is_empty());
         for m in monitors {
             let (target, input) = win::pair(m.x, m.y, m.w, m.h)?;
-            let glass = smooth_compose::Glass::new(&gfx, (m.w as f32, m.h as f32))?;
+            let glass = tbetter_compose::Glass::new(&gfx, (m.w as f32, m.h as f32))?;
             for level in [100, 50, 0, 100] {
                 glass.edge_glow(level)?;
             }
             let style = GlassStyle::new(&gfx, Backdrop::Live, m.scale, (1., 1.), (0., 1.))?;
-            let palette = smooth_core::color::Palette::new(true, smooth_core::color::rgb(0x5080ff), 0.72);
+            let palette = tbetter_core::color::Palette::new(true, tbetter_core::color::rgb(0x5080ff), 0.72);
             glass.style(&style, &palette)?;
+            for (dark, refraction) in [(true, 100), (false, 0)] {
+                glass.hyper_glass(refraction, m.scale, dark, 0.72)?;
+                for level in [0, 50, 100] { glass.panel_edge(level, true)?; }
+                glass.panel_edge(4, false)?;
+                glass.style(&style, &palette)?;
+            }
             // The hover over a whole island follows the glass, even if
             // changing the slider leaves the rectangle exactly the same.
-            let look = smooth_platform::util::SystemLook {
+            let look = tbetter_platform::util::SystemLook {
                 dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None,
             };
             let mut st = State::new(Default::default(), look);
-            st.track = Some(smooth_platform::media::Track {
+            st.track = Some(tbetter_platform::media::Track {
                 app: "Player".into(), title: "Now playing".into(), artist: "Artist".into(), cover: None,
                 playing: true, position: 0., duration: 120., at: Instant::now(),
                 can_next: true, can_prev: true, can_seek: true, source: None, sources: 1,
@@ -1869,7 +1875,7 @@ mod tests {
     }
     #[test]
     fn floating_panels_leave_their_islands_in_place() {
-        let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
+        let look = tbetter_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
         let mut st = State::new(Default::default(), look);
         for floating in [false, true, false] {
             st.cfg.bar.floating_panels = floating;
@@ -1894,7 +1900,7 @@ mod tests {
     #[test]
     fn a_pill_never_lies_on_what_is_open_beside_an_upright_bar() {
         let sh = Gfx::fonts().unwrap();
-        let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
+        let look = tbetter_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
         for (edge, w, h) in [(Edge::Left, 1920.0, 1080.0), (Edge::Right, 1920.0, 1080.0), (Edge::Left, 1366.0, 768.0), (Edge::Right, 1080.0, 1920.0)] {
             let mut st = State::new(Default::default(), look);
             let mut ctx = Ctx { apps: 0, monitor: 0, w, h };
@@ -1917,7 +1923,7 @@ mod tests {
     }
     #[test]
     fn start_opens_where_it_is_told_to() {
-        let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
+        let look = tbetter_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
         let mut st = State::new(Default::default(), look);
         for (floating, edge) in [(false, Edge::Bottom), (true, Edge::Bottom), (true, Edge::Left)] {
             (st.cfg.bar.floating_panels, st.cfg.bar.edge) = (floating && !edge.upright(), edge);
