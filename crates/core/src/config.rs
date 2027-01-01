@@ -132,9 +132,10 @@ choice!(
     /// The date on the bar: `Thu 14`, the short one of Windows, or that one with the day of the week in front.
     DateShows { Day, Windows, Full, Off }
 );
-choice!(Glass { Live, HyperGlass, Wallpaper, Solid });
+// Accept the previous material name in existing settings and imports.
+choice!(Glass { Live, #[serde(alias = "hyper-glass")] FrostedGlass, Wallpaper, Solid });
 impl Glass {
-    pub fn live(self) -> bool { matches!(self, Self::Live | Self::HyperGlass) }
+    pub fn live(self) -> bool { matches!(self, Self::Live | Self::FrostedGlass) }
 }
 choice!(
     /// The thin line around the glass.
@@ -1973,12 +1974,12 @@ mod tests {
     #[test]
     fn materials_and_legacy_start_button_round_trip() {
         let mut cfg = Config::parse("[look]\nglass = \"hyper-glass\"\n[bar]\nstart_button = \"smooth\"");
-        assert_eq!(cfg.look.glass, Glass::HyperGlass);
-        assert_eq!(toml::from_str::<toml::Table>(&toml::to_string(&cfg).unwrap()).unwrap()["look"]["glass"].as_str(), Some("hyper-glass"));
+        assert_eq!(cfg.look.glass, Glass::FrostedGlass);
+        assert_eq!(toml::from_str::<toml::Table>(&toml::to_string(&cfg).unwrap()).unwrap()["look"]["glass"].as_str(), Some("frosted-glass"));
         for &glass in Glass::ALL {
             cfg.look.glass = glass;
             assert_eq!(Config::parse(&toml::to_string(&cfg).unwrap()).look.glass, glass);
-            assert_eq!(glass.live(), matches!(glass, Glass::Live | Glass::HyperGlass));
+            assert_eq!(glass.live(), matches!(glass, Glass::Live | Glass::FrostedGlass));
         }
         assert_eq!(serde_json::from_str::<StartButton>(r#""smooth""#).unwrap(), StartButton::TBetter);
         assert_eq!(serde_json::to_string(&StartButton::TBetter).unwrap(), r#""tbetter""#);

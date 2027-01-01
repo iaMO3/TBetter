@@ -350,7 +350,7 @@ impl Glass {
 
     /// Frost every channel and bend the edge over the same live DWM surface.
     /// No capture loop is needed while the desktop is still.
-    pub fn hyper_glass(&self, strength: u8, scale: f32, dark: bool, tint: f32) -> Result<()> {
+    pub fn frosted_glass(&self, strength: u8, scale: f32, dark: bool, tint: f32) -> Result<()> {
         let c = &self.gfx.compositor;
         let input = CompositionEffectSourceParameter::Create(h!("scene"))?;
         let soft = Effect::blur(input.cast()?, 5.5 * scale);

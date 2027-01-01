@@ -1,7 +1,7 @@
 <p align="center"><a href="https://iamo3.github.io/TBetter/"><img src="docs/assets/overview.jpg?v=16" width="100%" alt="TBetter. A floating glass dock with media, apps and quick settings on Windows 11."></a></p>
 
 <p align="center">
-  <a href="https://github.com/iaMO3/TBetter/releases/download/v0.7.16/TBetter.exe"><b>Download for Windows x64</b></a>　·　
+  <a href="https://github.com/iaMO3/TBetter/releases/download/v0.7.17/TBetter.exe"><b>Download for Windows x64</b></a>　·　
   <a href="https://iamo3.github.io/TBetter/">Explore the website</a>　·　
   <a href="https://iamo3.github.io/TBetter/assets/launch.mp4">Watch the launch film</a>　·　
   <a href="https://iamo3.github.io/TBetter/#studio">Try the design gallery</a>
@@ -11,15 +11,19 @@
 
 A Windows 11 shell written in Rust. Keep Start, media, quick settings and your running apps on a floating dock, with live glass that follows what’s behind it. Use it across landscape and portrait screens while Windows handles resizing and snapping.
 
-**v0.7.16** is an experimental, unsigned x64 release. This independent fork builds on [the work of fursonek and contributors](https://github.com/fursonek/smooth). Upgrades reuse the existing settings and installation directories. For a fresh install the data folder is `%LOCALAPPDATA%\TBetter`. Quit any other copy before switching.
+**v0.7.17** is an experimental, unsigned x64 release. This independent fork builds on [the work of fursonek and contributors](https://github.com/fursonek/smooth). Upgrades reuse the existing settings and installation directories. For a fresh install the data folder is `%LOCALAPPDATA%\TBetter`. Quit any other copy before switching.
 
-## New in 0.7.16
+## New in 0.7.17
 
-- Choose **Settings → Appearance → Background → HyperGlass** for a frosted live view with light bending around the edges. Use **Tint** to change contrast and **Taskbar · Color refraction** for the dock edge. HyperGlass uses the Windows compositor. Power saving can temporarily switch to wallpaper.
+Choose **Settings → Appearance → Background → Frosted Glass**. This is a name change only. Existing settings and imported presets keep the same blur, tint and refraction.
+
+## Introduced in 0.7.16
+
+- Choose **Settings → Appearance → Background → Frosted Glass** for a frosted live view with light bending around the edges. Use **Tint** to change contrast and **Taskbar · Color refraction** for the dock edge. Frosted Glass uses the Windows compositor. Power saving can temporarily switch to wallpaper.
 - Dock highlights now sit inside the glass, with rounded corners that follow the island. The pointer target stays the same size.
 - TBetter now uses the same name across the Rust workspace, Windows resources, documentation and website. Existing installations keep their settings, sign-in tasks and pins.
 
-Nine warm searches with HyperGlass enabled averaged **2.58 ms** from the first key to the panel expanding on a three-display setup. [Test conditions](BENCHMARKS.md)
+Nine warm searches with Frosted Glass enabled averaged **2.58 ms** from the first key to the panel expanding on a three-display setup. [Test conditions](BENCHMARKS.md)
 
 ## Introduced in 0.7.15
 
@@ -29,7 +33,7 @@ Nine warm searches with HyperGlass enabled averaged **2.58 ms** from the first k
 
 ### Upgrading from versions before 0.7.14
 
-Download [TBetter.exe](https://github.com/iaMO3/TBetter/releases/download/v0.7.16/TBetter.exe) once and verify it against [SHA256SUMS.txt](https://github.com/iaMO3/TBetter/releases/download/v0.7.16/SHA256SUMS.txt). Run `.\TBetter.exe --install` from the download folder in PowerShell. Existing settings, pins and sign-in paths carry over. Older versions checked the previous repository address, so this first upgrade is manual. Future releases are available in **Settings → General → Check for updates**.
+Download [TBetter.exe](https://github.com/iaMO3/TBetter/releases/download/v0.7.17/TBetter.exe) once and verify it against [SHA256SUMS.txt](https://github.com/iaMO3/TBetter/releases/download/v0.7.17/SHA256SUMS.txt). Run `.\TBetter.exe --install` from the download folder in PowerShell. Existing settings, pins and sign-in paths carry over. Older versions checked the previous repository address, so this first upgrade is manual. Future releases are available in **Settings → General → Check for updates**.
 
 This experimental x64 build is unsigned.
 
@@ -63,7 +67,7 @@ If you subtracted 60 minutes to work around this issue, undo only that adjustmen
 
 ### Liquid glass for classic Windows menus
 
-Open **Settings → Appearance**, choose **Live** or **HyperGlass**, then enable **Glass menus** and **Liquid glass menus**. Existing menu settings stay as they are until you opt in.
+Open **Settings → Appearance**, choose **Live** or **Frosted Glass**, then enable **Glass menus** and **Liquid glass menus**. Existing menu settings stay as they are until you opt in.
 
 - Adjust **Color refraction** and **Menu border** separately. Set either to zero to remove it.
 - Turn **Rounded hover** on to add a soft highlight behind the selected row. It follows mouse and keyboard selection. Windows keeps its own highlight, text, icons, shortcuts and commands.
@@ -112,7 +116,7 @@ Open **Settings → Prayer times**. Choose your city and calculation method, the
 |:---:|:---:|:---:|
 | ![Apps grouped in Start](docs/assets/v077/start-folder.png) | ![Bar position and auto-hide controls](docs/assets/v077/settings-bar.png) | ![Screenshot and text history](docs/assets/v077/clips-picture.png) |
 
-[Explore eight app previews](https://iamo3.github.io/TBetter/#new) · [Release notes](https://github.com/iaMO3/TBetter/releases/tag/v0.7.16) · [Installation guide](https://iamo3.github.io/TBetter/guide.html)
+[Explore eight app previews](https://iamo3.github.io/TBetter/#new) · [Release notes](https://github.com/iaMO3/TBetter/releases/tag/v0.7.17) · [Installation guide](https://iamo3.github.io/TBetter/guide.html)
 
 ### Performance on three displays · 0.7.6 and 0.7.7
 
@@ -251,7 +255,7 @@ The gallery offers 61 glass finishes and eight accent presets. Apply a finish gl
 
 ## Try it first
 
-1. Download [TBetter.exe](https://github.com/iaMO3/TBetter/releases/download/v0.7.16/TBetter.exe) and the [SHA-256 checksum](https://github.com/iaMO3/TBetter/releases/download/v0.7.16/SHA256SUMS.txt).
+1. Download [TBetter.exe](https://github.com/iaMO3/TBetter/releases/download/v0.7.17/TBetter.exe) and the [SHA-256 checksum](https://github.com/iaMO3/TBetter/releases/download/v0.7.17/SHA256SUMS.txt).
 2. In the download folder, open PowerShell. Compare the hash to the release checksum, then run the preview.
 
 ```powershell
@@ -277,7 +281,7 @@ Use the script’s `-Restore` option to switch to ordinary startup. Turning **St
 
 ### Turn on glass menus
 
-Enable Windows transparency effects. Open **TBetter Settings → Appearance**, choose **Live** or **HyperGlass** and turn on **Glass menus**. Enable **Liquid glass menus** for the colored edges. Try **65% opacity** and **6 px** corners. Increase opacity for stronger contrast. The [interactive preview](https://iamo3.github.io/TBetter/#studio) lets you try other values in a browser.
+Enable Windows transparency effects. Open **TBetter Settings → Appearance**, choose **Live** or **Frosted Glass** and turn on **Glass menus**. Enable **Liquid glass menus** for the colored edges. Try **65% opacity** and **6 px** corners. Increase opacity for stronger contrast. The [interactive preview](https://iamo3.github.io/TBetter/#studio) lets you try other values in a browser.
 
 This option targets classic Windows popup menus. Protected windows, custom interfaces and already-layered menus may keep their original appearance. Turn off Glass menus to opt out. No Explorer restart is needed.
 

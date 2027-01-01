@@ -1,6 +1,6 @@
 # TBetter benchmarks
 
-## TBetter 0.7.16 · HyperGlass on three displays
+## TBetter 0.7.16 · Frosted Glass on three displays
 
 On one Windows 11 PC, nine warm Start searches averaged **2.58 ms** from the first key to the search panel expanding (2.19–2.90 ms). After one warm-up per screen, the test repeated three times each at 1920 × 1080, 1680 × 1050 and 900 × 1600. All nine completed. This measures the window region changing. File indexing, results finishing and monitor scanout are outside the measurement.
 

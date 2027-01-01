@@ -44,7 +44,7 @@ A `Glass` is a backdrop, a tint, a rim, a shadow and content. All of them are ti
 set**: x, y, width, height, corner radius. The springs run on those numbers. The parts cannot drift apart while the shape
 changes, because none of them has a size of its own.
 
-Four background options include *Live* (blurred windows behind, from the host backdrop brush), *HyperGlass* (additional frost, adjustable tint and a refracted edge on the live surface), *wallpaper* (a blurred picture painted once, the
+Four background options include *Live* (blurred windows behind, from the host backdrop brush), *Frosted Glass* (additional frost, adjustable tint and a refracted edge on the live surface), *wallpaper* (a blurred picture painted once, the
 cheapest that still looks like glass) and *solid* (also used when Windows is told to show no transparency).
 
 The live backdrop shows what is behind the *window*, never the glass below in the same window. So a menu, which opens over panels, has a second

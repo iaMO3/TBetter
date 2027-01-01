@@ -610,8 +610,8 @@ fn look(l: &mut List) {
         if st.look.transparency {
             l.pick(
                 tr("Background"),
-                if cfg.look.glass == Glass::HyperGlass { super::enhanced::Label::Hyper.text() } else { super::enhanced::Label::Material.text() },
-                picks!(cfg.look.glass, look.glass; tr("Live") => Glass::Live, "HyperGlass" => Glass::HyperGlass, tr("Wallpaper") => Glass::Wallpaper, tr("Solid") => Glass::Solid),
+                if cfg.look.glass == Glass::FrostedGlass { super::enhanced::Label::FrostedHint.text() } else { super::enhanced::Label::Material.text() },
+                picks!(cfg.look.glass, look.glass; tr("Live") => Glass::Live, super::enhanced::Label::FrostedGlass.text() => Glass::FrostedGlass, tr("Wallpaper") => Glass::Wallpaper, tr("Solid") => Glass::Solid),
             );
             if cfg.look.glass.live() && st.saving() {
                 l.note(tr("Power is being saved, so the glass is made from the wallpaper for now."));

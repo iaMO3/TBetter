@@ -1,8 +1,12 @@
 # TBetter releases
 
+## TBetter 0.7.17
+
+Choose **Settings → Appearance → Background → Frosted Glass**. This is a name change only. Existing settings and imported presets keep the same blur, tint and refraction.
+
 ## TBetter 0.7.16
 
-- Choose **Settings → Appearance → Background → HyperGlass** for a frosted live view with light bending around the edges. Use **Tint** to change contrast and **Taskbar · Color refraction** for the dock edge. HyperGlass uses the Windows compositor. Power saving can temporarily switch to wallpaper.
+- Choose **Settings → Appearance → Background → Frosted Glass** for a frosted live view with light bending around the edges. Use **Tint** to change contrast and **Taskbar · Color refraction** for the dock edge. Frosted Glass uses the Windows compositor. Power saving can temporarily switch to wallpaper.
 - Dock highlights now sit inside the glass, with rounded corners that follow the island. The pointer target stays the same size.
 - TBetter now uses the same name across the Rust workspace, Windows resources, documentation and website. Existing installations keep their settings, sign-in tasks and pins.
 

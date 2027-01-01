@@ -1767,7 +1767,7 @@ mod tests {
             let palette = tbetter_core::color::Palette::new(true, tbetter_core::color::rgb(0x5080ff), 0.72);
             glass.style(&style, &palette)?;
             for (dark, refraction) in [(true, 100), (false, 0)] {
-                glass.hyper_glass(refraction, m.scale, dark, 0.72)?;
+                glass.frosted_glass(refraction, m.scale, dark, 0.72)?;
                 for level in [0, 50, 100] { glass.panel_edge(level, true)?; }
                 glass.panel_edge(4, false)?;
                 glass.style(&style, &palette)?;
